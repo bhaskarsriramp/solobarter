@@ -1,94 +1,108 @@
-import React from "react";
+import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowLeftRight, ShieldCheck, Wallet, Sparkles, LogOut, CheckCircle } from "lucide-react";
+import { ArrowLeftRight, Sparkles, Wallet, LogOut, CheckCircle } from "lucide-react";
+import Logo from "./Logo";
+import SignInDialog from "./SignInDialog";
 
-export default function Navbar({ user, startup, walletBalance, onLogout }) {
+const PUBLIC_LINKS = [
+  { href: "/#how-it-works", label: "How it works" },
+  { href: "/#trust", label: "Trust" },
+  { href: "/#pricing", label: "Pricing" },
+  { href: "/#faq", label: "FAQ" },
+];
+
+export default function Navbar({ user, startup, walletBalance, onLogout, onLoginSuccess, light = false }) {
   const navigate = useNavigate();
+  const [signInOpen, setSignInOpen] = useState(false);
+
+  const goStart = (e) => {
+    e.preventDefault();
+    const el = document.getElementById("start");
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      setTimeout(() => document.getElementById("start-url")?.focus({ preventScroll: true }), 450);
+    } else {
+      navigate("/#start");
+    }
+  };
+
+  const shell = light
+    ? "bg-white/85 border-neutral-200/80 text-neutral-950"
+    : "bg-slate-950/80 border-slate-800/80 text-white";
+  const quiet = light ? "text-neutral-500 hover:text-neutral-950" : "text-slate-400 hover:text-slate-200";
 
   return (
-    <nav className="border-b border-slate-800/80 bg-slate-950/80 backdrop-blur-md sticky top-0 z-50">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-        <Link to="/" className="flex items-center gap-2.5 group">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-lg shadow-blue-500/20 group-hover:scale-105 transition-transform">
-            <ArrowLeftRight className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="font-bold text-lg text-white tracking-tight flex items-center gap-1.5">
-              Solo Barter
-              <span className="text-[10px] uppercase font-semibold px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-400 border border-blue-500/20">
-                v1.0
-              </span>
-            </div>
-            <div className="text-[11px] text-slate-400 -mt-0.5">SaaS Founder Plan Exchange</div>
-          </div>
-        </Link>
+    <>
+      <nav className={`sticky top-0 z-50 border-b backdrop-blur-md ${shell}`}>
+        <div className="gutter h-16 flex items-center justify-between gap-6">
+          <Link to="/" aria-label="Solo Barter home">
+            <Logo markClassName="w-7 h-7" />
+          </Link>
 
-        <div className="flex items-center gap-4 sm:gap-6">
-          <Link to="/#how-it-works" className="text-sm text-slate-400 hover:text-slate-200 transition-colors hidden md:block">
-            How It Works
-          </Link>
-          <Link to="/#calculator" className="text-sm text-slate-400 hover:text-slate-200 transition-colors hidden md:block">
-            Fee Calculator
-          </Link>
+          {!user && (
+            <div className="hidden md:flex items-center gap-8 text-sm">
+              {PUBLIC_LINKS.map((l) => (
+                <a key={l.href} href={l.href} className={`transition-colors ${quiet}`}>
+                  {l.label}
+                </a>
+              ))}
+            </div>
+          )}
 
           {user ? (
-            <div className="flex items-center gap-3">
-              <Link
-                to="/matches"
-                className="flex items-center gap-1.5 text-xs sm:text-sm font-medium px-3 py-1.5 rounded-lg bg-slate-800 text-slate-200 hover:bg-slate-700 transition"
-              >
-                <Sparkles className="w-4 h-4 text-amber-400" />
-                Matches
+            <div className="flex items-center gap-2 sm:gap-3 text-sm">
+              <Link to="/matches" className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition ${light ? "hover:bg-neutral-100" : "bg-slate-800 hover:bg-slate-700"}`}>
+                <Sparkles className="w-4 h-4" />
+                <span className="hidden sm:inline">Matches</span>
               </Link>
-
-              <Link
-                to="/trades"
-                className="flex items-center gap-1.5 text-xs sm:text-sm font-medium px-3 py-1.5 rounded-lg bg-slate-800 text-slate-200 hover:bg-slate-700 transition"
-              >
-                <ArrowLeftRight className="w-4 h-4 text-blue-400" />
-                Trades
+              <Link to="/trades" className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition ${light ? "hover:bg-neutral-100" : "bg-slate-800 hover:bg-slate-700"}`}>
+                <ArrowLeftRight className="w-4 h-4" />
+                <span className="hidden sm:inline">Trades</span>
               </Link>
-
-              <Link
-                to="/wallet"
-                className="flex items-center gap-1.5 text-xs sm:text-sm font-medium px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700/80 text-emerald-400 hover:bg-slate-800 transition"
-              >
+              <Link to="/wallet" className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border transition ${light ? "border-neutral-200 hover:bg-neutral-50" : "border-slate-700/80 text-emerald-400 hover:bg-slate-800"}`}>
                 <Wallet className="w-4 h-4" />
-                <span>${((walletBalance || 0) / 100).toFixed(2)}</span>
+                <span className="font-mono-geist">${((walletBalance || 0) / 100).toFixed(2)}</span>
               </Link>
-
-              <div className="flex items-center gap-2 pl-2 border-l border-slate-800">
+              <div className={`flex items-center gap-2 pl-2 border-l ${light ? "border-neutral-200" : "border-slate-800"}`}>
                 {startup?.verified ? (
-                  <span className="flex items-center gap-1 text-[11px] bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded-full border border-emerald-500/20">
-                    <CheckCircle className="w-3 h-3" />
+                  <span className="hidden sm:flex items-center gap-1 text-xs text-emerald-600">
+                    <CheckCircle className="w-3.5 h-3.5" />
                     Verified
                   </span>
                 ) : (
-                  <span className="text-[11px] bg-amber-500/10 text-amber-400 px-2 py-0.5 rounded-full border border-amber-500/20">
-                    Unverified
-                  </span>
+                  <span className="hidden sm:inline text-xs text-amber-600">Unverified</span>
                 )}
-                <button
-                  onClick={onLogout}
-                  title="Sign out"
-                  className="p-1.5 text-slate-400 hover:text-rose-400 transition"
-                >
+                <button onClick={onLogout} title="Sign out" className={`p-1.5 transition ${quiet}`}>
                   <LogOut className="w-4 h-4" />
                 </button>
               </div>
             </div>
           ) : (
-            <div className="flex items-center gap-3">
-              <Link
-                to="/#scan"
-                className="text-xs sm:text-sm font-semibold px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white shadow-md shadow-blue-600/30 transition-all hover:shadow-blue-600/50"
+            <div className="flex items-center gap-2 text-sm">
+              <button onClick={() => setSignInOpen(true)} className={`px-3 py-2 rounded-lg transition ${quiet}`}>
+                Sign in
+              </button>
+              <a
+                href="/#start"
+                onClick={goStart}
+                className={`px-4 py-2 rounded-lg font-medium transition ${light ? "bg-neutral-950 text-white hover:bg-neutral-800" : "bg-white text-neutral-950 hover:bg-neutral-200"}`}
               >
-                Paste URL to Swap
-              </Link>
+                Get matched
+              </a>
             </div>
           )}
         </div>
-      </div>
-    </nav>
+      </nav>
+
+      <SignInDialog
+        open={signInOpen}
+        onClose={() => setSignInOpen(false)}
+        onSuccess={(u, s, b) => {
+          setSignInOpen(false);
+          onLoginSuccess?.(u, s, b);
+          navigate("/matches");
+        }}
+      />
+    </>
   );
 }

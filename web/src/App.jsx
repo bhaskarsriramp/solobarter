@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Routes, Route, useNavigate } from "react-router-dom";
+import { Routes, Route, useNavigate, useLocation } from "react-router-dom";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import Landing from "./pages/Landing";
@@ -13,6 +13,7 @@ export default function App() {
   const [startup, setStartup] = useState(null);
   const [walletBalance, setWalletBalance] = useState(0);
   const navigate = useNavigate();
+  const location = useLocation();
 
   useEffect(() => {
     fetch("/api/auth/me")
@@ -45,13 +46,22 @@ export default function App() {
     }
   };
 
+  // The public landing page is light (SoloSaaS ink on white); app pages keep their dark theme.
+  const light = location.pathname === "/";
+
+  useEffect(() => {
+    document.body.classList.toggle("theme-light", light);
+  }, [light]);
+
   return (
-    <div className="flex flex-col min-h-screen bg-slate-950 text-slate-100">
+    <div className={`flex flex-col min-h-screen ${light ? "bg-white text-neutral-950" : "bg-slate-950 text-slate-100"}`}>
       <Navbar
         user={user}
         startup={startup}
         walletBalance={walletBalance}
         onLogout={handleLogout}
+        onLoginSuccess={handleLoginSuccess}
+        light={light}
       />
 
       <main className="flex-1">
@@ -87,7 +97,7 @@ export default function App() {
         </Routes>
       </main>
 
-      <Footer />
+      <Footer light={light} />
     </div>
   );
 }

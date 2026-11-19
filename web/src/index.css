@@ -13,10 +13,57 @@
   body {
     background-color: var(--bg-dark);
     color: #e2e8f0;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-family: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     -webkit-font-smoothing: antialiased;
     letter-spacing: -0.01em;
   }
+
+  body.theme-light {
+    background-color: #ffffff;
+    color: #0a0a0a;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+/* Public pages: full width, 12vh side gutter (16px on phones). No max-width cap. */
+.gutter {
+  padding-left: 12vh;
+  padding-right: 12vh;
+}
+@media (max-width: 600px) {
+  .gutter {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}
+
+.font-mono-geist {
+  font-family: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* Faint dotted field behind the hero visual */
+.dot-field {
+  background-image: radial-gradient(rgba(10, 10, 10, 0.09) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+/* FAQ disclosure: hide the default marker */
+details.faq > summary {
+  list-style: none;
+}
+details.faq > summary::-webkit-details-marker {
+  display: none;
+}
+details.faq[open] .faq-icon {
+  transform: rotate(45deg);
+}
+
+/* Range input in ink */
+.range-ink {
+  accent-color: #0a0a0a;
 }
 
 /* Subtle architectural grid pattern */
