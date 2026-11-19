@@ -1,0 +1,38 @@
+name: Deploy to solosaas.co
+
+on:
+  push:
+    branches: [solobranch]
+  workflow_dispatch:
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      VM_USER: bhask
+      VM_HOST: 34.56.171.81
+      VM_HOST_KEY: "34.56.171.81 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMiW0h/0UQd4zKhHTNW2b7cEnnj6nmtggAnflvWtdA3/"
+
+    steps:
+      - name: Deploy on solosaas-vm over SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          if [ -z "$DEPLOY_SSH_KEY" ]; then
+            echo "::error::The DEPLOY_SSH_KEY secret is not set in GitHub Repository Secrets."
+            exit 1
+          fi
+
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$VM_HOST_KEY" >> ~/.ssh/known_hosts
+
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+              "$VM_USER@$VM_HOST" "/home/bhask/deploy.sh"
