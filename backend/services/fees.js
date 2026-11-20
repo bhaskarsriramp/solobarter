@@ -13,11 +13,6 @@ export function calculateSwapFee(monthlyPrice, startup) {
     return 0;
   }
 
-  // Free swap check
-  if (startup.freeSwapsLeft > 0) {
-    return 0;
-  }
-
   const baseFee = Math.round(Number(monthlyPrice || 0) * 3 * 0.1);
   return Math.max(3, Math.min(19, baseFee));
 }

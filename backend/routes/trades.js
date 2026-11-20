@@ -5,6 +5,7 @@ import { requireAuth } from "./auth.js";
 import { encryptCode, decryptCode } from "../services/crypto.js";
 import { calculateSwapFee, recordLedgerTxn } from "../services/fees.js";
 import { sendEmail } from "../services/mail.js";
+import { swapPlans, planValue } from "../services/plans.js";
 
 const router = express.Router();
 
@@ -50,7 +51,7 @@ router.get("/", requireAuth, async (req, res) => {
 router.post("/", requireAuth, async (req, res) => {
   try {
     const fromId = req.user.startupId;
-    const { toStartupId, pitch } = req.body;
+    const { toStartupId, givePlan, getPlan } = req.body;
     if (!fromId || !toStartupId) {
       return res.status(400).json({ error: "Partner startup required" });
     }
@@ -59,18 +60,38 @@ router.post("/", requireAuth, async (req, res) => {
     }
 
     const fromStartup = await Startup.findById(fromId);
-    const toStartup = await Startup.findById(toStartupId);
+    const toStartup = await Startup.findById(toStartupId).catch(() => null);
     if (!fromStartup || !toStartup) {
       return res.status(404).json({ error: "Startup not found" });
     }
+    if (!fromStartup.verified) {
+      return res.status(403).json({ error: "Verify your work email to propose swaps." });
+    }
 
-    const fromMonthly = fromStartup.proPrice?.monthly || 0;
-    const toMonthly = toStartup.proPrice?.monthly || 0;
-    const valFrom = Math.round(fromMonthly * 3);
-    const valTo = Math.round(toMonthly * 3);
+    // Only plans that really exist on each site can be offered.
+    const give = swapPlans(fromStartup).find((p) => p.name === givePlan);
+    const get = swapPlans(toStartup).find((p) => p.name === getPlan);
+    if (!give || !get) {
+      return res.status(400).json({ error: "Pick one of your plans and one of theirs." });
+    }
 
-    const feeFrom = calculateSwapFee(toMonthly, fromStartup);
-    const feeTo = calculateSwapFee(fromMonthly, toStartup);
+    const open = await Trade.findOne({
+      $or: [
+        { fromStartup: fromId, toStartup: toStartupId },
+        { fromStartup: toStartupId, toStartup: fromId },
+      ],
+      state: { $in: ["invited", "accepted", "fee_cleared", "codes_in", "revealed", "disputed"] },
+    }).select("_id");
+    if (open) {
+      return res.status(409).json({ error: `You already have an open swap with ${toStartup.name}.`, tradeId: open._id });
+    }
+
+    const valFrom = planValue(give);
+    const valTo = planValue(get);
+
+    // Fees are worked out later; nothing is charged at proposal time.
+    const feeFrom = calculateSwapFee(get.monthlyPrice, fromStartup);
+    const feeTo = calculateSwapFee(give.monthlyPrice, toStartup);
 
     const inviteDeadline = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
 
@@ -86,8 +107,10 @@ router.post("/", requireAuth, async (req, res) => {
         feeTo,
         freeFrom: feeFrom === 0,
         freeTo: feeTo === 0,
+        planFrom: { name: give.name, monthlyPrice: give.monthlyPrice, currency: give.currency },
+        planTo: { name: get.name, monthlyPrice: get.monthlyPrice, currency: get.currency },
       },
-      pitch: pitch || `Let's swap 90-day Pro plans: ${fromStartup.name} for ${toStartup.name}!`,
+      pitch: "",
       deadlines: {
         inviteBy: inviteDeadline,
       },
@@ -137,13 +160,12 @@ router.get("/:id", requireAuth, async (req, res) => {
         tag: trade.sides[partnerRole].tag,
       });
       json.partnerRedeemUrl = trade.sides[partnerRole].redeemUrl;
-    } else {
-      delete json.sides.from.codeEnc;
-      delete json.sides.from.iv;
-      delete json.sides.from.tag;
-      delete json.sides.to.codeEnc;
-      delete json.sides.to.iv;
-      delete json.sides.to.tag;
+    }
+    // Encrypted values never leave the server (the partner code above is the only plain one).
+    for (const side of ["from", "to"]) {
+      delete json.sides[side].codeEnc;
+      delete json.sides[side].iv;
+      delete json.sides[side].tag;
     }
 
     json.mySubmitted = !!trade.sides[myRole].submittedAt;

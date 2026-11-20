@@ -28,6 +28,17 @@ const TradeSchema = new Schema(
       feeTo: { type: Number, default: 0 },
       freeFrom: { type: Boolean, default: false },
       freeTo: { type: Boolean, default: false },
+      // The real plans picked when proposing (planFrom = what the proposer gives, planTo = what the partner gives).
+      planFrom: {
+        name: { type: String, default: "" },
+        monthlyPrice: { type: Number, default: null },
+        currency: { type: String, default: "USD" },
+      },
+      planTo: {
+        name: { type: String, default: "" },
+        monthlyPrice: { type: Number, default: null },
+        currency: { type: String, default: "USD" },
+      },
     },
     pitch: { type: String, default: "" },
     sides: {

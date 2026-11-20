@@ -67,7 +67,7 @@ const StartupSchema = new Schema(
       website: { type: String, default: "" },
     },
     contactEmail: { type: String, default: "" },
-    freeSwapsLeft: { type: Number, default: 1 },
+    freeSwapsLeft: { type: Number, default: 0 }, // free swaps were removed; kept for old records
     passUntil: { type: Date, default: null },
     stats: {
       completed: { type: Number, default: 0 },

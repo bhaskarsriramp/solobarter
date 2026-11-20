@@ -1,11 +1,75 @@
 import express from "express";
 import Match from "../models/Match.js";
 import Startup from "../models/Startup.js";
+import Trade from "../models/Trade.js";
 import { requireAuth } from "./auth.js";
-import { calculateSwapFee } from "../services/fees.js";
 import { rescoreStartupMatches } from "../services/match.js";
+import { swapPlans } from "../services/plans.js";
 
 const router = express.Router();
+
+const lc = (a) => (a || []).map((x) => String(x).toLowerCase());
+
+/** What each side brings the other: overlap of one side's offers with the other's needs. */
+function fit(me, partner) {
+  const myNeeds = new Set(lc([...(me.chosenNeeds || []), ...(me.needs || [])]));
+  const theirNeeds = new Set(lc([...(partner.chosenNeeds || []), ...(partner.needs || [])]));
+  return {
+    theyGiveYou: (partner.offers || []).filter((o) => myNeeds.has(String(o).toLowerCase())),
+    youGiveThem: (me.offers || []).filter((o) => theirNeeds.has(String(o).toLowerCase())),
+  };
+}
+
+function publicProfile(s) {
+  return {
+    _id: s._id,
+    name: s.name,
+    domain: s.domain,
+    website: s.website || `https://${s.domain}`,
+    logoUrl: s.logoUrl,
+    tagline: s.tagline,
+    description: s.description,
+    category: s.category,
+    audience: s.audience,
+    offers: s.offers,
+    needs: [...new Set([...(s.chosenNeeds || []), ...(s.needs || [])])],
+    verified: s.verified,
+    stats: s.stats,
+  };
+}
+
+/**
+ * GET /api/matches/with/:startupId: both sides' real plans, for the propose page
+ */
+router.get("/with/:startupId", requireAuth, async (req, res) => {
+  try {
+    const myId = req.user.startupId;
+    if (!myId) return res.status(400).json({ error: "Add your startup first." });
+    if (String(myId) === String(req.params.startupId)) return res.status(400).json({ error: "That's your own startup." });
+    const [me, partner] = await Promise.all([Startup.findById(myId).lean(), Startup.findById(req.params.startupId).lean().catch(() => null)]);
+    if (!me || !partner) return res.status(404).json({ error: "Startup not found." });
+
+    const open = await Trade.findOne({
+      $or: [
+        { fromStartup: myId, toStartup: partner._id },
+        { fromStartup: partner._id, toStartup: myId },
+      ],
+      state: { $in: ["invited", "accepted", "fee_cleared", "codes_in", "revealed", "disputed"] },
+    })
+      .select("_id")
+      .lean();
+
+    return res.json({
+      me: { ...publicProfile(me), plans: swapPlans(me) },
+      partner: { ...publicProfile(partner), plans: swapPlans(partner) },
+      ...fit(me, partner),
+      openTradeId: open?._id || null,
+    });
+  } catch (err) {
+    console.error("[matches] /with error:", err);
+    return res.status(500).json({ error: "Failed to load this startup" });
+  }
+});
 
 /**
  * GET /api/matches: Get ranked matches for authenticated founder's startup
@@ -44,50 +108,23 @@ router.get("/", requireAuth, async (req, res) => {
         .lean();
     }
 
-    const cards = matches.map((m) => {
-      const isA = m.a._id.toString() === startupId.toString();
-      const partner = isA ? m.b : m.a;
-      // Only real prices read from the sites; null when a site shows no monthly plan.
-      const myMonthly = myStartup.proPrice?.monthly || null;
-      const partnerMonthly = partner.proPrice?.monthly || null;
-      const freeSwap = myStartup.freeSwapsLeft > 0 || (myStartup.passUntil && new Date(myStartup.passUntil) > new Date());
-
-      // What each side brings the other (overlap of offers and needs).
-      const lc = (a) => (a || []).map((x) => String(x).toLowerCase());
-      const myNeeds = new Set(lc([...(myStartup.chosenNeeds || []), ...(myStartup.needs || [])]));
-      const theirNeeds = new Set(lc([...(partner.chosenNeeds || []), ...(partner.needs || [])]));
-      const theyGiveYou = (partner.offers || []).filter((o) => myNeeds.has(String(o).toLowerCase()));
-      const youGiveThem = (myStartup.offers || []).filter((o) => theirNeeds.has(String(o).toLowerCase()));
-
-      return {
-        matchId: m._id,
-        score: m.score, // used for ordering only; not shown
-        theyGiveYou,
-        youGiveThem,
-        partner: {
-          _id: partner._id,
-          name: partner.name,
-          domain: partner.domain,
-          website: partner.website || `https://${partner.domain}`,
-          logoUrl: partner.logoUrl,
-          tagline: partner.tagline,
-          description: partner.description,
-          category: partner.category,
-          audience: partner.audience,
-          offers: partner.offers,
-          needs: partner.needs,
-          verified: partner.verified,
-          proPrice: partner.proPrice,
-          stats: partner.stats,
-        },
-        tradeValue: {
-          youGive: myMonthly ? Math.round(myMonthly * 3) : null,
-          youGet: partnerMonthly ? Math.round(partnerMonthly * 3) : null,
-          yourFee: freeSwap ? 0 : partnerMonthly ? calculateSwapFee(partnerMonthly, myStartup) : null,
-          isFirstFree: myStartup.freeSwapsLeft > 0,
-        },
-      };
-    });
+    const cards = matches
+      .filter((m) => m.a && m.b)
+      .map((m) => {
+        const isA = m.a._id.toString() === startupId.toString();
+        const partner = isA ? m.b : m.a;
+        const plans = swapPlans(partner);
+        return {
+          matchId: m._id,
+          score: m.score, // used for ordering only; not shown
+          ...fit(myStartup, partner),
+          partner: {
+            ...publicProfile(partner),
+            planCount: plans.length,
+            fromPrice: plans[0] ? { monthly: plans[0].monthlyPrice, currency: plans[0].currency } : null,
+          },
+        };
+      });
 
     return res.json(cards);
   } catch (err) {

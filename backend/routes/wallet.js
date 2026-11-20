@@ -26,7 +26,6 @@ router.get("/", requireAuth, async (req, res) => {
 
     return res.json({
       balance, // in cents
-      freeSwapsLeft: startup?.freeSwapsLeft || 0,
       hasFoundingPass: !!(startup?.passUntil && new Date(startup.passUntil) > new Date()),
       passUntil: startup?.passUntil,
       paymentsEnabled: config.paymentsEnabled,

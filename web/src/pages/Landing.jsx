@@ -147,7 +147,6 @@ function MatchPreview() {
                 </li>
               ))}
             </ol>
-            <span className="hidden sm:inline text-xs font-medium text-neutral-950">Fee $0</span>
           </div>
         </div>
       </div>
@@ -255,7 +254,7 @@ const BILLING_GUIDES = {
 const FAQS = [
   {
     q: "What if the code I receive doesn't work?",
-    a: "You have 48 hours after the reveal to report it. The other startup is paused and gets 24 hours to send a working code. If they don't, their domain is banned and your fee or free swap comes back to you.",
+    a: "You have 48 hours after the reveal to report it. The other startup is paused and gets 24 hours to send a working code. If they don't, their domain is banned and your fee comes back to you.",
   },
   {
     q: "Why do I need an email at my startup's domain?",
@@ -271,7 +270,7 @@ const FAQS = [
   },
   {
     q: "What does it cost?",
-    a: "Your first completed swap is free. After that you pay 10% of the 3-month value of the plan you receive, at least $3 and at most $19, from a prepaid wallet.",
+    a: "You pay 10% of the 3-month value of the plan you receive, at least $3 and at most $19, from a prepaid wallet. You only pay once both founders accept.",
   },
   {
     q: "What is the Founding Pass?",
@@ -414,7 +413,7 @@ export default function Landing() {
         <div>
           <div className="inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full border border-neutral-200 text-[13px] text-neutral-600">
             <span className="px-2 py-0.5 rounded-full bg-neutral-950 text-white text-[11px] font-medium">New</span>
-            Your first swap is free
+            Pick the plans you swap
           </div>
 
           <h1 className="mt-7 text-[44px] sm:text-6xl xl:text-[76px] leading-[1.02] font-semibold tracking-[-0.045em]">
@@ -460,7 +459,7 @@ export default function Landing() {
             </div>
             {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
             <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-neutral-500">
-              {["First swap free", "Verified founders only", "No card needed"].map((t) => (
+              {["Real plans only", "Verified founders only", "No card needed"].map((t) => (
                 <span key={t} className="inline-flex items-center gap-1.5">
                   <Check className="w-3.5 h-3.5 text-neutral-950" strokeWidth={2.5} />
                   {t}
@@ -657,8 +656,8 @@ export default function Landing() {
       <section id="pricing" className="gutter py-24 sm:py-28 scroll-mt-16">
         <SectionHead
           eyebrow="Pricing"
-          title="Free to start. Small fee after."
-          sub="Your first swap costs nothing. After that you pay 10% of the value you receive, at least $3 and at most $19."
+          title="A small fee per swap."
+          sub="You pay 10% of the value you receive, at least $3 and at most $19, only once both founders accept."
         />
 
         <div className="mt-14 grid lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-5">
@@ -694,12 +693,12 @@ export default function Landing() {
               <div className="p-4 sm:p-5">
                 <div className="text-xs text-neutral-500">Fee</div>
                 <div className="mt-1.5 font-mono-geist text-xl sm:text-2xl font-medium">${fee}</div>
-                <div className="mt-0.5 text-[11px] text-neutral-400">$0 on your first</div>
+                <div className="mt-0.5 text-[11px] text-neutral-400">10%, $3 to $19</div>
               </div>
               <div className="p-4 sm:p-5 bg-neutral-950 text-white rounded-r-xl">
                 <div className="text-xs text-neutral-400">You save</div>
                 <div className="mt-1.5 font-mono-geist text-xl sm:text-2xl font-medium">${threeMonth - fee}</div>
-                <div className="mt-0.5 text-[11px] text-neutral-400">${threeMonth} on your first</div>
+                <div className="mt-0.5 text-[11px] text-neutral-400">per swap</div>
               </div>
             </div>
 
@@ -728,7 +727,7 @@ export default function Landing() {
               onClick={focusStart}
               className="mt-10 h-11 rounded-lg bg-white text-neutral-950 text-sm font-medium hover:bg-neutral-200 transition inline-flex items-center justify-center gap-2"
             >
-              Start with a free swap <ArrowRight className="w-4 h-4" />
+              Find my matches <ArrowRight className="w-4 h-4" />
             </button>
           </div>
         </div>

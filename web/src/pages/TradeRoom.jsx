@@ -1,453 +1,407 @@
-import React, { useState, useEffect } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
-import {
-  Lock,
-  Unlock,
-  CheckCircle2,
-  Clock,
-  AlertTriangle,
-  Copy,
-  ExternalLink,
-  ShieldCheck,
-  Loader2,
-  ArrowRight,
-  Check,
-} from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, ArrowUpRight, Check, Copy, Loader2, Lock, X } from "lucide-react";
+import { STEPS, StartupLogo, stepIndex, timeLeft, tradeStatus } from "../components/trade";
 
-export default function TradeRoom({ user, startup }) {
+const money = (n) => (n ? `$${Math.round(n)}` : null);
+
+function Stepper({ state }) {
+  const at = stepIndex(state);
+  const closed = state === "cancelled" || state === "banned";
+  return (
+    <ol className="flex items-center gap-2 overflow-x-auto pb-1">
+      {STEPS.map((s, i) => {
+        const done = !closed && i < at;
+        const now = !closed && i === at;
+        return (
+          <li key={s} className="flex items-center gap-2 shrink-0">
+            <span
+              className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-medium ${
+                done ? "bg-neutral-950 text-white" : now ? "border-2 border-neutral-950 text-neutral-950" : "border border-neutral-300 text-neutral-400"
+              }`}
+            >
+              {done ? <Check className="w-3 h-3" strokeWidth={3} /> : i + 1}
+            </span>
+            <span className={`text-sm ${done || now ? "text-neutral-950" : "text-neutral-400"}`}>{s}</span>
+            {i < STEPS.length - 1 && <span className="w-6 h-px bg-neutral-300" />}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function CodeForm({ domain, onSubmit, busy, error, cta = "Add code", note }) {
+  const [code, setCode] = useState("");
+  const [url, setUrl] = useState("");
+  const [confirmed, setConfirmed] = useState(false);
+  const ready = code.trim().length >= 3 && confirmed;
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (ready && !busy) onSubmit({ code: code.trim(), redeemUrl: url.trim(), confirmed });
+      }}
+      noValidate
+      className="space-y-4"
+    >
+      <div>
+        <label htmlFor="code" className="text-sm font-medium">Coupon code or invite link</label>
+        <input
+          id="code"
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+          autoComplete="off"
+          spellCheck={false}
+          placeholder="e.g. SWAP-90-PRO"
+          className="mt-2 w-full h-11 px-3.5 rounded-lg border border-neutral-300 font-mono-geist text-sm focus:outline-none focus:border-neutral-950"
+        />
+      </div>
+      <div>
+        <label htmlFor="url" className="text-sm font-medium">Where to redeem it <span className="text-neutral-400 font-normal">(optional)</span></label>
+        <input
+          id="url"
+          type="url"
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+          placeholder={`https://${domain}/pricing`}
+          className="mt-2 w-full h-11 px-3.5 rounded-lg border border-neutral-300 text-sm focus:outline-none focus:border-neutral-950"
+        />
+      </div>
+      <label className="flex items-start gap-3 cursor-pointer select-none">
+        <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} className="mt-0.5 w-4 h-4 accent-neutral-950 shrink-0" />
+        <span className="text-sm text-neutral-600">This code gives 100% off our Pro plan for 90 days and works once.</span>
+      </label>
+      {error && <p className="text-sm text-red-600">{error}</p>}
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+        <button
+          type="submit"
+          disabled={!ready || busy}
+          className="h-11 px-5 rounded-lg bg-neutral-950 text-white text-sm font-medium hover:bg-neutral-800 transition inline-flex items-center justify-center gap-2 disabled:bg-neutral-200 disabled:text-neutral-400 disabled:cursor-not-allowed"
+        >
+          {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Lock className="w-4 h-4" />} {cta}
+        </button>
+        {note && <span className="text-xs text-neutral-500">{note}</span>}
+      </div>
+      <p className="text-xs text-neutral-500">
+        Not sure how to make one? <Link to="/#codes" className="underline underline-offset-2">See the 1-minute guide</Link>.
+      </p>
+    </form>
+  );
+}
+
+function ReportDialog({ partner, onClose, onSubmit, busy }) {
+  const [reason, setReason] = useState("");
+  const [note, setNote] = useState("");
+  return (
+    <div className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center sm:p-4 bg-neutral-950/40 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-label="Report a problem">
+      <div className="w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl bg-white border border-neutral-200 p-6 sm:p-7 relative">
+        <button onClick={onClose} className="absolute right-4 top-4 p-1.5 rounded-md text-neutral-400 hover:text-neutral-900 hover:bg-neutral-100" aria-label="Close">
+          <X className="w-4 h-4" />
+        </button>
+        <h2 className="text-xl font-semibold tracking-tight pr-8">The code doesn't work?</h2>
+        <p className="mt-1.5 text-sm text-neutral-500">{partner} gets 24 hours to send a working one. If they don't, they're removed.</p>
+        <div className="mt-5 flex flex-wrap gap-2">
+          {["Expired", "Not 100% off", "Wrong plan", "Already used"].map((r) => (
+            <button
+              key={r}
+              onClick={() => setReason(r)}
+              className={`h-9 px-3.5 rounded-full text-sm border transition ${reason === r ? "bg-neutral-950 text-white border-neutral-950" : "border-neutral-300 text-neutral-600 hover:border-neutral-500"}`}
+            >
+              {r}
+            </button>
+          ))}
+        </div>
+        <textarea
+          rows={2}
+          maxLength={300}
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="Anything to add? (optional)"
+          className="mt-4 w-full px-3.5 py-2.5 rounded-lg border border-neutral-300 text-sm focus:outline-none focus:border-neutral-950 resize-none"
+        />
+        <div className="mt-5 flex flex-col-reverse sm:flex-row gap-2 sm:justify-end">
+          <button onClick={onClose} className="h-11 px-4 rounded-lg text-sm text-neutral-600 hover:bg-neutral-100">Cancel</button>
+          <button
+            onClick={() => onSubmit({ reason, note })}
+            disabled={!reason || busy}
+            className="h-11 px-5 rounded-lg bg-neutral-950 text-white text-sm font-medium hover:bg-neutral-800 disabled:bg-neutral-200 disabled:text-neutral-400 inline-flex items-center justify-center gap-2"
+          >
+            {busy && <Loader2 className="w-4 h-4 animate-spin" />} Report
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function TradeRoom({ startup }) {
   const { id } = useParams();
   const [trade, setTrade] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [code, setCode] = useState("");
-  const [redeemUrl, setRedeemUrl] = useState("");
-  const [confirmed, setConfirmed] = useState(false);
-  const [submittingCode, setSubmittingCode] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
-
-  // Report state
+  const [copied, setCopied] = useState(false);
   const [reporting, setReporting] = useState(false);
-  const [reportReason, setReportReason] = useState("Expired");
-  const [reportNote, setReportNote] = useState("");
-  const [submittingReport, setSubmittingReport] = useState(false);
 
-  useEffect(() => {
-    fetchTrade();
-    const interval = setInterval(fetchTrade, 5000);
-    return () => clearInterval(interval);
-  }, [id]);
-
-  const fetchTrade = async () => {
+  const load = useCallback(async () => {
     try {
       const res = await fetch(`/api/trades/${id}`);
-      const data = await res.json();
-      if (res.ok) setTrade(data);
-    } catch (err) {
-      console.error(err);
+      if (res.ok) setTrade(await res.json());
+      else if (res.status === 404 || res.status === 403) setTrade(null);
+    } catch {
+      // keep the last state
     } finally {
       setLoading(false);
     }
-  };
+  }, [id]);
 
-  const handleAccept = async () => {
-    try {
-      const res = await fetch(`/api/trades/${id}/accept`, { method: "POST" });
-      if (res.ok) fetchTrade();
-    } catch (err) {
-      console.error(err);
-    }
-  };
+  useEffect(() => {
+    load();
+    const t = setInterval(load, 8000);
+    return () => clearInterval(t);
+  }, [load]);
 
-  const handleSubmitCode = async (e) => {
-    e.preventDefault();
-    if (!code || !confirmed) return;
-
-    setSubmittingCode(true);
+  const act = async (path, body, key = path) => {
+    setBusy(key);
     setError("");
-
     try {
-      const res = await fetch(`/api/trades/${id}/code`, {
+      const res = await fetch(`/api/trades/${id}/${path}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code, redeemUrl, confirmed }),
+        body: body ? JSON.stringify(body) : undefined,
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to submit code");
-
-      setCode("");
-      fetchTrade();
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Something went wrong. Try again.");
+      await load();
+      return true;
     } catch (err) {
       setError(err.message);
+      return false;
     } finally {
-      setSubmittingCode(false);
+      setBusy("");
     }
-  };
-
-  const handleSubmitReport = async (e) => {
-    e.preventDefault();
-    setSubmittingReport(true);
-    try {
-      const res = await fetch(`/api/trades/${id}/report`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reason: reportReason, note: reportNote }),
-      });
-      if (res.ok) {
-        setReporting(false);
-        fetchTrade();
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setSubmittingReport(false);
-    }
-  };
-
-  const copyPartnerCode = () => {
-    if (!trade?.partnerCode) return;
-    navigator.clipboard.writeText(trade.partnerCode);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
   };
 
   if (loading) {
     return (
-      <div className="py-24 text-center">
-        <Loader2 className="w-8 h-8 text-blue-500 animate-spin mx-auto" />
+      <div className="gutter py-24 flex justify-center">
+        <Loader2 className="w-6 h-6 animate-spin text-neutral-400" />
       </div>
     );
   }
-
   if (!trade) {
     return (
-      <div className="py-24 text-center text-slate-400">
-        Trade not found or access denied.
+      <div className="gutter py-24 text-center">
+        <h1 className="text-xl font-semibold">This trade isn't available</h1>
+        <p className="mt-1.5 text-sm text-neutral-500">It may belong to another startup.</p>
+        <Link to="/trades" className="mt-5 inline-flex h-11 px-5 items-center rounded-lg bg-neutral-950 text-white text-sm font-medium">Back to trades</Link>
       </div>
     );
   }
 
   const isFrom = trade.myRole === "from";
+  const me = isFrom ? trade.fromStartup : trade.toStartup;
   const partner = isFrom ? trade.toStartup : trade.fromStartup;
-  const isRevealed = ["revealed", "done"].includes(trade.state);
+  const status = tradeStatus(trade);
+  const myFee = isFrom ? trade.terms?.feeFrom : trade.terms?.feeTo;
+  const youGet = isFrom ? trade.terms?.valueTo : trade.terms?.valueFrom;
+  const youGive = isFrom ? trade.terms?.valueFrom : trade.terms?.valueTo;
+  const getPlanName = (isFrom ? trade.terms?.planTo?.name : trade.terms?.planFrom?.name) || "Pro";
+  const givePlanName = (isFrom ? trade.terms?.planFrom?.name : trade.terms?.planTo?.name) || "Pro";
 
-  const steps = ["Invited", "Accepted", "Codes In", "Revealed", "Done"];
-  const currentStepIndex =
-    trade.state === "invited"
-      ? 0
-      : trade.state === "accepted"
-      ? 1
-      : trade.state === "codes_in"
-      ? 2
-      : trade.state === "revealed"
-      ? 3
-      : trade.state === "done"
-      ? 4
-      : 2;
+  const copy = () => {
+    if (!trade.partnerCode) return;
+    navigator.clipboard?.writeText(trade.partnerCode);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  };
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
-      {/* Header and Lifecycle Tracker */}
-      <div className="p-6 rounded-3xl bg-slate-900 border border-slate-800 space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded bg-blue-500/10 text-blue-400 border border-blue-500/20">
-              90-Day Trade Room
-            </span>
-            <h1 className="text-2xl font-extrabold text-white mt-1">
-              {startup?.name} <span className="text-slate-500 font-normal">⇄</span> {partner?.name}
-            </h1>
-          </div>
+    <div className="gutter py-8 sm:py-12 text-neutral-950">
+      <Link to="/trades" className="inline-flex items-center gap-1.5 text-sm text-neutral-500 hover:text-neutral-950">
+        <ArrowLeft className="w-4 h-4" /> Trades
+      </Link>
 
-          <div className="flex items-center gap-2">
-            <span className="text-xs px-3 py-1 rounded-full font-semibold uppercase bg-slate-800 text-slate-300">
-              State: {trade.state.replace("_", " ")}
-            </span>
-          </div>
+      {/* Header */}
+      <div className="mt-6 flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6">
+        <div className="flex items-center gap-2">
+          <StartupLogo name={me?.name || startup?.name} src={me?.logoUrl} size="w-12 h-12" dark />
+          <ArrowLeftRight className="w-4 h-4 text-neutral-400" />
+          <StartupLogo name={partner?.name} src={partner?.logoUrl} size="w-12 h-12" />
         </div>
-
-        {/* Progress Tracker */}
-        <div className="grid grid-cols-5 gap-2 pt-2">
-          {steps.map((st, i) => (
-            <div key={st} className="space-y-2 text-center">
-              <div
-                className={`h-2 rounded-full ${
-                  i <= currentStepIndex ? "bg-blue-500 shadow-sm shadow-blue-500/50" : "bg-slate-800"
-                }`}
-              />
-              <span
-                className={`text-[11px] block font-medium ${
-                  i <= currentStepIndex ? "text-blue-300" : "text-slate-500"
-                }`}
-              >
-                {st}
-              </span>
-            </div>
-          ))}
+        <div className="min-w-0">
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-[-0.02em]">
+            {me?.name} <span className="text-neutral-400 font-normal">×</span> {partner?.name}
+          </h1>
+          <p className={`mt-1 text-sm ${status.yourTurn ? "text-neutral-950 font-medium" : "text-neutral-500"}`}>{status.label}</p>
         </div>
       </div>
 
-      {/* Main Trade Interaction Card */}
-      <div className="p-8 rounded-3xl bg-slate-900 border border-slate-800 shadow-2xl space-y-8">
-        {/* State: Invited */}
-        {trade.state === "invited" && (
-          <div className="space-y-6 text-center py-4">
-            <h3 className="text-xl font-bold text-white">Trade Proposal Pending</h3>
-            <p className="text-xs text-slate-400 max-w-md mx-auto">
-              {isFrom
-                ? `Waiting for ${partner.name} to accept your 90-day swap proposal.`
-                : `${partner.name} has proposed to swap 90-day Pro plans with you!`}
-            </p>
+      <div className="mt-8">
+        <Stepper state={trade.state} />
+      </div>
 
-            {!isFrom && (
-              <div className="flex justify-center gap-3">
-                <button
-                  onClick={handleAccept}
-                  className="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm shadow-md shadow-blue-600/30"
-                >
-                  Accept Proposal
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* State: Accepted or Codes In */}
-        {["accepted", "codes_in"].includes(trade.state) && (
-          <div className="space-y-6">
-            <div className="p-4 rounded-2xl bg-blue-500/10 border border-blue-500/20 flex items-start gap-3">
-              <Lock className="w-5 h-5 text-blue-400 shrink-0 mt-0.5" />
-              <div className="text-xs text-slate-300">
-                <strong className="text-white">AES-256 Encrypted Blind Code Vault: </strong>
-                Your coupon code is encrypted on entry. It will NOT be revealed to {partner.name} until both of you have submitted your codes.
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-              <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-1">
-                <div className="text-slate-400">Your Submission Status:</div>
-                <div className="font-bold text-white flex items-center gap-1.5">
-                  {trade.mySubmitted ? (
-                    <>
-                      <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                      Code Submitted & Encrypted
-                    </>
-                  ) : (
-                    <span className="text-amber-400">Awaiting your code</span>
-                  )}
-                </div>
-              </div>
-
-              <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-1">
-                <div className="text-slate-400">{partner.name}'s Submission:</div>
-                <div className="font-bold text-white flex items-center gap-1.5">
-                  {trade.partnerSubmitted ? (
-                    <>
-                      <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                      Code Submitted (Locked)
-                    </>
-                  ) : (
-                    <span className="text-slate-400">Waiting for partner</span>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {!trade.mySubmitted && (
-              <form onSubmit={handleSubmitCode} className="space-y-4 pt-4 border-t border-slate-800">
-                <h4 className="text-sm font-bold text-white">Enter Your 90-Day Coupon Code</h4>
-
-                {error && (
-                  <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-xs text-rose-400">
-                    {error}
-                  </div>
-                )}
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-400 mb-1">
-                      Single-Use 100% Off Code
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. BARTER-90D-XYZ"
-                      value={code}
-                      onChange={(e) => setCode(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs focus:ring-2 focus:ring-blue-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-400 mb-1">
-                      Redemption URL
-                    </label>
-                    <input
-                      type="url"
-                      placeholder={`https://${startup?.domain}/pricing`}
-                      value={redeemUrl}
-                      onChange={(e) => setRedeemUrl(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs focus:ring-2 focus:ring-blue-500"
-                    />
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    id="confirmCode"
-                    checked={confirmed}
-                    onChange={(e) => setConfirmed(e.target.checked)}
-                    className="rounded bg-slate-950 border-slate-700 text-blue-600 focus:ring-blue-500"
-                  />
-                  <label htmlFor="confirmCode" className="text-xs text-slate-300">
-                    I confirm this code grants 100% off for 90 days on our Pro plan.
-                  </label>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={submittingCode}
-                  className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs shadow-md shadow-blue-600/30 flex items-center justify-center gap-2"
-                >
-                  {submittingCode ? <Loader2 className="w-4 h-4 animate-spin" /> : "Encrypt & Submit Code"}
-                </button>
-              </form>
-            )}
-          </div>
-        )}
-
-        {/* State: Revealed or Done */}
-        {isRevealed && (
-          <div className="space-y-6">
-            <div className="p-6 rounded-2xl bg-gradient-to-r from-emerald-500/10 via-blue-500/10 to-purple-500/10 border border-emerald-500/30 text-center space-y-4">
-              <Unlock className="w-8 h-8 text-emerald-400 mx-auto" />
+      <div className="mt-8 grid lg:grid-cols-[minmax(0,1fr)_340px] gap-6 lg:gap-10 items-start">
+        {/* Action panel */}
+        <section className="rounded-2xl border border-neutral-200 p-5 sm:p-7">
+          {trade.state === "invited" &&
+            (isFrom ? (
               <div>
-                <h3 className="text-xl font-black text-white">Codes Successfully Unlocked!</h3>
-                <p className="text-xs text-slate-300 mt-1">
-                  Both founders submitted their codes. Here is your 90-day Pro coupon for <strong>{partner.name}</strong>:
+                <h2 className="text-lg font-semibold">Proposal sent</h2>
+                <p className="mt-1.5 text-sm text-neutral-500">
+                  {partner?.name} has until {trade.deadlines?.inviteBy ? new Date(trade.deadlines.inviteBy).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "next week"} to accept.
                 </p>
-              </div>
-
-              {/* Revealed Code Card */}
-              <div className="max-w-md mx-auto p-4 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-3">
-                <code className="text-base sm:text-lg font-mono font-bold text-emerald-400">
-                  {trade.partnerCode || "BARTER-PRO-REVEALED"}
-                </code>
-                <button
-                  onClick={copyPartnerCode}
-                  className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition"
-                >
-                  {copied ? (
-                    <>
-                      <Check className="w-3.5 h-3.5 text-emerald-400" />
-                      Copied!
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-3.5 h-3.5" />
-                      Copy Code
-                    </>
-                  )}
+                <button onClick={() => act("cancel")} disabled={!!busy} className="mt-5 h-10 px-4 rounded-lg border border-neutral-300 text-sm hover:bg-neutral-50 disabled:opacity-60">
+                  {busy === "cancel" ? "Withdrawing…" : "Withdraw proposal"}
                 </button>
               </div>
+            ) : (
+              <div>
+                <h2 className="text-lg font-semibold">{partner?.name} wants to swap</h2>
+                <p className="mt-1.5 text-sm text-neutral-500">90 days of their {getPlanName} plan for 90 days of your {givePlanName} plan. Codes stay hidden until you both add them.</p>
+                <div className="mt-5 flex flex-col sm:flex-row gap-2">
+                  <button onClick={() => act("accept")} disabled={!!busy} className="h-11 px-5 rounded-lg bg-neutral-950 text-white text-sm font-medium hover:bg-neutral-800 disabled:opacity-60 inline-flex items-center justify-center gap-2">
+                    {busy === "accept" && <Loader2 className="w-4 h-4 animate-spin" />} Accept swap
+                  </button>
+                  <button onClick={() => act("decline")} disabled={!!busy} className="h-11 px-4 rounded-lg text-sm text-neutral-600 hover:bg-neutral-100 disabled:opacity-60">
+                    Decline
+                  </button>
+                </div>
+              </div>
+            ))}
 
+          {["accepted", "fee_cleared", "codes_in"].includes(trade.state) && (
+            <div>
+              <div className="grid grid-cols-2 gap-3">
+                {[
+                  [`${me?.name || "You"}`, trade.mySubmitted],
+                  [`${partner?.name}`, trade.partnerSubmitted],
+                ].map(([n, ok]) => (
+                  <div key={n} className="rounded-xl border border-neutral-200 p-3.5">
+                    <div className="text-xs text-neutral-500 truncate">{n}</div>
+                    <div className={`mt-1 text-sm font-medium flex items-center gap-1.5 ${ok ? "text-neutral-950" : "text-neutral-400"}`}>
+                      {ok ? <><Lock className="w-3.5 h-3.5" /> Code added</> : "Not yet"}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {trade.deadlines?.codeBy && (
+                <p className="mt-3 text-xs text-neutral-500">
+                  {trade.mySubmitted ? `${partner?.name} has` : "You have"} {timeLeft(trade.deadlines.codeBy)} to add a code, or the swap closes.
+                </p>
+              )}
+              <div className="mt-6 pt-6 border-t border-neutral-100">
+                {trade.mySubmitted ? (
+                  <div>
+                    <h2 className="text-lg font-semibold">Your code is locked in</h2>
+                    <p className="mt-1.5 text-sm text-neutral-500">Nobody can see it yet. Both codes unlock the moment {partner?.name} adds theirs.</p>
+                  </div>
+                ) : (
+                  <>
+                    <h2 className="text-lg font-semibold">Add your code</h2>
+                    <p className="mt-1.5 mb-5 text-sm text-neutral-500">It stays hidden from {partner?.name} until they add theirs.</p>
+                    <CodeForm domain={me?.domain || startup?.domain} busy={busy === "code"} error={error} onSubmit={(b) => act("code", b, "code")} />
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+
+          {["revealed", "done"].includes(trade.state) && (
+            <div>
+              <h2 className="text-lg font-semibold">{trade.state === "done" ? "Swap complete" : `Your ${partner?.name} code`}</h2>
+              <p className="mt-1.5 text-sm text-neutral-500">90 days of {partner?.name} {getPlanName}. {partner?.name} got your code at the same moment.</p>
+              <div className="mt-5 flex items-center gap-2 rounded-xl border border-neutral-950 p-2 pl-4">
+                <code className="flex-1 min-w-0 truncate font-mono-geist text-base sm:text-lg">{trade.partnerCode}</code>
+                <button onClick={copy} className="h-10 px-3.5 rounded-lg bg-neutral-950 text-white text-sm font-medium inline-flex items-center gap-1.5 shrink-0">
+                  {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />} {copied ? "Copied" : "Copy"}
+                </button>
+              </div>
               {trade.partnerRedeemUrl && (
-                <div>
-                  <a
-                    href={trade.partnerRedeemUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 text-xs text-blue-400 hover:text-blue-300 font-semibold"
-                  >
-                    Redeem on {partner.name} <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
+                <a href={trade.partnerRedeemUrl} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1 text-sm font-medium hover:underline underline-offset-2">
+                  Redeem on {partner?.name} <ArrowUpRight className="w-4 h-4" />
+                </a>
+              )}
+              {trade.state === "revealed" && trade.deadlines?.reportBy && new Date(trade.deadlines.reportBy) > new Date() && (
+                <div className="mt-6 pt-5 border-t border-neutral-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm">
+                  <span className="text-neutral-500">Code not working? You have {timeLeft(trade.deadlines.reportBy)} to report it.</span>
+                  <button onClick={() => setReporting(true)} className="self-start sm:self-auto font-medium underline underline-offset-2">Report a problem</button>
                 </div>
               )}
             </div>
+          )}
 
-            {/* 48-Hour Report Window */}
-            <div className="flex items-center justify-between text-xs text-slate-400 pt-4 border-t border-slate-800">
-              <span className="flex items-center gap-1.5">
-                <Clock className="w-4 h-4 text-amber-400" />
-                48-hour inspection period active.
-              </span>
-              <button
-                onClick={() => setReporting(true)}
-                className="text-rose-400 hover:text-rose-300 font-semibold"
-              >
-                Report Invalid Code
-              </button>
+          {trade.state === "disputed" &&
+            (trade.reportedByMe ? (
+              <div>
+                <h2 className="text-lg font-semibold">We asked {partner?.name} for a working code</h2>
+                <p className="mt-1.5 text-sm text-neutral-500">
+                  They have {timeLeft(trade.deadlines?.cureBy) || "24 hours"}. Their current code: <span className="font-mono-geist text-neutral-950">{trade.partnerCode}</span>
+                </p>
+                {trade.report?.replacedAt && <p className="mt-3 text-sm text-neutral-950">They sent a new code. Try it, then confirm.</p>}
+                <button onClick={() => act("works")} disabled={!!busy} className="mt-5 h-11 px-5 rounded-lg bg-neutral-950 text-white text-sm font-medium hover:bg-neutral-800 disabled:opacity-60">
+                  The code works now
+                </button>
+              </div>
+            ) : (
+              <div>
+                <h2 className="text-lg font-semibold">{partner?.name} says your code doesn't work</h2>
+                <p className="mt-1.5 mb-5 text-sm text-neutral-500">
+                  Reason: {trade.report?.reason || "not given"}. Send a working code within {timeLeft(trade.deadlines?.cureBy) || "24 hours"} to keep your account active.
+                </p>
+                {trade.report?.replacedAt ? (
+                  <p className="text-sm text-neutral-950">New code sent. Waiting for {partner?.name} to confirm.</p>
+                ) : (
+                  <CodeForm domain={me?.domain} busy={busy === "code"} error={error} cta="Send new code" onSubmit={(b) => act("code", b, "code")} />
+                )}
+              </div>
+            ))}
+
+          {["cancelled", "banned"].includes(trade.state) && (
+            <div>
+              <h2 className="text-lg font-semibold">This swap is closed</h2>
+              <p className="mt-1.5 text-sm text-neutral-500">No codes were shared. You can propose a new swap from your matches.</p>
+              <Link to="/matches" className="mt-5 inline-flex h-10 px-4 items-center rounded-lg border border-neutral-300 text-sm hover:bg-neutral-50">See matches</Link>
             </div>
+          )}
+
+          {error && !["accepted", "fee_cleared", "codes_in", "disputed"].includes(trade.state) && <p className="mt-4 text-sm text-red-600">{error}</p>}
+        </section>
+
+        {/* Terms */}
+        <aside className="rounded-2xl border border-neutral-200 divide-y divide-neutral-200 text-sm">
+          <div className="p-4 sm:p-5">
+            <div className="text-xs text-neutral-500">You get</div>
+            <div className="mt-1 font-medium">90 days of {partner?.name} {getPlanName}</div>
+            {money(youGet) && <div className="mt-0.5 text-xs text-neutral-500 font-mono-geist">{money(youGet)} value</div>}
           </div>
-        )}
+          <div className="p-4 sm:p-5">
+            <div className="text-xs text-neutral-500">You give</div>
+            <div className="mt-1 font-medium">90 days of {me?.name} {givePlanName}</div>
+            {money(youGive) && <div className="mt-0.5 text-xs text-neutral-500 font-mono-geist">{money(youGive)} value</div>}
+          </div>
+          {trade.state !== "invited" && myFee > 0 && (
+            <div className="p-4 sm:p-5 flex items-center justify-between">
+              <span className="text-neutral-500">Your fee</span>
+              <span className="font-medium">${myFee}</span>
+            </div>
+          )}
+          <div className="p-4 sm:p-5 text-xs text-neutral-500 leading-relaxed">
+            Codes are revealed to both of you at the same moment. You have 48 hours after that to report a code that doesn't work.
+          </div>
+        </aside>
       </div>
 
-      {/* Report Modal */}
       {reporting && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="max-w-md w-full p-6 rounded-3xl bg-slate-900 border border-slate-800 shadow-2xl space-y-4">
-            <h3 className="text-lg font-bold text-white flex items-center gap-2">
-              <AlertTriangle className="w-5 h-5 text-rose-400" />
-              Report Invalid Code
-            </h3>
-            <p className="text-xs text-slate-400">
-              Reporting pauses the startup and gives them 24 hours to provide a working code or face a permanent domain ban.
-            </p>
-
-            <form onSubmit={handleSubmitReport} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  Reason Chip
-                </label>
-                <div className="flex flex-wrap gap-2">
-                  {["Expired", "Not 100% off", "Wrong plan", "Already used"].map((r) => (
-                    <button
-                      type="button"
-                      key={r}
-                      onClick={() => setReportReason(r)}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-medium border ${
-                        reportReason === r
-                          ? "bg-rose-500/20 text-rose-300 border-rose-500"
-                          : "bg-slate-950 text-slate-400 border-slate-800"
-                      }`}
-                    >
-                      {r}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  Note (Optional)
-                </label>
-                <textarea
-                  rows={2}
-                  value={reportNote}
-                  onChange={(e) => setReportNote(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs"
-                />
-              </div>
-
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setReporting(false)}
-                  className="flex-1 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submittingReport}
-                  className="flex-1 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold"
-                >
-                  Submit Report
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <ReportDialog
+          partner={partner?.name}
+          busy={busy === "report"}
+          onClose={() => setReporting(false)}
+          onSubmit={async (b) => {
+            if (await act("report", b, "report")) setReporting(false);
+          }}
+        />
       )}
     </div>
   );

@@ -7,9 +7,9 @@ import Verify from "./pages/Verify";
 import Matches from "./pages/Matches";
 import TradeRoom from "./pages/TradeRoom";
 import Wallet from "./pages/Wallet";
+import Trades from "./pages/Trades";
+import Propose from "./pages/Propose";
 
-// Pages already in the light SoloSaaS style. Trade Room and Wallet are still dark.
-const LIGHT_PATHS = new Set(["/", "/account/verify", "/matches", "/trades"]);
 
 export default function App() {
   const [user, setUser] = useState(null);
@@ -51,7 +51,8 @@ export default function App() {
     navigate("/");
   };
 
-  const light = LIGHT_PATHS.has(location.pathname);
+  // Every page uses the light SoloSaaS style.
+  const light = true;
 
   useEffect(() => {
     document.body.classList.toggle("theme-light", light);
@@ -80,7 +81,8 @@ export default function App() {
           <Route path="/" element={publicOnly(<Landing />)} />
           <Route path="/account/verify" element={<Verify onLoginSuccess={handleLoginSuccess} />} />
           <Route path="/matches" element={signedIn(<Matches user={user} startup={startup} />)} />
-          <Route path="/trades" element={signedIn(<Matches user={user} startup={startup} />)} />
+          <Route path="/swap/:startupId" element={signedIn(<Propose startup={startup} />)} />
+          <Route path="/trades" element={signedIn(<Trades startup={startup} />)} />
           <Route path="/trades/:id" element={signedIn(<TradeRoom user={user} startup={startup} />)} />
           <Route
             path="/wallet"

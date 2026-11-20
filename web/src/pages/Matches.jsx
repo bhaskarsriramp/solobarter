@@ -1,44 +1,61 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeftRight, ArrowUpRight, BadgeCheck, Loader2, X } from "lucide-react";
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, BadgeCheck } from "lucide-react";
+import { StartupLogo } from "../components/trade";
 
-const money = (n) => (n == null ? null : `$${Math.round(n)}`);
-
-function Logo({ name, src, size = "w-11 h-11", dark = false }) {
-  const [ok, setOk] = useState(!!src);
-  return (
-    <div className={`${size} rounded-xl shrink-0 overflow-hidden flex items-center justify-center ${ok ? "bg-white border border-neutral-200 p-1.5" : dark ? "bg-neutral-950 text-white" : "bg-neutral-100 text-neutral-700"}`}>
-      {ok ? (
-        <img src={src} alt="" referrerPolicy="no-referrer" className="w-full h-full object-contain" onError={() => setOk(false)} />
-      ) : (
-        <span className="text-sm font-semibold">{(name || "?").slice(0, 1).toUpperCase()}</span>
-      )}
-    </div>
-  );
+function fmtMonthly(p) {
+  if (!p?.monthly) return null;
+  const whole = Math.abs(p.monthly % 1) < 0.005;
+  try {
+    return new Intl.NumberFormat(undefined, { style: "currency", currency: p.currency || "USD", maximumFractionDigits: whole ? 0 : 2 }).format(p.monthly);
+  } catch {
+    return `$${p.monthly}`;
+  }
 }
 
-function Chips({ items, tone = "plain", empty = "—" }) {
-  if (!items?.length) return <span className="text-sm text-neutral-400">{empty}</span>;
-  const cls = tone === "ink" ? "bg-neutral-950 text-white border-neutral-950" : "bg-white text-neutral-700 border-neutral-300";
+function Chips({ items, strong }) {
   return (
     <div className="flex flex-wrap gap-1.5">
       {items.map((x) => (
-        <span key={x} className={`px-2 py-0.5 rounded-md border text-xs font-medium ${cls}`}>{x}</span>
+        <span
+          key={x}
+          className={`px-2 py-0.5 rounded-md text-xs font-medium border ${
+            strong ? "bg-neutral-950 text-white border-neutral-950" : "bg-white text-neutral-600 border-neutral-300"
+          }`}
+        >
+          {x}
+        </span>
       ))}
     </div>
   );
 }
 
-function MatchCard({ m, me, onPropose, onDismiss, canTrade }) {
+/** One "what flows where" row: an arrow, a short label, and the categories. */
+function FitRow({ icon: Icon, label, items, strong }) {
+  if (!items?.length) return null;
+  return (
+    <div className="flex gap-3">
+      <span className={`mt-0.5 w-6 h-6 rounded-md shrink-0 flex items-center justify-center ${strong ? "bg-neutral-950 text-white" : "bg-neutral-100 text-neutral-500"}`}>
+        <Icon className="w-3.5 h-3.5" strokeWidth={2.25} />
+      </span>
+      <div className="min-w-0">
+        <div className="text-xs text-neutral-500 mb-1.5">{label}</div>
+        <Chips items={items} strong={strong} />
+      </div>
+    </div>
+  );
+}
+
+function MatchCard({ m, onPropose, canTrade }) {
   const p = m.partner;
   const giveYou = m.theyGiveYou?.length ? m.theyGiveYou : null;
   const giveThem = m.youGiveThem?.length ? m.youGiveThem : null;
-  const v = m.tradeValue || {};
+  const from = fmtMonthly(p.fromPrice);
 
   return (
     <article className="rounded-2xl border border-neutral-200 bg-white p-5 sm:p-6 flex flex-col hover:border-neutral-300 transition">
       <header className="flex items-start gap-3.5">
-        <Logo name={p.name} src={p.logoUrl} />
+        <StartupLogo name={p.name} src={p.logoUrl} size="w-11 h-11" />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
             <h3 className="font-semibold text-[17px] tracking-tight truncate">{p.name}</h3>
@@ -48,50 +65,33 @@ function MatchCard({ m, me, onPropose, onDismiss, canTrade }) {
             {p.domain} <ArrowUpRight className="w-3 h-3" />
           </a>
         </div>
-        {p.stats?.completed > 0 && (
-          <span className="text-[11px] text-neutral-500 font-mono-geist shrink-0">{p.stats.completed} swaps</span>
-        )}
+        {p.stats?.completed > 0 && <span className="text-[11px] text-neutral-500 shrink-0 pt-1">{p.stats.completed} swaps done</span>}
       </header>
 
       {p.tagline && <p className="mt-4 text-[15px] leading-relaxed text-neutral-600 line-clamp-2">{p.tagline}</p>}
 
-      <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 rounded-xl border border-neutral-200 divide-y sm:divide-y-0 sm:divide-x divide-neutral-200">
-        <div className="p-4">
-          <div className="text-xs text-neutral-500 mb-2">{giveYou ? "They give you" : "They make"}</div>
-          <Chips items={giveYou || p.offers} tone={giveYou ? "ink" : "plain"} />
-        </div>
-        <div className="p-4">
-          <div className="text-xs text-neutral-500 mb-2">{giveThem ? "You give them" : "They need"}</div>
-          <Chips items={giveThem || p.needs} tone={giveThem ? "ink" : "plain"} />
-        </div>
+      <div className="mt-5 space-y-4">
+        <FitRow icon={ArrowDownLeft} label={giveYou ? "Helps you with" : "What they make"} items={giveYou || p.offers} strong={!!giveYou} />
+        <FitRow icon={ArrowUpRight} label={giveThem ? "Gets from you" : "What they're looking for"} items={giveThem || p.needs} strong={!!giveThem} />
       </div>
 
-      {(v.youGet != null || v.youGive != null) && (
-        <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
-          <div>
-            <dt className="text-xs text-neutral-500">You get · 90 days</dt>
-            <dd className={`mt-0.5 ${v.youGet != null ? "font-mono-geist" : "text-neutral-400"}`}>{money(v.youGet) || "Not listed"}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-neutral-500">You give · 90 days</dt>
-            <dd className={`mt-0.5 ${v.youGive != null ? "font-mono-geist" : "text-neutral-400"}`}>{money(v.youGive) || "Not listed"}</dd>
-          </div>
-        </dl>
-      )}
-
       <div className="flex-1" />
-      <footer className="mt-5 pt-5 border-t border-neutral-100 flex items-center gap-2">
-        <span className="text-xs text-neutral-500 mr-auto">
-          {v.yourFee === 0 ? "Free swap" : v.yourFee != null ? `Fee $${v.yourFee}` : ""}
-        </span>
-        <button onClick={() => onDismiss(m)} className="h-10 px-3.5 rounded-lg text-sm text-neutral-500 hover:text-neutral-950 hover:bg-neutral-100 transition">
-          Not now
-        </button>
+      <footer className="mt-6 pt-5 border-t border-neutral-100 flex items-center gap-3">
+        <div className="mr-auto min-w-0 text-sm">
+          {from ? (
+            <>
+              <span className="text-neutral-500">Plans from </span>
+              <span className="font-medium tabular-nums">{from}/mo</span>
+            </>
+          ) : (
+            <span className="text-neutral-400">Pricing not listed</span>
+          )}
+        </div>
         <button
           onClick={() => onPropose(m)}
           disabled={!canTrade}
           title={canTrade ? undefined : "Verify your work email to propose swaps"}
-          className="h-10 px-4 rounded-lg bg-neutral-950 text-white text-sm font-medium hover:bg-neutral-800 transition inline-flex items-center gap-1.5 disabled:bg-neutral-200 disabled:text-neutral-400 disabled:cursor-not-allowed"
+          className="h-10 px-4 rounded-lg bg-neutral-950 text-white text-sm font-medium hover:bg-neutral-800 transition inline-flex items-center gap-1.5 shrink-0 disabled:bg-neutral-200 disabled:text-neutral-400 disabled:cursor-not-allowed"
         >
           <ArrowLeftRight className="w-4 h-4" /> Propose swap
         </button>
@@ -111,98 +111,11 @@ function SkeletonCard() {
         </div>
       </div>
       <div className="mt-5 h-3 w-5/6 rounded bg-neutral-100" />
-      <div className="mt-5 h-24 rounded-xl bg-neutral-50 border border-neutral-100" />
-      <div className="mt-5 h-10 rounded-lg bg-neutral-50" />
-    </div>
-  );
-}
-
-function ProposeDialog({ m, me, onClose, onSent }) {
-  const p = m.partner;
-  const v = m.tradeValue || {};
-  const [note, setNote] = useState(`Hi! I think ${me?.name || "our product"} and ${p.name} could help each other. Want to swap 90 days of Pro?`);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = prev;
-    };
-  }, []);
-
-  const send = async (e) => {
-    e.preventDefault();
-    setBusy(true);
-    setError("");
-    try {
-      const res = await fetch("/api/trades", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ toStartupId: p._id, pitch: note.trim() }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "We couldn't send this proposal.");
-      onSent(data);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center sm:p-4 bg-neutral-950/40 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-label={`Propose a swap with ${p.name}`}>
-      <div className="w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl bg-white text-neutral-950 border border-neutral-200 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.35)] p-6 sm:p-7 relative max-h-[92vh] overflow-y-auto">
-        <button onClick={onClose} className="absolute right-4 top-4 p-1.5 rounded-md text-neutral-400 hover:text-neutral-900 hover:bg-neutral-100" aria-label="Close">
-          <X className="w-4 h-4" />
-        </button>
-
-        <div className="flex items-center gap-2 pr-8">
-          <Logo name={me?.name} src={me?.logoUrl} size="w-9 h-9" dark />
-          <ArrowLeftRight className="w-4 h-4 text-neutral-400" />
-          <Logo name={p.name} src={p.logoUrl} size="w-9 h-9" />
-        </div>
-        <h2 className="mt-5 text-xl font-semibold tracking-tight">Propose a swap with {p.name}</h2>
-        <p className="mt-1.5 text-sm text-neutral-500">They get an email and can accept or decline. Nothing is shared until both of you submit codes.</p>
-
-        <div className="mt-5 rounded-xl border border-neutral-200 divide-y divide-neutral-200 text-sm">
-          <div className="flex items-center justify-between gap-4 p-3.5">
-            <span className="text-neutral-500">You get</span>
-            <span className="text-right">90 days of {p.name} Pro{v.youGet != null && <span className="text-neutral-500 font-mono-geist"> · {money(v.youGet)}</span>}</span>
-          </div>
-          <div className="flex items-center justify-between gap-4 p-3.5">
-            <span className="text-neutral-500">You give</span>
-            <span className="text-right">90 days of {me?.name || "your"} Pro{v.youGive != null && <span className="text-neutral-500 font-mono-geist"> · {money(v.youGive)}</span>}</span>
-          </div>
-          <div className="flex items-center justify-between gap-4 p-3.5">
-            <span className="text-neutral-500">Fee</span>
-            <span>{v.yourFee === 0 ? "Free" : v.yourFee != null ? `$${v.yourFee}` : "Shown when they accept"}</span>
-          </div>
-        </div>
-
-        <form onSubmit={send} className="mt-5">
-          <label htmlFor="swap-note" className="text-sm font-medium">Note to the founder <span className="text-neutral-400 font-normal">(optional)</span></label>
-          <textarea
-            id="swap-note"
-            rows={3}
-            maxLength={500}
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            className="mt-2 w-full px-3.5 py-2.5 rounded-lg border border-neutral-300 text-sm leading-relaxed focus:outline-none focus:border-neutral-950 resize-none"
-          />
-          {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
-          <div className="mt-5 flex flex-col-reverse sm:flex-row gap-2 sm:justify-end">
-            <button type="button" onClick={onClose} className="h-11 px-4 rounded-lg text-sm text-neutral-600 hover:bg-neutral-100">
-              Cancel
-            </button>
-            <button type="submit" disabled={busy} className="h-11 px-5 rounded-lg bg-neutral-950 text-white text-sm font-medium hover:bg-neutral-800 disabled:opacity-60 inline-flex items-center justify-center gap-2">
-              {busy && <Loader2 className="w-4 h-4 animate-spin" />} Send proposal
-            </button>
-          </div>
-        </form>
+      <div className="mt-6 space-y-3">
+        <div className="h-6 w-2/3 rounded bg-neutral-50" />
+        <div className="h-6 w-1/2 rounded bg-neutral-50" />
       </div>
+      <div className="mt-6 h-10 rounded-lg bg-neutral-50" />
     </div>
   );
 }
@@ -212,7 +125,6 @@ export default function Matches({ startup }) {
   const [matches, setMatches] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState("All");
-  const [proposing, setProposing] = useState(null);
 
   useEffect(() => {
     let alive = true;
@@ -228,56 +140,18 @@ export default function Matches({ startup }) {
 
   const myNeeds = useMemo(() => [...new Set([...(startup?.chosenNeeds || []), ...(startup?.needs || [])])], [startup]);
 
-  // Two-way fits first, then one-way, then the rest (score breaks ties).
-  const sorted = useMemo(() => {
-    const rank = (m) => (m.theyGiveYou?.length ? 2 : 0) + (m.youGiveThem?.length ? 1 : 0);
-    return [...matches].sort((a, b) => rank(b) - rank(a) || (b.score || 0) - (a.score || 0));
-  }, [matches]);
-
+  // Best match first (the score is used for order only, never shown).
+  const sorted = useMemo(() => [...matches].sort((a, b) => (b.score || 0) - (a.score || 0)), [matches]);
   const shown = filter === "All" ? sorted : sorted.filter((m) => (m.partner.offers || []).includes(filter));
   const filters = ["All", ...myNeeds.filter((n) => matches.some((m) => (m.partner.offers || []).includes(n)))];
   const canTrade = !!startup?.verified;
 
-  const dismiss = async (m) => {
-    setMatches((list) => list.filter((x) => x.matchId !== m.matchId));
-    fetch(`/api/matches/${m.matchId}/dismiss`, { method: "POST" }).catch(() => {});
-  };
-
   return (
     <div className="gutter py-10 sm:py-14 text-neutral-950">
-      {/* Heading + your profile */}
-      <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)] gap-8 lg:gap-12 items-start">
-        <div>
-          <h1 className="text-3xl sm:text-4xl font-semibold tracking-[-0.03em]">Matches</h1>
-          <p className="mt-2 text-[15px] text-neutral-500 max-w-[52ch]">
-            Startups that need what {startup?.name || "you"} makes, and make what you need. Propose a swap of 90 days of Pro.
-          </p>
-        </div>
-
-        {startup && (
-          <div className="rounded-2xl border border-neutral-200 p-5">
-            <div className="flex items-center gap-3">
-              <Logo name={startup.name} src={startup.logoUrl} size="w-9 h-9" dark />
-              <div className="min-w-0">
-                <div className="font-medium truncate flex items-center gap-1.5">
-                  {startup.name} {startup.verified && <BadgeCheck className="w-4 h-4 shrink-0" />}
-                </div>
-                <div className="text-xs text-neutral-500 truncate">{startup.domain}</div>
-              </div>
-            </div>
-            <div className="mt-4 grid grid-cols-2 gap-4">
-              <div>
-                <div className="text-xs text-neutral-500 mb-1.5">You offer</div>
-                <Chips items={startup.offers} tone="ink" />
-              </div>
-              <div>
-                <div className="text-xs text-neutral-500 mb-1.5">You need</div>
-                <Chips items={myNeeds} />
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
+      <h1 className="text-3xl sm:text-4xl font-semibold tracking-[-0.03em]">Matches</h1>
+      <p className="mt-2 text-[15px] text-neutral-500 max-w-[60ch]">
+        Startups whose product helps {startup?.name || "you"}, and who could use yours. Best fits first.
+      </p>
 
       {startup && !startup.verified && (
         <div className="mt-8 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
@@ -285,9 +159,8 @@ export default function Matches({ startup }) {
         </div>
       )}
 
-      {/* Filters */}
       {!loading && filters.length > 2 && (
-        <div className="mt-10 -mx-4 px-4 sm:mx-0 sm:px-0 flex gap-2 overflow-x-auto pb-1">
+        <div className="mt-8 -mx-4 px-4 sm:mx-0 sm:px-0 flex gap-2 overflow-x-auto pb-1">
           {filters.map((f) => (
             <button
               key={f}
@@ -302,8 +175,7 @@ export default function Matches({ startup }) {
         </div>
       )}
 
-      {/* List */}
-      <div className={filters.length > 2 ? "mt-5" : "mt-10"}>
+      <div className={filters.length > 2 ? "mt-5" : "mt-8"}>
         {loading ? (
           <div className="grid md:grid-cols-2 2xl:grid-cols-3 gap-4">
             <SkeletonCard />
@@ -321,33 +193,21 @@ export default function Matches({ startup }) {
         ) : shown.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-neutral-300 px-6 py-16 text-center">
             <h2 className="text-lg font-semibold">No matches yet</h2>
-            <p className="mt-1.5 text-sm text-neutral-500 max-w-md mx-auto">
-              New startups join every day. We'll email you when one needs what you make.
-            </p>
+            <p className="mt-1.5 text-sm text-neutral-500 max-w-md mx-auto">New startups join every day. We'll email you when one needs what you make.</p>
           </div>
         ) : (
           <>
-            <p className="mb-4 text-sm text-neutral-500">{shown.length} {shown.length === 1 ? "startup" : "startups"}</p>
+            <p className="mb-4 text-sm text-neutral-500">
+              {shown.length} {shown.length === 1 ? "startup" : "startups"}
+            </p>
             <div className="grid md:grid-cols-2 2xl:grid-cols-3 gap-4">
               {shown.map((m) => (
-                <MatchCard key={m.matchId} m={m} me={startup} canTrade={canTrade} onPropose={setProposing} onDismiss={dismiss} />
+                <MatchCard key={m.matchId} m={m} canTrade={canTrade} onPropose={() => navigate(`/swap/${m.partner._id}`)} />
               ))}
             </div>
           </>
         )}
       </div>
-
-      {proposing && (
-        <ProposeDialog
-          m={proposing}
-          me={startup}
-          onClose={() => setProposing(null)}
-          onSent={(trade) => {
-            setProposing(null);
-            if (trade?._id) navigate(`/trades/${trade._id}`);
-          }}
-        />
-      )}
     </div>
   );
 }
