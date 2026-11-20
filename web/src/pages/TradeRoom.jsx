@@ -209,8 +209,10 @@ export default function TradeRoom({ startup }) {
   const youGive = isFrom ? trade.terms?.valueFrom : trade.terms?.valueTo;
   const getPlanName = (isFrom ? trade.terms?.planTo?.name : trade.terms?.planFrom?.name) || "Pro";
   const givePlanName = (isFrom ? trade.terms?.planFrom?.name : trade.terms?.planTo?.name) || "Pro";
-  const m = trade.terms?.months || Math.round((trade.terms?.daysEach || 90) / 30);
-  const length = `${m} ${m === 1 ? "month" : "months"}`;
+  const ml = (m) => `${m} ${m === 1 ? "month" : "months"}`;
+  const fallbackM = Math.round((trade.terms?.daysEach || 90) / 30);
+  const getLength = ml((isFrom ? trade.terms?.monthsTo : trade.terms?.monthsFrom) || fallbackM);
+  const giveLength = ml((isFrom ? trade.terms?.monthsFrom : trade.terms?.monthsTo) || fallbackM);
 
   const copy = () => {
     if (!trade.partnerCode) return;
@@ -261,7 +263,7 @@ export default function TradeRoom({ startup }) {
             ) : (
               <div>
                 <h2 className="text-lg font-semibold">{partner?.name} wants to swap</h2>
-                <p className="mt-1.5 text-sm text-neutral-500">{length} of their {getPlanName} plan for {length} of your {givePlanName} plan. Codes stay hidden until you both add them.</p>
+                <p className="mt-1.5 text-sm text-neutral-500">{getLength} of their {getPlanName} plan for {giveLength} of your {givePlanName} plan. Codes stay hidden until you both add them.</p>
                 <div className="mt-5 flex flex-col sm:flex-row gap-2">
                   <button onClick={() => act("accept")} disabled={!!busy} className="h-11 px-5 rounded-lg bg-brand-600 text-white text-sm font-medium hover:bg-brand-700 disabled:opacity-60 inline-flex items-center justify-center gap-2">
                     {busy === "accept" && <Loader2 className="w-4 h-4 animate-spin" />} Accept swap
@@ -303,7 +305,7 @@ export default function TradeRoom({ startup }) {
                   <>
                     <h2 className="text-lg font-semibold">Add your code</h2>
                     <p className="mt-1.5 mb-5 text-sm text-neutral-500">It stays hidden from {partner?.name} until they add theirs.</p>
-                    <CodeForm domain={me?.domain || startup?.domain} plan={givePlanName} length={length} busy={busy === "code"} error={error} onSubmit={(b) => act("code", b, "code")} />
+                    <CodeForm domain={me?.domain || startup?.domain} plan={givePlanName} length={giveLength} busy={busy === "code"} error={error} onSubmit={(b) => act("code", b, "code")} />
                   </>
                 )}
               </div>
@@ -313,7 +315,7 @@ export default function TradeRoom({ startup }) {
           {["revealed", "done"].includes(trade.state) && (
             <div>
               <h2 className="text-lg font-semibold">{trade.state === "done" ? "Swap complete" : `Your ${partner?.name} code`}</h2>
-              <p className="mt-1.5 text-sm text-neutral-500">{length} of {partner?.name} {getPlanName}. {partner?.name} got your code at the same moment.</p>
+              <p className="mt-1.5 text-sm text-neutral-500">{getLength} of {partner?.name} {getPlanName}. {partner?.name} got your code at the same moment.</p>
               <div className="mt-5 flex items-center gap-2 rounded-xl border border-neutral-950 p-2 pl-4">
                 <code className="flex-1 min-w-0 truncate font-mono-geist text-base sm:text-lg">{trade.partnerCode}</code>
                 <button onClick={copy} className="h-10 px-3.5 rounded-lg bg-brand-600 text-white text-sm font-medium inline-flex items-center gap-1.5 shrink-0">
@@ -355,7 +357,7 @@ export default function TradeRoom({ startup }) {
                 {trade.report?.replacedAt ? (
                   <p className="text-sm text-neutral-950">New code sent. Waiting for {partner?.name} to confirm.</p>
                 ) : (
-                  <CodeForm domain={me?.domain} plan={givePlanName} length={length} busy={busy === "code"} error={error} cta="Send new code" onSubmit={(b) => act("code", b, "code")} />
+                  <CodeForm domain={me?.domain} plan={givePlanName} length={giveLength} busy={busy === "code"} error={error} cta="Send new code" onSubmit={(b) => act("code", b, "code")} />
                 )}
               </div>
             ))}
@@ -375,12 +377,12 @@ export default function TradeRoom({ startup }) {
         <aside className="rounded-2xl border border-neutral-200 divide-y divide-neutral-200 text-sm">
           <div className="p-4 sm:p-5">
             <div className="text-xs text-neutral-500">You get</div>
-            <div className="mt-1 font-medium">{length} of {partner?.name} {getPlanName}</div>
+            <div className="mt-1 font-medium">{getLength} of {partner?.name} {getPlanName}</div>
             {money(youGet) && <div className="mt-0.5 text-xs text-neutral-500 font-mono-geist">{money(youGet)} value</div>}
           </div>
           <div className="p-4 sm:p-5">
             <div className="text-xs text-neutral-500">You give</div>
-            <div className="mt-1 font-medium">{length} of {me?.name} {givePlanName}</div>
+            <div className="mt-1 font-medium">{giveLength} of {me?.name} {givePlanName}</div>
             {money(youGive) && <div className="mt-0.5 text-xs text-neutral-500 font-mono-geist">{money(youGive)} value</div>}
           </div>
           {trade.state !== "invited" && myFee > 0 && (

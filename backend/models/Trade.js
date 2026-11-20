@@ -22,7 +22,8 @@ const TradeSchema = new Schema(
     },
     terms: {
       daysEach: { type: Number, default: 90 },
-      months: { type: Number, default: 3 }, // how long each side gets, same for both
+      monthsFrom: { type: Number, default: 3 }, // how long the proposer gives their plan
+      monthsTo: { type: Number, default: 3 }, // how long the partner gives theirs
       valueFrom: { type: Number, default: 0 },
       valueTo: { type: Number, default: 0 },
       feeFrom: { type: Number, default: 0 },

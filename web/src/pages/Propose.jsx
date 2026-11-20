@@ -29,40 +29,40 @@ function PlanCard({ plan, selected, onSelect, name, months }) {
       onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onSelect())}
       className={`relative rounded-2xl border p-4 sm:p-5 cursor-pointer outline-none transition-[background-color,border-color,box-shadow,transform] duration-200 active:scale-[0.995] focus-visible:ring-2 focus-visible:ring-brand-600/40 focus-visible:ring-offset-2 ${
         selected
-          ? "border-transparent text-white bg-[linear-gradient(135deg,#1b17ff_0%,#3d22ff_55%,#6a3cff_100%)] shadow-[0_16px_36px_-18px_rgba(27,23,255,0.65)]"
+          ? "border-brand-600 bg-[linear-gradient(135deg,#f4f4ff_0%,#eeedff_45%,#f5efff_100%)] shadow-[0_0_0_1px_#1b17ff,0_14px_32px_-20px_rgba(27,23,255,0.45)]"
           : "border-neutral-200 bg-white hover:border-brand-300"
       }`}
     >
       <div className="flex items-start gap-3">
         <span
           className={`mt-0.5 w-[18px] h-[18px] rounded-full shrink-0 flex items-center justify-center transition-colors ${
-            selected ? "bg-white" : "border border-neutral-300 bg-white"
+            selected ? "bg-brand-600" : "border border-neutral-300 bg-white"
           }`}
         >
-          {selected && <Check className="w-3 h-3 text-brand-600" strokeWidth={3.5} />}
+          {selected && <Check className="w-3 h-3 text-white" strokeWidth={3.5} />}
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="font-semibold">{plan.name}</span>
             {plan.highlighted && (
-              <span className={`text-[11px] px-1.5 py-0.5 rounded ${selected ? "bg-white/15 text-white" : "bg-brand-50 text-brand-700"}`}>Most popular</span>
+              <span className={`text-[11px] px-1.5 py-0.5 rounded ${selected ? "bg-white text-brand-700" : "bg-brand-50 text-brand-700"}`}>Most popular</span>
             )}
           </div>
           <div className="mt-1 flex items-baseline gap-1">
             <span className="text-2xl font-semibold tracking-tight tabular-nums">{fmt(plan.monthlyPrice, plan.currency)}</span>
-            <span className={`text-sm ${selected ? "text-white/70" : "text-neutral-500"}`}>/ month</span>
+            <span className="text-sm text-neutral-500">/ month</span>
           </div>
-          <div className={`mt-0.5 text-xs ${selected ? "text-white/75" : "text-neutral-500"}`}>
+          <div className={`mt-0.5 text-xs ${selected ? "text-brand-700" : "text-neutral-500"}`}>
             {monthsLabel(months)} of {name} {plan.name} · {fmt(valueFor(plan, months), plan.currency)} value
           </div>
         </div>
       </div>
 
       {features.length > 0 ? (
-        <ul className={`mt-4 pl-[30px] space-y-1.5 text-sm ${selected ? "text-white/90" : "text-neutral-700"}`}>
+        <ul className="mt-4 pl-[30px] space-y-1.5 text-sm text-neutral-700">
           {shown.map((f, i) => (
             <li key={i} className="flex gap-2">
-              <Check className={`w-3.5 h-3.5 mt-[3px] shrink-0 ${selected ? "text-brand-200" : "text-brand-600"}`} strokeWidth={2.5} />
+              <Check className="w-3.5 h-3.5 mt-[3px] shrink-0 text-brand-600" strokeWidth={2.5} />
               <span>{f}</span>
             </li>
           ))}
@@ -74,7 +74,7 @@ function PlanCard({ plan, selected, onSelect, name, months }) {
                   e.stopPropagation();
                   setOpen((o) => !o);
                 }}
-                className={`text-xs font-medium underline underline-offset-2 ${selected ? "text-white/80 hover:text-white" : "text-neutral-500 hover:text-neutral-950"}`}
+                className={`text-xs font-medium underline underline-offset-2 ${selected ? "text-brand-700 hover:text-brand-900" : "text-neutral-500 hover:text-neutral-950"}`}
               >
                 {open ? "Show less" : `Show all ${features.length} features`}
               </button>
@@ -82,13 +82,13 @@ function PlanCard({ plan, selected, onSelect, name, months }) {
           )}
         </ul>
       ) : (
-        <p className={`mt-3 pl-[30px] text-xs ${selected ? "text-white/60" : "text-neutral-400"}`}>The site doesn't list what's in this plan.</p>
+        <p className="mt-3 pl-[30px] text-xs text-neutral-400">The site doesn't list what's in this plan.</p>
       )}
     </div>
   );
 }
 
-function Side({ title, s, plans, selected, onSelect, mine, months }) {
+function Side({ title, s, plans, selected, onSelect, mine, months, durations, onMonths, lengthLabel }) {
   return (
     <section className="min-w-0">
       <div className="flex items-center gap-3">
@@ -104,7 +104,14 @@ function Side({ title, s, plans, selected, onSelect, mine, months }) {
         </a>
       </div>
 
-      <div role="radiogroup" aria-label={title} className="mt-4 space-y-3">
+      {plans.length > 0 && (
+        <div className="mt-4">
+          <div className="text-xs text-neutral-500 mb-1.5">{lengthLabel}</div>
+          <LengthPicker options={durations} value={months} onChange={onMonths} label={`${title}: length`} />
+        </div>
+      )}
+
+      <div role="radiogroup" aria-label={title} className="mt-3 space-y-3">
         {plans.length ? (
           plans.map((p) => <PlanCard key={p.name} plan={p} name={s.name} months={months} selected={selected === p.name} onSelect={() => onSelect(p.name)} />)
         ) : (
@@ -119,41 +126,27 @@ function Side({ title, s, plans, selected, onSelect, mine, months }) {
   );
 }
 
-/** Segmented control for how long each side gets. */
-function DurationPicker({ options, value, onChange, reason }) {
+/** Segmented control for a length in months. */
+function LengthPicker({ options, value, onChange, label }) {
   return (
-    <div className="rounded-2xl border border-neutral-200 p-4 sm:p-5 flex flex-col md:flex-row md:items-center gap-3 md:gap-6">
-      <div className="md:w-56 shrink-0">
-        <div className="text-sm font-semibold">How long?</div>
-        <div className="text-xs text-neutral-500 mt-0.5">Both of you get the same length.</div>
-      </div>
-      <div className="min-w-0 flex-1">
-        <div role="radiogroup" aria-label="Swap length" className="grid grid-flow-col auto-cols-fr gap-1 p-1 rounded-xl bg-neutral-100">
-          {options.map((m) => {
-            const on = m === value;
-            return (
-              <button
-                key={m}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                onClick={() => onChange(m)}
-                className={`h-10 rounded-lg text-sm font-medium tabular-nums transition-[background-color,color,box-shadow] duration-200 ${
-                  on ? "bg-white text-brand-700 shadow-[0_1px_2px_rgba(0,0,0,0.08),0_0_0_1px_rgba(27,23,255,0.25)]" : "text-neutral-600 hover:text-neutral-950"
-                }`}
-              >
-                <span className="sm:hidden">{m} mo</span>
-                <span className="hidden sm:inline">{monthsLabel(m)}</span>
-              </button>
-            );
-          })}
-        </div>
-        {reason && (
-          <p className="mt-2 text-xs text-neutral-500">
-            {reason.name || "One of you"} already gives a {reason.trialDays}-day free trial, so shorter swaps aren't offered.
-          </p>
-        )}
-      </div>
+    <div role="radiogroup" aria-label={label} className="grid grid-flow-col auto-cols-fr gap-1 p-1 rounded-xl bg-neutral-100">
+      {options.map((m) => {
+        const on = m === value;
+        return (
+          <button
+            key={m}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            onClick={() => onChange(m)}
+            className={`h-9 rounded-lg text-sm font-medium tabular-nums transition-[background-color,color,box-shadow] duration-200 ${
+              on ? "bg-white text-brand-700 shadow-[0_1px_2px_rgba(0,0,0,0.08),0_0_0_1px_rgba(27,23,255,0.25)]" : "text-neutral-600 hover:text-neutral-950"
+            }`}
+          >
+            {m} mo
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -165,7 +158,8 @@ export default function Propose({ startup }) {
   const [error, setError] = useState("");
   const [give, setGive] = useState("");
   const [get, setGet] = useState("");
-  const [months, setMonths] = useState(3);
+  const [getMonths, setGetMonths] = useState(3);
+  const [giveMonths, setGiveMonths] = useState(3);
   const [busy, setBusy] = useState(false);
   const [sendError, setSendError] = useState("");
 
@@ -180,15 +174,16 @@ export default function Propose({ startup }) {
       .then((d) => {
         if (!alive) return;
         setData(d);
-        // Defaults: their most popular (or cheapest) plan, your plan closest in price, and 3 months.
+        // Defaults: their most popular (or cheapest) plan, your plan closest in price, 3 months each way.
         const theirs = d.partner.plans.find((p) => p.highlighted) || d.partner.plans[0];
         if (theirs) setGet(theirs.name);
         const mine = [...d.me.plans].sort(
           (a, b) => Math.abs(a.monthlyPrice - (theirs?.monthlyPrice || 0)) - Math.abs(b.monthlyPrice - (theirs?.monthlyPrice || 0))
         )[0];
         if (mine) setGive(mine.name);
-        const opts = d.durations?.length ? d.durations : [1, 3, 6, 9, 12];
-        setMonths(opts.includes(3) ? 3 : opts[0]);
+        const pick = (o) => (o?.length ? (o.includes(3) ? 3 : o[0]) : 3);
+        setGetMonths(pick(d.partner.durations));
+        setGiveMonths(pick(d.me.durations));
       })
       .catch((e) => alive && setError(e.message));
     return () => {
@@ -218,7 +213,7 @@ export default function Propose({ startup }) {
   }
 
   const { me, partner } = data;
-  const durations = data.durations?.length ? data.durations : [1, 3, 6, 9, 12];
+  const all = [1, 3, 6, 9, 12];
   const verified = !!startup?.verified;
   const canSend = verified && givePlan && getPlan && !data.openTradeId && !busy;
 
@@ -229,7 +224,7 @@ export default function Propose({ startup }) {
       const res = await fetch("/api/trades", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ toStartupId: partner._id, givePlan: give, getPlan: get, months }),
+        body: JSON.stringify({ toStartupId: partner._id, givePlan: give, getPlan: get, getMonths, giveMonths }),
       });
       const d = await res.json().catch(() => ({}));
       if (res.status === 409 && d.tradeId) return navigate(`/proposals/${d.tradeId}`);
@@ -244,7 +239,7 @@ export default function Propose({ startup }) {
 
   return (
     <div className="text-neutral-950">
-      <div className="gutter pt-6 sm:pt-8 pb-44 sm:pb-36">
+      <div className="gutter pt-6 sm:pt-8 pb-40 sm:pb-36">
         <button onClick={back} className="inline-flex items-center gap-1.5 text-sm text-neutral-500 hover:text-neutral-950">
           <ArrowLeft className="w-4 h-4" /> Matches
         </button>
@@ -260,7 +255,7 @@ export default function Propose({ startup }) {
           </div>
           <div className="min-w-0">
             <h1 className="text-2xl sm:text-3xl font-semibold tracking-[-0.02em]">Swap with {partner.name}</h1>
-            <p className="mt-1 text-sm sm:text-[15px] text-neutral-500">Choose how long, the plan you want, and the plan you'll give.</p>
+            <p className="mt-1 text-sm sm:text-[15px] text-neutral-500">Pick the plan you want and the plan you'll give, and for how long.</p>
           </div>
         </div>
 
@@ -276,14 +271,10 @@ export default function Propose({ startup }) {
           </div>
         )}
 
-        <div className="mt-8">
-          <DurationPicker options={durations} value={months} onChange={setMonths} reason={data.reason} />
-        </div>
-
         {/* Plans */}
         <div className="mt-8 grid lg:grid-cols-2 gap-8 lg:gap-10">
-          <Side title="You get" s={partner} plans={partner.plans} selected={get} onSelect={setGet} months={months} />
-          <Side title="You give" s={me} plans={me.plans} selected={give} onSelect={setGive} months={months} mine />
+          <Side title="You get" s={partner} plans={partner.plans} selected={get} onSelect={setGet} months={getMonths} onMonths={setGetMonths} durations={partner.durations?.length ? partner.durations : all} lengthLabel="How long you get it" />
+          <Side title="You give" s={me} plans={me.plans} selected={give} onSelect={setGive} months={giveMonths} onMonths={setGiveMonths} durations={me.durations?.length ? me.durations : all} lengthLabel="How long you give it" mine />
         </div>
       </div>
 
@@ -292,17 +283,14 @@ export default function Propose({ startup }) {
         <div className="gutter py-3 sm:py-4 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-6">
           <div className="min-w-0 flex-1 grid grid-cols-2 gap-3 sm:flex sm:items-center sm:gap-6 text-sm">
             <div className="min-w-0">
-              <div className="text-xs text-neutral-500">You get</div>
+              <div className="text-xs text-neutral-500">You get · {monthsLabel(getMonths)}</div>
               <div className="font-medium truncate">{getPlan ? `${partner.name} ${getPlan.name}` : "—"}</div>
             </div>
             <ArrowLeftRight className="hidden sm:block w-4 h-4 text-brand-600 shrink-0" />
             <div className="min-w-0">
-              <div className="text-xs text-neutral-500">You give</div>
+              <div className="text-xs text-neutral-500">You give · {monthsLabel(giveMonths)}</div>
               <div className="font-medium truncate">{givePlan ? `${me.name} ${givePlan.name}` : "—"}</div>
             </div>
-            <span className="hidden md:inline-flex shrink-0 px-2.5 py-1 rounded-full bg-brand-50 text-brand-700 text-xs font-medium">
-              {monthsLabel(months)} each
-            </span>
           </div>
           <div className="flex flex-col items-stretch sm:items-end gap-1 shrink-0">
             <button
@@ -311,7 +299,6 @@ export default function Propose({ startup }) {
               className="h-11 px-6 rounded-lg bg-brand-600 text-white text-sm font-medium hover:bg-brand-700 transition-colors disabled:bg-neutral-200 disabled:text-neutral-400 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2"
             >
               {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowLeftRight className="w-4 h-4" />} Send proposal
-              <span className="md:hidden font-normal opacity-80">· {monthsLabel(months)}</span>
             </button>
             {sendError ? (
               <span className="text-xs text-red-600">{sendError}</span>

@@ -5,7 +5,7 @@ import { requireAuth } from "./auth.js";
 import { encryptCode, decryptCode } from "../services/crypto.js";
 import { calculateSwapFee, recordLedgerTxn } from "../services/fees.js";
 import { sendEmail } from "../services/mail.js";
-import { swapPlans, planValue, allowedDurations } from "../services/plans.js";
+import { swapPlans, planValue, durationsFor } from "../services/plans.js";
 
 const router = express.Router();
 
@@ -52,7 +52,8 @@ router.post("/", requireAuth, async (req, res) => {
   try {
     const fromId = req.user.startupId;
     const { toStartupId, givePlan, getPlan } = req.body;
-    const months = Number(req.body.months) || 3;
+    const giveMonths = Number(req.body.giveMonths) || 3;
+    const getMonths = Number(req.body.getMonths) || 3;
     if (!fromId || !toStartupId) {
       return res.status(400).json({ error: "Partner startup required" });
     }
@@ -87,13 +88,13 @@ router.post("/", requireAuth, async (req, res) => {
       return res.status(409).json({ error: `You already have an open swap with ${toStartup.name}.`, tradeId: open._id });
     }
 
-    // Only lengths that are a fair barter given either side's free trial.
-    if (!allowedDurations(fromStartup, toStartup).durations.includes(months)) {
-      return res.status(400).json({ error: "Pick a length longer than the free trial." });
+    // Each side's length must be one that startup can give (longer than its own free trial).
+    if (!durationsFor(fromStartup).includes(giveMonths) || !durationsFor(toStartup).includes(getMonths)) {
+      return res.status(400).json({ error: "Pick one of the lengths shown." });
     }
 
-    const valFrom = planValue(give, months);
-    const valTo = planValue(get, months);
+    const valFrom = planValue(give, giveMonths);
+    const valTo = planValue(get, getMonths);
 
     // Fees are worked out later; nothing is charged at proposal time.
     const feeFrom = calculateSwapFee(get.monthlyPrice, fromStartup);
@@ -106,8 +107,9 @@ router.post("/", requireAuth, async (req, res) => {
       toStartup: toStartupId,
       state: "invited",
       terms: {
-        daysEach: months * 30,
-        months,
+        daysEach: getMonths * 30,
+        monthsFrom: giveMonths,
+        monthsTo: getMonths,
         valueFrom: valFrom,
         valueTo: valTo,
         feeFrom,
