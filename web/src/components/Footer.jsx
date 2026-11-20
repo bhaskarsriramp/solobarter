@@ -22,7 +22,7 @@ export default function Footer({ light = false }) {
         <div className="max-w-sm">
           <Logo className={strong} markClassName="w-6 h-6" />
           <p className="mt-3 leading-relaxed">
-            Swaps are agreements between founders. Solo Barter checks who you are and reveals both codes together.
+            Swaps are agreements between founders. SoloSaaS checks who you are and reveals both codes together.
           </p>
         </div>
 
@@ -39,7 +39,7 @@ export default function Footer({ light = false }) {
       </div>
 
       <div className={`mt-12 pt-6 border-t ${rule} flex flex-col sm:flex-row justify-between gap-2 text-xs`}>
-        <span>&copy; {new Date().getFullYear()} Solo Barter, a SoloSaaS product</span>
+        <span>&copy; {new Date().getFullYear()} SoloSaaS</span>
         <span>Made for early-stage SaaS founders</span>
       </div>
     </footer>

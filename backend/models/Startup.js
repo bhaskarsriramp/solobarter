@@ -8,42 +8,62 @@ const StartupSchema = new Schema(
     verified: { type: Boolean, default: false }, // true when owner email domain matches startup domain
     seeded: { type: Boolean, default: false },
     name: { type: String, required: true, trim: true },
-    slug: { type: String, unique: true, lowercase: true, trim: true },
+    slug: { type: String, unique: true, sparse: true, lowercase: true, trim: true },
+    website: { type: String, default: "" },
     tagline: { type: String, default: "" },
     description: { type: String, default: "" },
+    problem: { type: String, default: "" },
     logoUrl: { type: String, default: "" },
+    ogImage: { type: String, default: "" },
     favicon: { type: String, default: "" },
     screenshots: [{ type: String }],
     audience: { type: String, default: "" },
     icp: [{ type: String }],
-    category: { type: String, default: "SaaS" },
+    category: { type: String, default: "" },
+    features: [{ type: String }],
+    howItWorks: [{ _id: false, title: String, description: String }],
+    integrations: [{ type: String }],
     offers: [{ type: String }],
     needs: [{ type: String }],
     chosenNeeds: [{ type: String }],
     stack: [
       {
+        _id: false,
         name: { type: String },
         category: { type: String },
         confidence: { type: Number, default: 1 },
         source: { type: String, default: "detection" },
       },
     ],
+    pricingModel: { type: String, default: null },
+    hasFreePlan: { type: Boolean, default: null },
+    freeTrialDays: { type: Number, default: null },
     plans: [
       {
+        _id: false,
         name: { type: String },
-        monthlyPrice: { type: Number, default: 0 },
-        yearlyPrice: { type: Number, default: 0 },
+        price: { type: String },
+        period: { type: String },
+        monthlyPrice: { type: Number, default: null },
         currency: { type: String, default: "USD" },
+        highlighted: { type: Boolean, default: false },
         features: [{ type: String }],
       },
     ],
+    // The plan swapped on SoloSaaS: cheapest paid monthly plan read from the site.
     proPrice: {
-      monthly: { type: Number, default: 29 },
+      monthly: { type: Number, default: null },
       currency: { type: String, default: "USD" },
+      planName: { type: String, default: "" },
     },
     socials: {
+      twitter: { type: String, default: "" },
       linkedin: { type: String, default: "" },
       github: { type: String, default: "" },
+      product_hunt: { type: String, default: "" },
+      youtube: { type: String, default: "" },
+      instagram: { type: String, default: "" },
+      discord: { type: String, default: "" },
       website: { type: String, default: "" },
     },
     contactEmail: { type: String, default: "" },
@@ -60,7 +80,6 @@ const StartupSchema = new Schema(
   { timestamps: true }
 );
 
-StartupSchema.index({ domain: 1 });
 StartupSchema.index({ offers: 1 });
 StartupSchema.index({ needs: 1 });
 StartupSchema.index({ status: 1 });

@@ -57,7 +57,7 @@ mongoose
   .then(() => {
     console.log(`[mongo] Connected to MongoDB database: ${mongoose.connection.name}`);
     app.listen(config.port, config.host, () => {
-      console.log(`[server] Solo Barter API listening on ${config.host}:${config.port}`);
+      console.log(`[server] SoloSaaS API listening on ${config.host}:${config.port}`);
     });
   })
   .catch((err) => {

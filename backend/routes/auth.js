@@ -15,6 +15,7 @@ import {
   verifyToken,
 } from "../services/emailAuth.js";
 import { sendEmail } from "../services/mail.js";
+import { magicLinkEmail } from "../services/mailTemplates.js";
 import { getWalletBalance } from "../services/fees.js";
 import { rescoreStartupMatches } from "../services/match.js";
 
@@ -61,6 +62,23 @@ router.post("/start", async (req, res) => {
       return res.status(400).json({ error: "Please enter a valid email address" });
     }
 
+    // Signing up from a website scan: the email must be at that website's domain.
+    let draftDomain = "";
+    if (scanId) {
+      const draft = await ScanDraft.findOne({ scanId }).lean();
+      if (!draft) {
+        return res.status(400).json({ error: "This preview has expired. Scan your website again." });
+      }
+      draftDomain = draft.domain;
+      if (!isCompanyDomainMatch(cleanEmail, draftDomain)) {
+        return res.status(400).json({ error: `Use your email at @${draftDomain} so we know you run it.` });
+      }
+      const claimed = await Startup.findOne({ domain: draftDomain, ownerId: { $ne: null } }).lean();
+      if (claimed) {
+        return res.status(409).json({ error: "This startup is already on SoloSaaS. Sign in instead." });
+      }
+    }
+
     const token = generateToken(32);
     const tokenHash = hashToken(token);
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
@@ -81,19 +99,8 @@ router.post("/start", async (req, res) => {
     const appUrl = config.appUrl;
     const magicLink = `${appUrl}/account/verify?t=${token}`;
 
-    await sendEmail({
-      to: cleanEmail,
-      subject: "Sign in to Solo Barter",
-      text: `Click the link below to confirm your account on Solo Barter:\n\n${magicLink}\n\nThis link is valid for 10 minutes.`,
-      html: `<div style="font-family:sans-serif;max-width:560px;margin:auto;padding:24px;">
-        <h2 style="color:#0f172a;">Sign in to Solo Barter</h2>
-        <p style="color:#475569;font-size:16px;">Click the button below to verify your email and activate your startup barter profile:</p>
-        <p style="margin:24px 0;"><a href="${magicLink}" style="background:#2563eb;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:600;display:inline-block;">Verify & Sign In</a></p>
-        <p style="color:#94a3b8;font-size:13px;">Or copy and paste this URL into your browser:<br/>${magicLink}</p>
-      </div>`,
-      template: "magic_link",
-      ref: scanId || "",
-    });
+    const mail = magicLinkEmail({ link: magicLink, domain: draftDomain, isNew: purpose === "signup" });
+    await sendEmail({ to: cleanEmail, ...mail, template: "magic_link", ref: scanId || "" });
 
     return res.json({ ok: true, message: "Check your inbox for a magic link" });
   } catch (err) {
@@ -154,10 +161,14 @@ router.post("/finish", async (req, res) => {
         const domain = draft.domain.toLowerCase().trim();
         const isDomainVerified = isCompanyDomainMatch(user.email, domain);
 
+        const { profileVersion, sourcePages, ...profile } = draft.profileData;
+        const slugBase = domain.replace(/\.[a-z]+$/i, "").replace(/[^a-z0-9]+/gi, "-").toLowerCase();
+        const slugTaken = await Startup.findOne({ slug: slugBase, domain: { $ne: domain } }).lean();
         startup = await Startup.findOneAndUpdate(
           { domain },
           {
-            ...draft.profileData,
+            ...profile,
+            slug: slugTaken ? domain.replace(/[^a-z0-9]+/gi, "-").toLowerCase() : slugBase,
             domain,
             ownerId: user._id,
             verified: isDomainVerified,

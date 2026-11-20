@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
+import ProfileDialog from "../components/ProfileDialog";
+import SignUpDialog from "../components/SignUpDialog";
 import {
   ArrowRight,
   ArrowLeftRight,
@@ -35,6 +37,7 @@ function SectionHead({ eyebrow, title, sub, center = false }) {
           {sub}
         </p>
       )}
+
     </div>
   );
 }
@@ -188,97 +191,23 @@ function ScanProgress({ domain, steps }) {
   );
 }
 
-function ProfileReview({ result, email, setEmail, onSubmit, sending, sent }) {
-  const price = result.proPrice?.monthly;
+function ReadyCard({ result, onOpen }) {
   return (
-    <div className="rounded-2xl bg-white border border-neutral-200 shadow-[0_30px_80px_-40px_rgba(0,0,0,0.35)] overflow-hidden">
-      <div className="px-6 pt-6 pb-5 flex items-start justify-between gap-4">
-        <div className="flex items-center gap-3.5 min-w-0">
-          <Monogram name={result.name} src={result.logoUrl} size="w-12 h-12" dark />
-          <div className="min-w-0">
-            <div className="text-lg font-semibold tracking-tight text-neutral-950 truncate">{result.name}</div>
-            <div className="text-xs text-neutral-500 truncate">{result.domain}</div>
-          </div>
-        </div>
-        {price ? (
-          <div className="text-right shrink-0">
-            <div className="text-[11px] text-neutral-500">Pro plan</div>
-            <div className="font-mono-geist font-medium text-neutral-950">${price}/mo</div>
-          </div>
-        ) : null}
-      </div>
-
-      {result.tagline && <p className="px-6 text-sm leading-relaxed text-neutral-600">{result.tagline}</p>}
-
-      <div className="px-6 py-5 grid sm:grid-cols-2 gap-5">
-        <div>
-          <div className="text-[11px] text-neutral-500 mb-2">You offer</div>
-          <div className="flex flex-wrap gap-1.5">
-            {(result.offers || []).map((o) => (
-              <Chip key={o} tone="ink">{o}</Chip>
-            ))}
-          </div>
-        </div>
-        <div>
-          <div className="text-[11px] text-neutral-500 mb-2">You need</div>
-          <div className="flex flex-wrap gap-1.5">
-            {(result.needs || []).map((n) => (
-              <Chip key={n}>{n}</Chip>
-            ))}
-          </div>
+    <div className="rounded-2xl bg-white border border-neutral-200 shadow-[0_30px_80px_-40px_rgba(0,0,0,0.35)] p-6">
+      <div className="flex items-center gap-3.5">
+        <Monogram name={result.name} src={result.logoUrl} size="w-12 h-12" dark />
+        <div className="min-w-0">
+          <div className="text-lg font-semibold tracking-tight truncate">{result.name}</div>
+          <div className="text-xs text-neutral-500 truncate">{result.domain}</div>
         </div>
       </div>
-
-      {result.stack?.length > 0 && (
-        <div className="px-6 pb-5">
-          <div className="text-[11px] text-neutral-500 mb-2">Your stack</div>
-          <div className="flex flex-wrap gap-1.5">
-            {result.stack.slice(0, 10).map((s) => (
-              <Chip key={s.name} tone="soft">{s.name}</Chip>
-            ))}
-          </div>
-        </div>
-      )}
-
-      <div className="border-t border-neutral-100 bg-neutral-50/70 p-6">
-        {sent ? (
-          <div className="flex items-start gap-3">
-            <div className="w-9 h-9 rounded-full bg-neutral-950 text-white flex items-center justify-center shrink-0">
-              <Mail className="w-4 h-4" />
-            </div>
-            <div>
-              <div className="font-semibold text-neutral-950">Check your inbox</div>
-              <p className="mt-0.5 text-sm text-neutral-500">
-                We sent a sign-in link to <span className="text-neutral-950">{email}</span>. It works for 10 minutes.
-              </p>
-            </div>
-          </div>
-        ) : (
-          <form onSubmit={onSubmit}>
-            <div className="text-sm font-medium text-neutral-950">Looks right? Claim this profile.</div>
-            <div className="mt-3 flex flex-col sm:flex-row gap-2">
-              <input
-                type="email"
-                required
-                placeholder={`you@${result.domain}`}
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="flex-1 h-11 px-3.5 rounded-lg border border-neutral-300 bg-white text-sm placeholder-neutral-400 focus:outline-none focus:border-neutral-950"
-              />
-              <button
-                type="submit"
-                disabled={sending}
-                className="h-11 px-5 rounded-lg bg-neutral-950 text-white text-sm font-medium hover:bg-neutral-800 transition disabled:opacity-60 inline-flex items-center justify-center gap-2"
-              >
-                {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Send sign-in link"}
-              </button>
-            </div>
-            <p className="mt-2.5 text-xs text-neutral-500">
-              An email at @{result.domain} gets you the Verified badge and full trading.
-            </p>
-          </form>
-        )}
-      </div>
+      {result.tagline && <p className="mt-4 text-sm leading-relaxed text-neutral-600">{result.tagline}</p>}
+      <button
+        onClick={onOpen}
+        className="mt-5 w-full h-11 rounded-lg bg-neutral-950 text-white text-sm font-medium hover:bg-neutral-800 transition inline-flex items-center justify-center gap-2"
+      >
+        Review your profile <ArrowRight className="w-4 h-4" />
+      </button>
     </div>
   );
 }
@@ -359,9 +288,9 @@ export default function Landing() {
   const [scanId, setScanId] = useState(null);
   const [error, setError] = useState("");
 
-  const [workEmail, setWorkEmail] = useState("");
-  const [sendingLink, setSendingLink] = useState(false);
-  const [linkSent, setLinkSent] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [signUpOpen, setSignUpOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   const [monthlyPrice, setMonthlyPrice] = useState(29);
   const [featured, setFeatured] = useState([]);
@@ -400,7 +329,8 @@ export default function Landing() {
     setScanning(true);
     setScanSteps(["Opening your website"]);
     setScanResult(null);
-    setLinkSent(false);
+    setProfileOpen(false);
+    setSignUpOpen(false);
 
     // On phones the visual sits below the form: bring it into view.
     if (window.innerWidth < 1024) {
@@ -418,7 +348,8 @@ export default function Landing() {
 
       if (data.alreadyClaimed) {
         setScanning(false);
-        setError("This startup is already on Solo Barter. Sign in to continue.");
+        setError("This startup is already on SoloSaaS. Sign in to continue.");
+        window.dispatchEvent(new Event("open-signin"));
         return;
       }
 
@@ -433,10 +364,11 @@ export default function Landing() {
             clearInterval(pollRef.current);
             setScanning(false);
             setScanResult(pollData.result);
+            setProfileOpen(true);
           } else if (pollData.status === "failed") {
             clearInterval(pollRef.current);
             setScanning(false);
-            setError("We couldn't read that website. Check the address and try again.");
+            setError(pollData.error || "We couldn't read that website. Check the address and try again.");
           }
         } catch {
           // keep polling
@@ -448,24 +380,22 @@ export default function Landing() {
     }
   };
 
-  const handleSendMagicLink = async (e) => {
-    e.preventDefault();
-    if (!workEmail.trim()) return;
-    setSendingLink(true);
-    setError("");
+  // Profile "Submit": save the founder's chip choices, then ask for the work email.
+  const handleProfileSubmit = async ({ offers, needs }) => {
+    setSaving(true);
     try {
-      const res = await fetch("/api/auth/start", {
-        method: "POST",
+      const res = await fetch(`/api/onboard/draft/${scanId}`, {
+        method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: workEmail.trim(), scanId }),
+        body: JSON.stringify({ profileData: { offers, needs } }),
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "We couldn't send the link.");
-      setLinkSent(true);
-    } catch (err) {
-      setError(err.message);
+      if (res.ok) setScanResult((r) => ({ ...r, offers, needs }));
+    } catch {
+      // the draft keeps the scanned values; sign-up still works
     } finally {
-      setSendingLink(false);
+      setSaving(false);
+      setProfileOpen(false);
+      setSignUpOpen(true);
     }
   };
 
@@ -544,14 +474,7 @@ export default function Landing() {
           <div className="absolute -inset-6 sm:-inset-10 dot-field rounded-3xl [mask-image:radial-gradient(closest-side,black,transparent)]" aria-hidden="true" />
           <div className="relative">
             {scanResult ? (
-              <ProfileReview
-                result={scanResult}
-                email={workEmail}
-                setEmail={setWorkEmail}
-                onSubmit={handleSendMagicLink}
-                sending={sendingLink}
-                sent={linkSent}
-              />
+              <ReadyCard result={scanResult} onOpen={() => setProfileOpen(true)} />
             ) : scanning ? (
               <ScanProgress domain={domainOf(url)} steps={scanSteps} />
             ) : (
@@ -643,7 +566,7 @@ export default function Landing() {
         <section className="gutter pb-24 sm:pb-28">
           <div className="flex items-end justify-between gap-6">
             <div>
-              <Eyebrow>On Solo Barter</Eyebrow>
+              <Eyebrow>On SoloSaaS</Eyebrow>
               <h3 className="mt-2 text-2xl font-semibold tracking-tight">Startups ready to swap</h3>
             </div>
             <button onClick={focusStart} className="text-sm font-medium inline-flex items-center gap-1 hover:gap-2 transition-all">
@@ -885,6 +808,26 @@ export default function Landing() {
           </button>
         </div>
       </section>
+
+      <ProfileDialog
+        open={profileOpen}
+        profile={scanResult}
+        submitting={saving}
+        onClose={() => setProfileOpen(false)}
+        onSubmit={handleProfileSubmit}
+      />
+      <SignUpDialog
+        open={signUpOpen}
+        domain={scanResult?.domain || ""}
+        name={scanResult?.name}
+        logoUrl={scanResult?.logoUrl}
+        scanId={scanId}
+        onClose={() => setSignUpOpen(false)}
+        onBack={() => {
+          setSignUpOpen(false);
+          setProfileOpen(true);
+        }}
+      />
     </div>
   );
 }

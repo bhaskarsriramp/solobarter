@@ -90,7 +90,7 @@ export default function Verify({ onLoginSuccess }) {
               className="mt-0.5 rounded bg-slate-950 border-slate-700 text-blue-600 focus:ring-blue-500 cursor-pointer"
             />
             <label htmlFor="disclaimer" className="text-[11px] text-slate-400 cursor-pointer leading-tight">
-              I agree: <em>"Swaps are agreements between founders. Solo Barter verifies domains and reveals codes together. It is not responsible if a product changes or shuts down."</em>
+              I agree: <em>"Swaps are agreements between founders. SoloSaaS verifies domains and reveals codes together. It is not responsible if a product changes or shuts down."</em>
             </label>
           </div>
 

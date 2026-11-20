@@ -23,7 +23,7 @@ export default function Logo({ className = "", markClassName = "w-7 h-7" }) {
   return (
     <span className={`inline-flex items-center gap-1.5 ${className}`}>
       <LogoMark className={markClassName} />
-      <span className="font-semibold tracking-tight text-[17px]">Solo Barter</span>
+      <span className="font-semibold tracking-tight text-[17px]">SoloSaaS</span>
     </span>
   );
 }

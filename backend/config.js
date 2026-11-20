@@ -1,5 +1,5 @@
 /**
- * Single place where Solo Barter reads its settings.
+ * Single place where SoloSaaS reads its settings.
  *
  * Production (solosaas-vm): every value comes from `export NAME=...` lines in
  * ~/.bashrc. deploy/vm-deploy.sh loads them and starts pm2 with --update-env,
@@ -53,12 +53,17 @@ const config = {
 
   vertex: {
     project: optional("VERTEX_PROJECT", optional("GOOGLE_CLOUD_PROJECT")),
-    location: optional("VERTEX_LOCATION", "us-central1"),
+    // Current Gemini models are served from the "global" location.
+    location: optional("VERTEX_LOCATION", "global"),
+    model: optional("GEMINI_MODEL", "gemini-3.8-flash"),
+    // Local development only: a token from `gcloud auth print-access-token`.
+    // On the VM the attached service account is used (needs the cloud-platform scope).
+    accessToken: optional("VERTEX_ACCESS_TOKEN"),
   },
 
-  // Outgoing mail (Google Workspace on solosaas.co). Without SMTP_PASS, mails are printed to the log instead of sent.
+  // Outgoing mail (Zoho Mail on solosaas.co). Without SMTP_PASS, mails are printed to the log instead of sent.
   mail: {
-    host: optional("SMTP_HOST", "smtp.gmail.com"),
+    host: optional("SMTP_HOST", "smtp.zoho.in"),
     port: Number(optional("SMTP_PORT", "465")),
     user: optional("SMTP_USER"),
     pass: optional("SMTP_PASS"),

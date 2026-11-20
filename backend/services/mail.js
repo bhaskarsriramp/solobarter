@@ -5,7 +5,7 @@ import config from "../config.js";
 
 const { host: HOST, port: PORT, user: USER } = config.mail;
 const PASS = () => config.mail.pass;
-const FROM = config.mail.from || `Solo Barter <${USER}>`;
+const FROM = config.mail.from || `SoloSaaS <${USER}>`;
 
 let transport = null;
 

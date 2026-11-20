@@ -151,7 +151,7 @@ export default function TradeRoom({ user, startup }) {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded bg-blue-500/10 text-blue-400 border border-blue-500/20">
-              90-Day Barter Trade Room
+              90-Day Trade Room
             </span>
             <h1 className="text-2xl font-extrabold text-white mt-1">
               {startup?.name} <span className="text-slate-500 font-normal">⇄</span> {partner?.name}

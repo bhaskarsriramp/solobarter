@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeftRight, Sparkles, Wallet, LogOut, CheckCircle } from "lucide-react";
 import Logo from "./Logo";
@@ -14,6 +14,13 @@ const PUBLIC_LINKS = [
 export default function Navbar({ user, startup, walletBalance, onLogout, onLoginSuccess, light = false }) {
   const navigate = useNavigate();
   const [signInOpen, setSignInOpen] = useState(false);
+
+  // Other parts of the page can ask for the sign-in dialog (e.g. a startup that is already claimed).
+  useEffect(() => {
+    const open = () => setSignInOpen(true);
+    window.addEventListener("open-signin", open);
+    return () => window.removeEventListener("open-signin", open);
+  }, []);
 
   const goStart = (e) => {
     e.preventDefault();
@@ -35,7 +42,7 @@ export default function Navbar({ user, startup, walletBalance, onLogout, onLogin
     <>
       <nav className={`sticky top-0 z-50 border-b backdrop-blur-md ${shell}`}>
         <div className="gutter h-16 flex items-center justify-between gap-6">
-          <Link to="/" aria-label="Solo Barter home">
+          <Link to="/" aria-label="SoloSaaS home">
             <Logo markClassName="w-7 h-7" />
           </Link>
 

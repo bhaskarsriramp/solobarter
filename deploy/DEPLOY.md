@@ -15,12 +15,13 @@ export MONGO_URI="mongodb+srv://USER:PASSWORD@CLUSTER.mongodb.net/DBNAME?retryWr
 export JWT_SECRET="..."        # openssl rand -hex 32
 export CODE_VAULT_KEY="..."    # openssl rand -hex 32 (changing it makes stored coupon codes unreadable)
 export VERTEX_PROJECT="project-d5fae3d0-518f-4e2f-b26"
-export VERTEX_LOCATION="us-central1"
-export SMTP_HOST="smtp.gmail.com"
+export VERTEX_LOCATION="global"
+export GEMINI_MODEL="gemini-3.8-flash"
+export SMTP_HOST="smtp.zoho.in"
 export SMTP_PORT="465"
-export SMTP_USER="hi@solosaas.co"
-export SMTP_PASS="..."         # Google Workspace app password; empty = mails are only logged
-export MAIL_FROM="Solo Barter <hi@solosaas.co>"
+export SMTP_USER="verify@solosaas.co"
+export SMTP_PASS="..."         # Zoho password for verify@solosaas.co; empty = mails are only logged
+export MAIL_FROM="SoloSaaS <verify@solosaas.co>"
 ```
 
 To change a setting: edit `~/.bashrc`, then redeploy (push, re-run the workflow, or run `~/deploy.sh` on the VM).

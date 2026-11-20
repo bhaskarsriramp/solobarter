@@ -15,6 +15,7 @@ const ScanSchema = new Schema(
       html: { type: String, default: "" },
     },
     result: { type: Schema.Types.Mixed, default: null },
+    error: { type: String, default: "" },
     cost: {
       fetches: { type: Number, default: 0 },
       tokens: { type: Number, default: 0 },

@@ -75,7 +75,7 @@ export default function Wallet({ user, startup, walletBalance, setWalletBalance 
           Prepaid Swap Wallet
         </h1>
         <p className="text-sm text-slate-400 mt-1">
-          Barter fees come out of a prepaid balance so you never have to enter a credit card for $3 at a time.
+          Swap fees come out of a prepaid balance so you never have to enter a credit card for $3 at a time.
         </p>
       </div>
 

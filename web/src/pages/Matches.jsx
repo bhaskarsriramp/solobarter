@@ -77,7 +77,7 @@ export default function Matches({ user, startup }) {
         <div>
           <h1 className="text-3xl font-extrabold text-white flex items-center gap-2">
             <Sparkles className="w-7 h-7 text-amber-400" />
-            Your Barter Matches
+            Your Matches
           </h1>
           <p className="text-sm text-slate-400 mt-1">
             Paired by mutual need: your product provides what they need, and their product accelerates your growth.
@@ -104,7 +104,7 @@ export default function Matches({ user, startup }) {
           </div>
           <h3 className="text-lg font-bold text-white">No active matches found yet</h3>
           <p className="text-xs text-slate-400 max-w-md mx-auto">
-            We are continuously indexing new SaaS startups. Check back shortly or share Solo Barter with other founders!
+            We are continuously indexing new SaaS startups. Check back shortly or share SoloSaaS with other founders!
           </p>
         </div>
       ) : (
