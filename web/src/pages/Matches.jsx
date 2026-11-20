@@ -13,16 +13,16 @@ function fmtMonthly(p) {
   }
 }
 
-function Chips({ items, strong }) {
+const TONES = {
+  blue: { chip: "bg-brand-50 text-brand-700 border-brand-100", icon: "bg-brand-600 text-white" },
+  purple: { chip: "bg-purple-50 text-purple-700 border-purple-100", icon: "bg-purple-600 text-white" },
+};
+
+function Chips({ items, tone }) {
   return (
     <div className="flex flex-wrap gap-1.5">
       {items.map((x) => (
-        <span
-          key={x}
-          className={`px-2 py-0.5 rounded-md text-xs font-medium border ${
-            strong ? "bg-brand-50 text-brand-700 border-brand-100" : "bg-white text-neutral-600 border-neutral-300"
-          }`}
-        >
+        <span key={x} className={`px-2 py-0.5 rounded-md text-xs font-medium border ${TONES[tone].chip}`}>
           {x}
         </span>
       ))}
@@ -31,16 +31,16 @@ function Chips({ items, strong }) {
 }
 
 /** One "what flows where" row: an arrow, a short label, and the categories. */
-function FitRow({ icon: Icon, label, items, strong }) {
+function FitRow({ icon: Icon, label, items, tone }) {
   if (!items?.length) return null;
   return (
     <div className="flex gap-3">
-      <span className={`mt-0.5 w-6 h-6 rounded-md shrink-0 flex items-center justify-center ${strong ? "bg-brand-600 text-white" : "bg-neutral-100 text-neutral-500"}`}>
+      <span className={`mt-0.5 w-6 h-6 rounded-md shrink-0 flex items-center justify-center ${TONES[tone].icon}`}>
         <Icon className="w-3.5 h-3.5" strokeWidth={2.25} />
       </span>
       <div className="min-w-0">
         <div className="text-xs text-neutral-500 mb-1.5">{label}</div>
-        <Chips items={items} strong={strong} />
+        <Chips items={items} tone={tone} />
       </div>
     </div>
   );
@@ -65,14 +65,14 @@ function MatchCard({ m, onPropose, canTrade }) {
             {p.domain} <ArrowUpRight className="w-3 h-3" />
           </a>
         </div>
-        {p.stats?.completed > 0 && <span className="text-[11px] text-neutral-500 shrink-0 pt-1">{p.stats.completed} swaps done</span>}
+        {p.stats?.completed > 0 && <span className="text-[11px] font-medium text-purple-600 shrink-0 pt-1">{p.stats.completed} swaps done</span>}
       </header>
 
       {p.tagline && <p className="mt-4 text-[15px] leading-relaxed text-neutral-600 line-clamp-2">{p.tagline}</p>}
 
       <div className="mt-5 space-y-4">
-        <FitRow icon={ArrowDownLeft} label={giveYou ? "Helps you with" : "What they make"} items={giveYou || p.offers} strong={!!giveYou} />
-        <FitRow icon={ArrowUpRight} label={giveThem ? "Gets from you" : "What they're looking for"} items={giveThem || p.needs} strong={!!giveThem} />
+        <FitRow icon={ArrowDownLeft} label={giveYou ? "Helps you with" : "What they make"} items={giveYou || p.offers} tone="blue" />
+        <FitRow icon={ArrowUpRight} label={giveThem ? "Gets from you" : "What they're looking for"} items={giveThem || p.needs} tone="purple" />
       </div>
 
       <div className="flex-1" />
@@ -91,7 +91,7 @@ function MatchCard({ m, onPropose, canTrade }) {
           onClick={() => onPropose(m)}
           disabled={!canTrade}
           title={canTrade ? undefined : "Verify your work email to propose swaps"}
-          className="h-10 px-4 rounded-lg bg-brand-600 text-white text-sm font-medium hover:bg-brand-700 transition inline-flex items-center gap-1.5 shrink-0 disabled:bg-neutral-200 disabled:text-neutral-400 disabled:cursor-not-allowed"
+          className="h-10 px-4 rounded-lg bg-neutral-950 text-white text-sm font-medium hover:bg-neutral-800 transition inline-flex items-center gap-1.5 shrink-0 disabled:bg-neutral-200 disabled:text-neutral-400 disabled:cursor-not-allowed"
         >
           <ArrowLeftRight className="w-4 h-4" /> Propose swap
         </button>

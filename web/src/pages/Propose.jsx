@@ -27,42 +27,42 @@ function PlanCard({ plan, selected, onSelect, name, months }) {
       tabIndex={0}
       onClick={onSelect}
       onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onSelect())}
-      className={`relative rounded-2xl border p-4 sm:p-5 cursor-pointer outline-none transition-[background-color,border-color,box-shadow,transform] duration-200 active:scale-[0.995] focus-visible:ring-2 focus-visible:ring-brand-600/40 focus-visible:ring-offset-2 ${
+      className={`relative rounded-2xl border p-4 sm:p-5 cursor-pointer outline-none transition-[background-color,border-color,box-shadow,transform] duration-200 active:scale-[0.995] focus-visible:ring-2 focus-visible:ring-neutral-950/30 focus-visible:ring-offset-2 ${
         selected
-          ? "border-brand-600 bg-[linear-gradient(135deg,#f4f4ff_0%,#eeedff_45%,#f5efff_100%)] shadow-[0_0_0_1px_#1b17ff,0_14px_32px_-20px_rgba(27,23,255,0.45)]"
-          : "border-neutral-200 bg-white hover:border-brand-300"
+          ? "border-neutral-950 bg-neutral-950 text-white shadow-[0_16px_34px_-20px_rgba(0,0,0,0.55)]"
+          : "border-neutral-200 bg-white hover:border-neutral-400"
       }`}
     >
       <div className="flex items-start gap-3">
         <span
           className={`mt-0.5 w-[18px] h-[18px] rounded-full shrink-0 flex items-center justify-center transition-colors ${
-            selected ? "bg-brand-600" : "border border-neutral-300 bg-white"
+            selected ? "bg-white" : "border border-neutral-300 bg-white"
           }`}
         >
-          {selected && <Check className="w-3 h-3 text-white" strokeWidth={3.5} />}
+          {selected && <Check className="w-3 h-3 text-neutral-950" strokeWidth={3.5} />}
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="font-semibold">{plan.name}</span>
             {plan.highlighted && (
-              <span className={`text-[11px] px-1.5 py-0.5 rounded ${selected ? "bg-white text-brand-700" : "bg-brand-50 text-brand-700"}`}>Most popular</span>
+              <span className={`text-[11px] px-1.5 py-0.5 rounded ${selected ? "bg-white/15 text-white" : "bg-neutral-100 text-neutral-600"}`}>Most popular</span>
             )}
           </div>
           <div className="mt-1 flex items-baseline gap-1">
             <span className="text-2xl font-semibold tracking-tight tabular-nums">{fmt(plan.monthlyPrice, plan.currency)}</span>
-            <span className="text-sm text-neutral-500">/ month</span>
+            <span className={`text-sm ${selected ? "text-white/60" : "text-neutral-500"}`}>/ month</span>
           </div>
-          <div className={`mt-0.5 text-xs ${selected ? "text-brand-700" : "text-neutral-500"}`}>
+          <div className={`mt-0.5 text-xs ${selected ? "text-white/70" : "text-neutral-500"}`}>
             {monthsLabel(months)} of {name} {plan.name} · {fmt(valueFor(plan, months), plan.currency)} value
           </div>
         </div>
       </div>
 
       {features.length > 0 ? (
-        <ul className="mt-4 pl-[30px] space-y-1.5 text-sm text-neutral-700">
+        <ul className={`mt-4 pl-[30px] space-y-1.5 text-sm ${selected ? "text-white/90" : "text-neutral-700"}`}>
           {shown.map((f, i) => (
             <li key={i} className="flex gap-2">
-              <Check className="w-3.5 h-3.5 mt-[3px] shrink-0 text-brand-600" strokeWidth={2.5} />
+              <Check className={`w-3.5 h-3.5 mt-[3px] shrink-0 ${selected ? "text-white/60" : "text-neutral-400"}`} strokeWidth={2.5} />
               <span>{f}</span>
             </li>
           ))}
@@ -74,7 +74,7 @@ function PlanCard({ plan, selected, onSelect, name, months }) {
                   e.stopPropagation();
                   setOpen((o) => !o);
                 }}
-                className={`text-xs font-medium underline underline-offset-2 ${selected ? "text-brand-700 hover:text-brand-900" : "text-neutral-500 hover:text-neutral-950"}`}
+                className={`text-xs font-medium underline underline-offset-2 ${selected ? "text-white/70 hover:text-white" : "text-neutral-500 hover:text-neutral-950"}`}
               >
                 {open ? "Show less" : `Show all ${features.length} features`}
               </button>
@@ -82,7 +82,7 @@ function PlanCard({ plan, selected, onSelect, name, months }) {
           )}
         </ul>
       ) : (
-        <p className="mt-3 pl-[30px] text-xs text-neutral-400">The site doesn't list what's in this plan.</p>
+        <p className={`mt-3 pl-[30px] text-xs ${selected ? "text-white/50" : "text-neutral-400"}`}>The site doesn't list what's in this plan.</p>
       )}
     </div>
   );
@@ -91,22 +91,22 @@ function PlanCard({ plan, selected, onSelect, name, months }) {
 function Side({ title, s, plans, selected, onSelect, mine, months, durations, onMonths, lengthLabel }) {
   return (
     <section className="min-w-0">
-      <div className="flex items-center gap-3">
-        <StartupLogo name={s.name} src={s.logoUrl} size="w-10 h-10" dark={mine} />
+      <div className="flex items-center gap-3 sm:gap-3.5">
+        <StartupLogo name={s.name} src={s.logoUrl} size="w-11 h-11 sm:w-12 sm:h-12" dark={mine} />
         <div className="min-w-0">
-          <div className="text-xs text-neutral-500">{title}</div>
-          <div className="font-semibold truncate flex items-center gap-1.5">
-            {s.name} {s.verified && <BadgeCheck className="w-4 h-4 shrink-0 text-brand-600" />}
+          <div className="text-sm sm:text-[15px] font-medium text-neutral-500">{title}</div>
+          <div className="text-lg sm:text-xl font-semibold tracking-tight truncate flex items-center gap-1.5">
+            {s.name} {s.verified && <BadgeCheck className="w-[18px] h-[18px] shrink-0 text-brand-600" />}
           </div>
         </div>
-        <a href={s.website} target="_blank" rel="noreferrer" className="ml-auto text-xs text-neutral-500 hover:text-brand-600 inline-flex items-center gap-0.5 shrink-0">
+        <a href={s.website} target="_blank" rel="noreferrer" className="ml-auto text-xs sm:text-sm text-neutral-500 hover:text-neutral-950 inline-flex items-center gap-0.5 shrink-0">
           {s.domain} <ArrowUpRight className="w-3 h-3" />
         </a>
       </div>
 
       {plans.length > 0 && (
         <div className="mt-4">
-          <div className="text-xs text-neutral-500 mb-1.5">{lengthLabel}</div>
+          <div className="text-xs sm:text-sm text-neutral-500 mb-1.5">{lengthLabel}</div>
           <LengthPicker options={durations} value={months} onChange={onMonths} label={`${title}: length`} />
         </div>
       )}
@@ -140,7 +140,7 @@ function LengthPicker({ options, value, onChange, label }) {
             aria-checked={on}
             onClick={() => onChange(m)}
             className={`h-9 rounded-lg text-sm font-medium tabular-nums transition-[background-color,color,box-shadow] duration-200 ${
-              on ? "bg-white text-brand-700 shadow-[0_1px_2px_rgba(0,0,0,0.08),0_0_0_1px_rgba(27,23,255,0.25)]" : "text-neutral-600 hover:text-neutral-950"
+              on ? "bg-neutral-950 text-white shadow-[0_1px_3px_rgba(0,0,0,0.25)]" : "text-neutral-600 hover:text-neutral-950"
             }`}
           >
             {m} mo

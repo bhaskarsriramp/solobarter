@@ -23,6 +23,13 @@ export default {
           500: "#6a3cff",
           600: "#5b2cff",
         },
+        purple: {
+          50: "#f6f1ff",
+          100: "#ece2ff",
+          200: "#d9c6ff",
+          600: "#7c3aed",
+          700: "#6b21d6",
+        },
       },
     },
   },
