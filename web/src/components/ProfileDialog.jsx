@@ -106,7 +106,7 @@ export default function ProfileDialog({ open, profile, onClose, onSubmit, submit
   const p = profile;
 
   return (
-    <div className="fixed inset-0 z-[70] bg-white text-neutral-950 flex flex-col" role="dialog" aria-modal="true" aria-label="Your startup profile">
+    <div className="sheet !pb-0 fixed inset-0 z-[70] bg-white text-neutral-950 flex flex-col" role="dialog" aria-modal="true" aria-label="Your startup profile">
       {/* Top bar */}
       <header className="h-16 shrink-0 border-b border-neutral-200 gutter flex items-center justify-between gap-4">
         <div className="flex items-center gap-2 min-w-0">

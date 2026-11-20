@@ -77,8 +77,9 @@ export default function SignUpDialog({ open, domain, name, logoUrl, scanId, onCl
     : "border-neutral-300 focus-within:border-neutral-950";
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center sm:p-4 bg-neutral-950/40 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-label="Create your account">
-      <div className="w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl bg-white text-neutral-950 border border-neutral-200 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.35)] p-6 sm:p-7 pb-8 relative">
+    <div className="sheet-backdrop fixed inset-0 z-[80] flex items-end sm:items-center justify-center sm:p-4 bg-neutral-950/40 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-label="Create your account">
+      <div className="sheet w-full sm:max-w-md max-h-[92dvh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-white text-neutral-950 border border-neutral-200 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.35)] p-6 sm:p-7 relative">
+        <div className="sheet-grab" aria-hidden="true" />
         <button onClick={onClose} className="absolute right-4 top-4 p-1.5 rounded-md text-neutral-400 hover:text-neutral-900 hover:bg-neutral-100" aria-label="Close">
           <X className="w-4 h-4" />
         </button>

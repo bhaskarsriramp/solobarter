@@ -26,7 +26,48 @@
   html {
     scroll-behavior: smooth;
   }
+
+  /* iOS Safari zooms into any field whose text is under 16px. On phones every field
+     is 16px, so tapping a field never zooms the page (pinch-zoom still works). */
+  @media (max-width: 767px) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
+  }
 }
+
+/* Dialogs: on phones they rise from the bottom as a sheet; on wider screens they fade in centred. */
+@keyframes sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+@keyframes dialog-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.sheet-backdrop { animation: backdrop-in 200ms ease-out both; }
+.sheet {
+  animation: sheet-up 360ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
+}
+@media (min-width: 640px) {
+  .sheet { animation: dialog-in 220ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet, .sheet-backdrop { animation: none; }
+}
+/* The small grab bar shown at the top of a sheet on phones. */
+.sheet-grab {
+  width: 36px; height: 4px; border-radius: 999px; background: #d4d4d4;
+  margin: -0.5rem auto 1rem;
+}
+@media (min-width: 640px) { .sheet-grab { display: none; } }
 
 /* Public pages: full width, 12vh side gutter (16px on phones). No max-width cap. */
 .gutter {
