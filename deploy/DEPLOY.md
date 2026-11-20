@@ -39,6 +39,13 @@ cd web && npm install && npm run dev
 
 pm2 is registered with systemd (`pm2 startup`), so the API and worker come back on boot. If they don't: `pm2 resurrect`, or run `~/deploy.sh`.
 
-## GitHub secret
+## Keys (the repo is private)
 
-`DEPLOY_SSH_KEY`: private key whose public half is in `~bhask/.ssh/authorized_keys` on the VM.
+Two separate keys, one per direction:
+
+| Direction | Where the private key lives | Where the public key goes |
+| --- | --- | --- |
+| GitHub Actions → VM (run the deploy) | GitHub repo secret `DEPLOY_SSH_KEY` | `~bhask/.ssh/authorized_keys` on the VM |
+| VM → GitHub (read the code) | `~bhask/.ssh/github_solobarter` on the VM | Repo Settings → Deploy keys, **read-only** |
+
+The VM reaches GitHub through the alias `github-solobarter` in `~/.ssh/config`, so the repo remote is `git@github-solobarter:bhaskarsriramp/solobarter.git`.

@@ -31,16 +31,17 @@ PORT="${PORT:-5000}"
 
 # 2. Code at the branch head.
 if [ ! -d "$REPO_DIR/.git" ]; then
-  git clone -b "$BRANCH" https://github.com/bhaskarsriramp/solobarter.git "$REPO_DIR"
+  git clone -b "$BRANCH" git@github-solobarter:bhaskarsriramp/solobarter.git "$REPO_DIR"
 fi
 cd "$REPO_DIR"
 git fetch --quiet origin "$BRANCH"
 git reset --quiet --hard "origin/$BRANCH"
 echo "Commit: $(git log -1 --format='%h %s')"
 
-# 3. Frontend build.
+# 3. Frontend build. NODE_ENV=production (from above) makes npm skip
+# devDependencies, and vite is one, so include them explicitly here.
 cd "$REPO_DIR/web"
-npm ci --no-audit --no-fund 2>/dev/null || npm install --no-audit --no-fund
+npm ci --include=dev --no-audit --no-fund || npm install --include=dev --no-audit --no-fund
 npm run build
 
 # 4. Copy into place. Never carry a .env file onto the server.
