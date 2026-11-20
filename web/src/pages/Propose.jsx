@@ -7,7 +7,7 @@ function fmt(amount, currency = "USD") {
   if (amount == null) return null;
   const whole = Math.abs(amount % 1) < 0.005;
   try {
-    return new Intl.NumberFormat(undefined, { style: "currency", currency, minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: whole ? 0 : 2 }).format(amount);
+    return new Intl.NumberFormat("en-US", { style: "currency", currency, minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: whole ? 0 : 2 }).format(amount);
   } catch {
     return `$${whole ? Math.round(amount) : amount.toFixed(2)}`;
   }
@@ -110,16 +110,6 @@ function Side({ title, s, plans, selected, onSelect, mine }) {
   );
 }
 
-function Chips({ items }) {
-  return (
-    <div className="flex flex-wrap gap-1.5">
-      {items.map((x) => (
-        <span key={x} className="px-2 py-0.5 rounded-md bg-neutral-950 text-white text-xs font-medium">{x}</span>
-      ))}
-    </div>
-  );
-}
-
 export default function Propose({ startup }) {
   const { startupId } = useParams();
   const navigate = useNavigate();
@@ -180,20 +170,6 @@ export default function Propose({ startup }) {
   const verified = !!startup?.verified;
   const canSend = verified && givePlan && getPlan && !data.openTradeId && !busy;
 
-  // Value comparison, only when both sides use the same currency.
-  let balance = null;
-  if (givePlan && getPlan && givePlan.currency === getPlan.currency) {
-    const a = value90(getPlan);
-    const b = value90(givePlan);
-    const diff = a - b;
-    const close = Math.abs(diff) <= Math.max(a, b) * 0.2;
-    balance = close
-      ? "Close in value"
-      : diff > 0
-        ? `You get ${fmt(diff, getPlan.currency)} more`
-        : `You give ${fmt(-diff, givePlan.currency)} more`;
-  }
-
   const send = async () => {
     setBusy(true);
     setSendError("");
@@ -204,9 +180,9 @@ export default function Propose({ startup }) {
         body: JSON.stringify({ toStartupId: partner._id, givePlan: give, getPlan: get }),
       });
       const d = await res.json().catch(() => ({}));
-      if (res.status === 409 && d.tradeId) return navigate(`/trades/${d.tradeId}`);
+      if (res.status === 409 && d.tradeId) return navigate(`/proposals/${d.tradeId}`);
       if (!res.ok) throw new Error(d.error || "We couldn't send this proposal.");
-      navigate(`/trades/${d._id}`);
+      navigate(`/proposals/${d._id}`);
     } catch (e) {
       setSendError(e.message);
     } finally {
@@ -234,27 +210,10 @@ export default function Propose({ startup }) {
           </div>
         </div>
 
-        {(data.theyGiveYou?.length > 0 || data.youGiveThem?.length > 0) && (
-          <div className="mt-6 grid sm:grid-cols-2 gap-3">
-            {data.theyGiveYou?.length > 0 && (
-              <div className="rounded-xl bg-neutral-50 px-4 py-3">
-                <div className="text-xs text-neutral-500 mb-1.5">{partner.name} helps you with</div>
-                <Chips items={data.theyGiveYou} />
-              </div>
-            )}
-            {data.youGiveThem?.length > 0 && (
-              <div className="rounded-xl bg-neutral-50 px-4 py-3">
-                <div className="text-xs text-neutral-500 mb-1.5">You help them with</div>
-                <Chips items={data.youGiveThem} />
-              </div>
-            )}
-          </div>
-        )}
-
         {data.openTradeId && (
           <div className="mt-6 rounded-xl border border-neutral-200 px-4 py-3 text-sm flex flex-wrap items-center justify-between gap-2">
             <span>You already have an open swap with {partner.name}.</span>
-            <Link to={`/trades/${data.openTradeId}`} className="font-medium underline underline-offset-2">Open it</Link>
+            <Link to={`/proposals/${data.openTradeId}`} className="font-medium underline underline-offset-2">Open it</Link>
           </div>
         )}
         {!verified && (
@@ -287,7 +246,6 @@ export default function Propose({ startup }) {
                 {givePlan ? <>{me.name} {givePlan.name} <span className="text-neutral-500 font-normal">· {fmt(value90(givePlan), givePlan.currency)}</span></> : "—"}
               </div>
             </div>
-            {balance && <span className="hidden md:inline-flex shrink-0 px-2.5 py-1 rounded-full bg-neutral-100 text-xs text-neutral-600">{balance}</span>}
           </div>
           <div className="flex flex-col items-stretch sm:items-end gap-1 shrink-0">
             <button

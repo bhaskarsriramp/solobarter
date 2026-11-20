@@ -32,7 +32,7 @@ export default function Trades({ startup }) {
 
   return (
     <div className="gutter py-10 sm:py-14 text-neutral-950">
-      <h1 className="text-3xl sm:text-4xl font-semibold tracking-[-0.03em]">Trades</h1>
+      <h1 className="text-3xl sm:text-4xl font-semibold tracking-[-0.03em]">Proposals</h1>
       <p className="mt-2 text-[15px] text-neutral-500">
         {yourTurn > 0 ? `${yourTurn} ${yourTurn === 1 ? "swap needs" : "swaps need"} you.` : "Your swaps with other startups."}
       </p>
@@ -76,7 +76,7 @@ export default function Trades({ startup }) {
           <ul className="divide-y divide-neutral-200 rounded-2xl border border-neutral-200 overflow-hidden">
             {shown.map(({ t, s, partner }) => (
               <li key={t._id}>
-                <Link to={`/trades/${t._id}`} className="flex items-center gap-4 px-4 sm:px-5 py-4 hover:bg-neutral-50 transition">
+                <Link to={`/proposals/${t._id}`} className="flex items-center gap-4 px-4 sm:px-5 py-4 hover:bg-neutral-50 transition">
                   <StartupLogo name={partner?.name} src={partner?.logoUrl} />
                   <div className="min-w-0 flex-1">
                     <div className="font-medium truncate">

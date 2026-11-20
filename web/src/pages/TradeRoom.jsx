@@ -193,9 +193,9 @@ export default function TradeRoom({ startup }) {
   if (!trade) {
     return (
       <div className="gutter py-24 text-center">
-        <h1 className="text-xl font-semibold">This trade isn't available</h1>
+        <h1 className="text-xl font-semibold">This proposal isn't available</h1>
         <p className="mt-1.5 text-sm text-neutral-500">It may belong to another startup.</p>
-        <Link to="/trades" className="mt-5 inline-flex h-11 px-5 items-center rounded-lg bg-neutral-950 text-white text-sm font-medium">Back to trades</Link>
+        <Link to="/proposals" className="mt-5 inline-flex h-11 px-5 items-center rounded-lg bg-neutral-950 text-white text-sm font-medium">Back to proposals</Link>
       </div>
     );
   }
@@ -219,8 +219,8 @@ export default function TradeRoom({ startup }) {
 
   return (
     <div className="gutter py-8 sm:py-12 text-neutral-950">
-      <Link to="/trades" className="inline-flex items-center gap-1.5 text-sm text-neutral-500 hover:text-neutral-950">
-        <ArrowLeft className="w-4 h-4" /> Trades
+      <Link to="/proposals" className="inline-flex items-center gap-1.5 text-sm text-neutral-500 hover:text-neutral-950">
+        <ArrowLeft className="w-4 h-4" /> Proposals
       </Link>
 
       {/* Header */}

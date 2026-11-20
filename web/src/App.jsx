@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Routes, Route, Navigate, useNavigate, useLocation } from "react-router-dom";
+import { Routes, Route, Navigate, useNavigate, useLocation, useParams } from "react-router-dom";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import Landing from "./pages/Landing";
@@ -10,6 +10,11 @@ import Wallet from "./pages/Wallet";
 import Trades from "./pages/Trades";
 import Propose from "./pages/Propose";
 
+// Old /trades links keep working.
+function OldTradeLink() {
+  const { id } = useParams();
+  return <Navigate to={id ? `/proposals/${id}` : "/proposals"} replace />;
+}
 
 export default function App() {
   const [user, setUser] = useState(null);
@@ -82,8 +87,10 @@ export default function App() {
           <Route path="/account/verify" element={<Verify onLoginSuccess={handleLoginSuccess} />} />
           <Route path="/matches" element={signedIn(<Matches user={user} startup={startup} />)} />
           <Route path="/swap/:startupId" element={signedIn(<Propose startup={startup} />)} />
-          <Route path="/trades" element={signedIn(<Trades startup={startup} />)} />
-          <Route path="/trades/:id" element={signedIn(<TradeRoom user={user} startup={startup} />)} />
+          <Route path="/proposals" element={signedIn(<Trades startup={startup} />)} />
+          <Route path="/proposals/:id" element={signedIn(<TradeRoom user={user} startup={startup} />)} />
+          <Route path="/trades" element={<OldTradeLink />} />
+          <Route path="/trades/:id" element={<OldTradeLink />} />
           <Route
             path="/wallet"
             element={signedIn(

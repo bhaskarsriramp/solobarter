@@ -7,7 +7,7 @@ function fmtMonthly(p) {
   if (!p?.monthly) return null;
   const whole = Math.abs(p.monthly % 1) < 0.005;
   try {
-    return new Intl.NumberFormat(undefined, { style: "currency", currency: p.currency || "USD", maximumFractionDigits: whole ? 0 : 2 }).format(p.monthly);
+    return new Intl.NumberFormat("en-US", { style: "currency", currency: p.currency || "USD", maximumFractionDigits: whole ? 0 : 2 }).format(p.monthly);
   } catch {
     return `$${p.monthly}`;
   }

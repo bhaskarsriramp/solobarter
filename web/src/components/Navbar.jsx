@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { ArrowLeftRight, Sparkles, Wallet, LogOut, CheckCircle } from "lucide-react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { ArrowLeftRight, Wallet, LogOut, CheckCircle, ChevronRight, ArrowRight } from "lucide-react";
 import Logo from "./Logo";
 import SignInDialog from "./SignInDialog";
+import { StartupLogo } from "./trade";
 
 const PUBLIC_LINKS = [
   { href: "/#how-it-works", label: "How it works" },
@@ -11,9 +12,42 @@ const PUBLIC_LINKS = [
   { href: "/#faq", label: "FAQ" },
 ];
 
+const money = (cents) => `$${((cents || 0) / 100).toFixed(2)}`;
+
+/** Three lines that turn into an X while the drawer is open. */
+function Burger({ open }) {
+  const line = "absolute left-0 w-full h-[2px] rounded bg-neutral-950 transition-all duration-300";
+  return (
+    <span className="relative block w-[22px] h-[18px]" aria-hidden="true">
+      <span className={`${line} ${open ? "top-[8px] rotate-45" : "top-[2px]"}`} />
+      <span className={`${line} top-[8px] ${open ? "opacity-0" : "opacity-100"}`} />
+      <span className={`${line} ${open ? "top-[8px] -rotate-45" : "top-[14px]"}`} />
+    </span>
+  );
+}
+
+function DrawerItem({ to, icon: Icon, label, right, active, onClick }) {
+  return (
+    <Link
+      to={to}
+      onClick={onClick}
+      className={`flex items-center gap-3 px-3 h-14 rounded-xl transition ${active ? "bg-neutral-100" : "hover:bg-neutral-50"}`}
+    >
+      <span className="w-9 h-9 rounded-lg border border-neutral-200 bg-white flex items-center justify-center shrink-0">
+        <Icon className="w-[18px] h-[18px]" />
+      </span>
+      <span className="flex-1 text-[15px] font-medium">{label}</span>
+      {right}
+      <ChevronRight className="w-4 h-4 text-neutral-400" />
+    </Link>
+  );
+}
+
 export default function Navbar({ user, startup, walletBalance, onLogout, onLoginSuccess, light = false }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const [signInOpen, setSignInOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   // Other parts of the page can ask for the sign-in dialog (e.g. a startup that is already claimed).
   useEffect(() => {
@@ -22,8 +56,28 @@ export default function Navbar({ user, startup, walletBalance, onLogout, onLogin
     return () => window.removeEventListener("open-signin", open);
   }, []);
 
+  // Close the drawer on navigation, on Escape, and when the screen grows past phone size.
+  useEffect(() => setMenuOpen(false), [location.pathname, location.hash]);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e) => e.key === "Escape" && setMenuOpen(false);
+    const mq = window.matchMedia("(min-width: 768px)");
+    const onWide = () => mq.matches && setMenuOpen(false);
+    window.addEventListener("keydown", onKey);
+    mq.addEventListener("change", onWide);
+    // Keep the page behind still while the drawer is open.
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      mq.removeEventListener("change", onWide);
+      document.body.style.overflow = prev;
+    };
+  }, [menuOpen]);
+
   const goStart = (e) => {
-    e.preventDefault();
+    e?.preventDefault();
+    setMenuOpen(false);
     const el = document.getElementById("start");
     if (el) {
       el.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -33,10 +87,10 @@ export default function Navbar({ user, startup, walletBalance, onLogout, onLogin
     }
   };
 
-  const shell = light
-    ? "bg-white/85 border-neutral-200/80 text-neutral-950"
-    : "bg-slate-950/80 border-slate-800/80 text-white";
+  const shell = light ? "bg-white/85 border-neutral-200/80 text-neutral-950" : "bg-slate-950/80 border-slate-800/80 text-white";
   const quiet = light ? "text-neutral-500 hover:text-neutral-950" : "text-slate-400 hover:text-slate-200";
+  const at = (p) => location.pathname === p || location.pathname.startsWith(p + "/");
+  const close = () => setMenuOpen(false);
 
   return (
     <>
@@ -46,6 +100,7 @@ export default function Navbar({ user, startup, walletBalance, onLogout, onLogin
             <Logo markClassName="w-7 h-7" />
           </Link>
 
+          {/* Desktop */}
           {!user && (
             <div className="hidden md:flex items-center gap-8 text-sm">
               {PUBLIC_LINKS.map((l) => (
@@ -57,49 +112,134 @@ export default function Navbar({ user, startup, walletBalance, onLogout, onLogin
           )}
 
           {user ? (
-            <div className="flex items-center gap-2 sm:gap-3 text-sm">
-              <Link to="/matches" className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition ${light ? "hover:bg-neutral-100" : "bg-slate-800 hover:bg-slate-700"}`}>
-                <Sparkles className="w-4 h-4" />
-                <span className="hidden sm:inline">Matches</span>
+            <div className="hidden md:flex items-center gap-3 text-sm">
+              <Link to="/proposals" className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition hover:bg-neutral-100 ${at("/proposals") ? "bg-neutral-100" : ""}`}>
+                <ArrowLeftRight className="w-4 h-4" /> Proposals
               </Link>
-              <Link to="/trades" className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition ${light ? "hover:bg-neutral-100" : "bg-slate-800 hover:bg-slate-700"}`}>
-                <ArrowLeftRight className="w-4 h-4" />
-                <span className="hidden sm:inline">Trades</span>
-              </Link>
-              <Link to="/wallet" className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border transition ${light ? "border-neutral-200 hover:bg-neutral-50" : "border-slate-700/80 text-emerald-400 hover:bg-slate-800"}`}>
+              <Link to="/wallet" className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-200 transition hover:bg-neutral-50 ${at("/wallet") ? "bg-neutral-50" : ""}`}>
                 <Wallet className="w-4 h-4" />
-                <span className="font-mono-geist">${((walletBalance || 0) / 100).toFixed(2)}</span>
+                <span className="font-mono-geist">{money(walletBalance)}</span>
               </Link>
-              <div className={`flex items-center gap-2 pl-2 border-l ${light ? "border-neutral-200" : "border-slate-800"}`}>
+              <div className="flex items-center gap-2 pl-2 border-l border-neutral-200">
                 {startup?.verified ? (
-                  <span className="hidden sm:flex items-center gap-1 text-xs text-emerald-600">
-                    <CheckCircle className="w-3.5 h-3.5" />
-                    Verified
+                  <span className="flex items-center gap-1 text-xs text-emerald-600">
+                    <CheckCircle className="w-3.5 h-3.5" /> Verified
                   </span>
                 ) : (
-                  <span className="hidden sm:inline text-xs text-amber-600">Unverified</span>
+                  <span className="text-xs text-amber-600">Unverified</span>
                 )}
-                <button onClick={onLogout} title="Sign out" className={`p-1.5 transition ${quiet}`}>
+                <button onClick={onLogout} title="Sign out" aria-label="Sign out" className={`p-1.5 transition ${quiet}`}>
                   <LogOut className="w-4 h-4" />
                 </button>
               </div>
             </div>
           ) : (
-            <div className="flex items-center gap-2 text-sm">
+            <div className="hidden md:flex items-center gap-2 text-sm">
               <button onClick={() => setSignInOpen(true)} className={`px-3 py-2 rounded-lg transition ${quiet}`}>
                 Sign in
               </button>
-              <a
-                href="/#start"
-                onClick={goStart}
-                className={`px-4 py-2 rounded-lg font-medium transition ${light ? "bg-neutral-950 text-white hover:bg-neutral-800" : "bg-white text-neutral-950 hover:bg-neutral-200"}`}
-              >
+              <a href="/#start" onClick={goStart} className="px-4 py-2 rounded-lg font-medium transition bg-neutral-950 text-white hover:bg-neutral-800">
                 Get matched
               </a>
             </div>
           )}
+
+          {/* Phone */}
+          <button
+            onClick={() => setMenuOpen((o) => !o)}
+            className="md:hidden -mr-2 w-11 h-11 rounded-lg flex items-center justify-center hover:bg-neutral-100"
+            aria-label={menuOpen ? "Close menu" : "Open menu"}
+            aria-expanded={menuOpen}
+            aria-controls="mobile-menu"
+          >
+            <Burger open={menuOpen} />
+          </button>
         </div>
       </nav>
+
+      {/* Drawer (phones): slides in from the right, under the navbar. Tap outside, the X, Esc or any link closes it. */}
+      <div
+        onClick={close}
+        className={`md:hidden fixed inset-x-0 top-16 bottom-0 z-40 bg-neutral-950/30 transition-opacity duration-300 ${menuOpen ? "opacity-100" : "opacity-0 pointer-events-none"}`}
+        aria-hidden="true"
+      />
+      <aside
+        id="mobile-menu"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Menu"
+        aria-hidden={!menuOpen}
+        className={`md:hidden fixed right-0 top-16 h-[calc(100dvh-4rem)] z-40 w-[min(86vw,360px)] bg-white text-neutral-950 border-l border-neutral-200 shadow-[-16px_0_40px_-20px_rgba(0,0,0,0.25)] flex flex-col transition-[transform,visibility] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+          menuOpen ? "translate-x-0 visible" : "translate-x-full invisible"
+        }`}
+      >
+        {user ? (
+          <>
+            <div className="p-5 border-b border-neutral-100 flex items-center gap-3">
+              <StartupLogo name={startup?.name} src={startup?.logoUrl} size="w-11 h-11" dark />
+              <div className="min-w-0">
+                <div className="font-semibold truncate">{startup?.name || user.email}</div>
+                <div className="text-xs truncate">
+                  {startup?.verified ? (
+                    <span className="inline-flex items-center gap-1 text-emerald-600">
+                      <CheckCircle className="w-3 h-3" /> Verified <span className="text-neutral-400">·</span> <span className="text-neutral-500">{startup.domain}</span>
+                    </span>
+                  ) : (
+                    <span className="text-amber-600">Unverified</span>
+                  )}
+                </div>
+              </div>
+            </div>
+            <div className="flex-1 overflow-y-auto p-3 space-y-1">
+              <DrawerItem to="/proposals" icon={ArrowLeftRight} label="Proposals" active={at("/proposals")} onClick={close} />
+              <DrawerItem
+                to="/wallet"
+                icon={Wallet}
+                label="Wallet"
+                active={at("/wallet")}
+                onClick={close}
+                right={<span className="font-mono-geist text-sm text-neutral-500">{money(walletBalance)}</span>}
+              />
+            </div>
+            <div className="p-4 border-t border-neutral-100 pb-[max(1rem,env(safe-area-inset-bottom))]">
+              <button
+                onClick={() => {
+                  close();
+                  onLogout?.();
+                }}
+                className="w-full h-12 rounded-xl border border-neutral-200 text-[15px] font-medium inline-flex items-center justify-center gap-2 hover:bg-neutral-50"
+              >
+                <LogOut className="w-4 h-4" /> Sign out
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="flex-1 overflow-y-auto p-3">
+              {PUBLIC_LINKS.map((l) => (
+                <a key={l.href} href={l.href} onClick={close} className="flex items-center justify-between px-3 h-14 rounded-xl text-[17px] font-medium hover:bg-neutral-50">
+                  {l.label}
+                  <ChevronRight className="w-4 h-4 text-neutral-400" />
+                </a>
+              ))}
+            </div>
+            <div className="p-4 border-t border-neutral-100 space-y-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
+              <a href="/#start" onClick={goStart} className="w-full h-12 rounded-xl bg-neutral-950 text-white text-[15px] font-medium inline-flex items-center justify-center gap-2">
+                Get matched <ArrowRight className="w-4 h-4" />
+              </a>
+              <button
+                onClick={() => {
+                  close();
+                  setSignInOpen(true);
+                }}
+                className="w-full h-12 rounded-xl border border-neutral-200 text-[15px] font-medium hover:bg-neutral-50"
+              >
+                Sign in
+              </button>
+            </div>
+          </>
+        )}
+      </aside>
 
       <SignInDialog
         open={signInOpen}
