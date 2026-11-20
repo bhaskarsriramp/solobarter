@@ -1,18 +1,18 @@
 import nodemailer from "nodemailer";
 import MailLog from "../models/MailLog.js";
 
-const HOST = process.env.SMTP_HOST || "smtp.titan.email";
-const PORT = Number(process.env.SMTP_PORT || 465);
-const USER = process.env.SMTP_USER || "hi@solosaas.co";
-const PASS = () => process.env.SMTP_PASS || "";
-const FROM = process.env.MAIL_FROM || `Solo Barter <${USER}>`;
+import config from "../config.js";
+
+const { host: HOST, port: PORT, user: USER } = config.mail;
+const PASS = () => config.mail.pass;
+const FROM = config.mail.from || `Solo Barter <${USER}>`;
 
 let transport = null;
 
 function getTransport() {
   if (transport) return transport;
   const pass = PASS();
-  if (!pass) {
+  if (!pass || !USER) {
     return null;
   }
   transport = nodemailer.createTransport({

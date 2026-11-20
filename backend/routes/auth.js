@@ -1,4 +1,5 @@
 import express from "express";
+import config from "../config.js";
 import User from "../models/User.js";
 import Startup from "../models/Startup.js";
 import ScanDraft from "../models/ScanDraft.js";
@@ -77,7 +78,7 @@ router.post("/start", async (req, res) => {
       ip: req.ip || "",
     });
 
-    const appUrl = process.env.APP_URL || "https://solosaas.co";
+    const appUrl = config.appUrl;
     const magicLink = `${appUrl}/account/verify?t=${token}`;
 
     await sendEmail({
@@ -184,7 +185,7 @@ router.post("/finish", async (req, res) => {
     const sessionJwt = signToken(user);
     res.cookie("sb_session", sessionJwt, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure: config.isProd,
       sameSite: "lax",
       maxAge: 30 * 24 * 60 * 60 * 1000,
     });
@@ -233,7 +234,7 @@ router.post("/login", async (req, res) => {
     const sessionJwt = signToken(user);
     res.cookie("sb_session", sessionJwt, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure: config.isProd,
       sameSite: "lax",
       maxAge: 30 * 24 * 60 * 60 * 1000,
     });

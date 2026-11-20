@@ -1,8 +1,8 @@
 import crypto from "crypto";
+import config from "../config.js";
 
 const ALGORITHM = "aes-256-gcm";
-const VAULT_KEY_HEX = process.env.CODE_VAULT_KEY || "8e1dcda68819f1ebae91631275e163a53f3097496f00a139df9ff4943957f0f0";
-const VAULT_KEY = Buffer.from(VAULT_KEY_HEX, "hex");
+const VAULT_KEY = Buffer.from(config.codeVaultKey, "hex");
 
 /**
  * Encrypt coupon code at rest using AES-256-GCM with a random IV.

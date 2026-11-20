@@ -4,7 +4,8 @@ import jwt from "jsonwebtoken";
 
 const scrypt = promisify(crypto.scrypt);
 const N = 16384;
-const JWT_SECRET = process.env.JWT_SECRET || "d3c028e78f4708fc40ad7744e1bec2554186bcfa47c49f0d37626edab6dd97eb";
+import config from "../config.js";
+const JWT_SECRET = config.jwtSecret;
 
 export const FREE_EMAIL_PROVIDERS = new Set([
   "gmail.com",

@@ -15,8 +15,8 @@ jobs:
     timeout-minutes: 20
     env:
       VM_USER: bhask
-      VM_HOST: 34.56.171.81
-      VM_HOST_KEY: "34.56.171.81 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMiW0h/0UQd4zKhHTNW2b7cEnnj6nmtggAnflvWtdA3/"
+      VM_HOST: 35.226.222.141
+      VM_HOST_KEY: "35.226.222.141 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMiW0h/0UQd4zKhHTNW2b7cEnnj6nmtggAnflvWtdA3/"
 
     steps:
       - name: Deploy on solosaas-vm over SSH

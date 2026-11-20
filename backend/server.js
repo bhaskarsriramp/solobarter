@@ -1,10 +1,8 @@
+import config from "./config.js";
 import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import mongoose from "mongoose";
-import dotenv from "dotenv";
-
-dotenv.config();
 
 import authRoutes from "./routes/auth.js";
 import onboardRoutes from "./routes/onboard.js";
@@ -15,10 +13,6 @@ import walletRoutes from "./routes/wallet.js";
 import adminRoutes from "./routes/admin.js";
 
 const app = express();
-const PORT = process.env.PORT || 5000;
-const MONGO_URI =
-  process.env.MONGO_URI ||
-  "";
 
 // Middleware
 app.use(
@@ -26,7 +20,6 @@ app.use(
     origin: [
       "https://solosaas.co",
       "https://www.solosaas.co",
-      "https://barter.solosaas.co",
       "http://localhost:5173",
       "http://localhost:3000",
       "http://127.0.0.1:5173",
@@ -60,11 +53,11 @@ app.use("/api/admin", adminRoutes);
 
 // Database Connection
 mongoose
-  .connect(MONGO_URI)
+  .connect(config.mongoUri)
   .then(() => {
     console.log(`[mongo] Connected to MongoDB database: ${mongoose.connection.name}`);
-    app.listen(PORT, "0.0.0.0", () => {
-      console.log(`[server] Solo Barter API listening on port ${PORT}`);
+    app.listen(config.port, config.host, () => {
+      console.log(`[server] Solo Barter API listening on ${config.host}:${config.port}`);
     });
   })
   .catch((err) => {

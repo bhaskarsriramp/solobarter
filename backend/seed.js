@@ -1,14 +1,10 @@
 import mongoose from "mongoose";
-import dotenv from "dotenv";
-dotenv.config();
+import config from "./config.js";
 
 import Startup from "./models/Startup.js";
 import Match from "./models/Match.js";
 import { computeBilateralMatch } from "./services/match.js";
 
-const MONGO_URI =
-  process.env.MONGO_URI ||
-  "";
 
 const SEED_STARTUPS = [
   {
@@ -87,7 +83,7 @@ const SEED_STARTUPS = [
 ];
 
 async function seed() {
-  await mongoose.connect(MONGO_URI);
+  await mongoose.connect(config.mongoUri);
   console.log("Connected to Solosaas MongoDB");
 
   for (const s of SEED_STARTUPS) {

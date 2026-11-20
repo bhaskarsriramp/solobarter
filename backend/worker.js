@@ -1,16 +1,11 @@
+import config from "./config.js";
 import cron from "node-cron";
 import mongoose from "mongoose";
-import dotenv from "dotenv";
-
-dotenv.config();
 
 import Trade from "./models/Trade.js";
 import Startup from "./models/Startup.js";
 import Ban from "./models/Ban.js";
 
-const MONGO_URI =
-  process.env.MONGO_URI ||
-  "";
 
 async function checkDeadlines() {
   const now = new Date();
@@ -91,7 +86,7 @@ async function checkDeadlines() {
 }
 
 // Connect and schedule jobs
-mongoose.connect(MONGO_URI).then(() => {
+mongoose.connect(config.mongoUri).then(() => {
   console.log("[worker] Background worker connected to MongoDB");
 
   // Every 5 minutes: trade deadlines & state transitions

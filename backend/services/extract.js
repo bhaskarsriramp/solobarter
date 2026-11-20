@@ -1,17 +1,19 @@
 import { GoogleGenAI } from "@google/genai";
 import { GoogleAuth } from "google-auth-library";
+import config from "../config.js";
 
 let genaiClient = null;
 
 async function getGenAI() {
   if (genaiClient) return genaiClient;
   try {
-    const project = process.env.VERTEX_PROJECT || process.env.GOOGLE_CLOUD_PROJECT || "project-d5fae3d0-518f-4e2f-b26";
+    const project = config.vertex.project;
+    if (!project) throw new Error("VERTEX_PROJECT is not set");
     // Using default credentials on GCP VM or application default
     genaiClient = new GoogleGenAI({
       vertexAI: {
         project,
-        location: "us-central1",
+        location: config.vertex.location,
       },
     });
     return genaiClient;
