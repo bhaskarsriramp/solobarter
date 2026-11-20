@@ -19,12 +19,26 @@ router.get("/", requireAuth, async (req, res) => {
     const trades = await Trade.find({
       $or: [{ fromStartup: startupId }, { toStartup: startupId }],
     })
+      .select("-sides.from.codeEnc -sides.from.iv -sides.from.tag -sides.to.codeEnc -sides.to.iv -sides.to.tag")
       .populate("fromStartup", "name domain logoUrl proPrice verified")
       .populate("toStartup", "name domain logoUrl proPrice verified")
       .sort({ updatedAt: -1 })
       .lean();
 
-    return res.json(trades);
+    const me = startupId.toString();
+    return res.json(
+      trades.map((t) => {
+        const myRole = t.fromStartup?._id?.toString() === me ? "from" : "to";
+        const partnerRole = myRole === "from" ? "to" : "from";
+        return {
+          ...t,
+          myRole,
+          mySubmitted: !!t.sides?.[myRole]?.submittedAt,
+          partnerSubmitted: !!t.sides?.[partnerRole]?.submittedAt,
+          reportedByMe: !!t.report?.by && t.report.by.toString() === me,
+        };
+      })
+    );
   } catch (err) {
     return res.status(500).json({ error: "Failed to load trades" });
   }
@@ -50,11 +64,13 @@ router.post("/", requireAuth, async (req, res) => {
       return res.status(404).json({ error: "Startup not found" });
     }
 
-    const valFrom = (fromStartup.proPrice?.monthly || 29) * 3;
-    const valTo = (toStartup.proPrice?.monthly || 29) * 3;
+    const fromMonthly = fromStartup.proPrice?.monthly || 0;
+    const toMonthly = toStartup.proPrice?.monthly || 0;
+    const valFrom = Math.round(fromMonthly * 3);
+    const valTo = Math.round(toMonthly * 3);
 
-    const feeFrom = calculateSwapFee(toStartup.proPrice?.monthly || 29, fromStartup);
-    const feeTo = calculateSwapFee(fromStartup.proPrice?.monthly || 29, toStartup);
+    const feeFrom = calculateSwapFee(toMonthly, fromStartup);
+    const feeTo = calculateSwapFee(fromMonthly, toStartup);
 
     const inviteDeadline = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
 
@@ -133,6 +149,7 @@ router.get("/:id", requireAuth, async (req, res) => {
     json.mySubmitted = !!trade.sides[myRole].submittedAt;
     json.partnerSubmitted = !!trade.sides[partnerRole].submittedAt;
     json.myRole = myRole;
+    json.reportedByMe = !!trade.report?.by && trade.report.by.toString() === myStartupId;
 
     return res.json(json);
   } catch (err) {
@@ -190,6 +207,30 @@ router.post("/:id/code", requireAuth, async (req, res) => {
 
     const myRole = isFrom ? "from" : "to";
     const partnerRole = isFrom ? "to" : "from";
+
+    // Replacement code after a report: only the reported side, only while disputed.
+    if (trade.state === "disputed") {
+      if (!trade.report?.by || trade.report.by.toString() === myId) {
+        return res.status(400).json({ error: "Waiting for the other founder to send a new code." });
+      }
+      const enc = encryptCode(code);
+      trade.sides[myRole].codeEnc = enc.codeEnc;
+      trade.sides[myRole].iv = enc.iv;
+      trade.sides[myRole].tag = enc.tag;
+      if (redeemUrl) trade.sides[myRole].redeemUrl = redeemUrl;
+      trade.sides[myRole].submittedAt = new Date();
+      trade.report.replacedAt = new Date();
+      trade.history.push({ state: "code_replaced", at: new Date() });
+      await trade.save();
+      return res.json({ ok: true, state: trade.state });
+    }
+
+    if (!["accepted", "codes_in"].includes(trade.state)) {
+      return res.status(400).json({ error: "Codes can only be added after the swap is accepted." });
+    }
+    if (trade.sides[myRole].submittedAt) {
+      return res.status(400).json({ error: "You already added your code." });
+    }
 
     // Encrypt code with AES-256-GCM
     const encrypted = encryptCode(code);
@@ -254,6 +295,13 @@ router.post("/:id/report", requireAuth, async (req, res) => {
     if (!trade || trade.state !== "revealed") {
       return res.status(400).json({ error: "Cannot report at this trade stage" });
     }
+    const me = myId?.toString();
+    if (![trade.fromStartup.toString(), trade.toStartup.toString()].includes(me)) {
+      return res.status(403).json({ error: "Not a participant" });
+    }
+    if (trade.deadlines?.reportBy && trade.deadlines.reportBy < new Date()) {
+      return res.status(400).json({ error: "The 48-hour window to report this code has closed." });
+    }
 
     trade.state = "disputed";
     trade.report = {
@@ -281,6 +329,9 @@ router.post("/:id/works", requireAuth, async (req, res) => {
     if (!trade || trade.state !== "disputed") {
       return res.status(400).json({ error: "Trade not disputed" });
     }
+    if (trade.report?.by?.toString() !== req.user.startupId?.toString()) {
+      return res.status(403).json({ error: "Only the founder who reported can confirm." });
+    }
 
     trade.state = "done";
     trade.report.curedAt = new Date();
@@ -300,6 +351,38 @@ router.post("/:id/works", requireAuth, async (req, res) => {
     return res.json({ ok: true, state: "done" });
   } catch (err) {
     return res.status(500).json({ error: "Failed to mark resolved" });
+  }
+});
+
+/**
+ * POST /api/trades/:id/decline: the invited startup says no
+ */
+router.post("/:id/decline", requireAuth, async (req, res) => {
+  try {
+    const trade = await Trade.findOne({ _id: req.params.id, toStartup: req.user.startupId, state: "invited" });
+    if (!trade) return res.status(404).json({ error: "Proposal not found" });
+    trade.state = "cancelled";
+    trade.history.push({ state: "declined", at: new Date() });
+    await trade.save();
+    return res.json({ ok: true, state: trade.state });
+  } catch (err) {
+    return res.status(500).json({ error: "Failed to decline" });
+  }
+});
+
+/**
+ * POST /api/trades/:id/cancel: the proposer withdraws before it's accepted
+ */
+router.post("/:id/cancel", requireAuth, async (req, res) => {
+  try {
+    const trade = await Trade.findOne({ _id: req.params.id, fromStartup: req.user.startupId, state: "invited" });
+    if (!trade) return res.status(404).json({ error: "Proposal not found" });
+    trade.state = "cancelled";
+    trade.history.push({ state: "withdrawn", at: new Date() });
+    await trade.save();
+    return res.json({ ok: true, state: trade.state });
+  } catch (err) {
+    return res.status(500).json({ error: "Failed to cancel" });
   }
 });
 

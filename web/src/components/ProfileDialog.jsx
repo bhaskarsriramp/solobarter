@@ -78,13 +78,11 @@ const SOCIAL_ICONS = { twitter: Twitter, linkedin: Linkedin, github: Github, you
 export default function ProfileDialog({ open, profile, onClose, onSubmit, submitting }) {
   const [offers, setOffers] = useState([]);
   const [needs, setNeeds] = useState([]);
-  const [shot, setShot] = useState(0);
 
   useEffect(() => {
     if (!profile) return;
     setOffers(profile.offers || []);
     setNeeds(profile.needs || []);
-    setShot(0);
   }, [profile]);
 
   useEffect(() => {
@@ -106,8 +104,6 @@ export default function ProfileDialog({ open, profile, onClose, onSubmit, submit
 
   if (!open || !profile) return null;
   const p = profile;
-  const shots = p.screenshots || [];
-  const pro = p.proPrice;
 
   return (
     <div className="fixed inset-0 z-[70] bg-white text-neutral-950 flex flex-col" role="dialog" aria-modal="true" aria-label="Your startup profile">
@@ -142,28 +138,6 @@ export default function ProfileDialog({ open, profile, onClose, onSubmit, submit
 
             {p.tagline && <p className="mt-6 text-xl sm:text-2xl leading-snug tracking-tight">{p.tagline}</p>}
             {p.description && <p className="mt-3 text-[16px] leading-relaxed text-neutral-600 max-w-[65ch]">{p.description}</p>}
-
-            {shots.length > 0 && (
-              <div className="mt-8">
-                <div className="rounded-2xl border border-neutral-200 bg-neutral-50 overflow-hidden aspect-[16/10] flex items-center justify-center">
-                  <Img key={shots[shot]} src={shots[shot]} alt={`${p.name} screenshot`} className="w-full h-full object-contain" />
-                </div>
-                {shots.length > 1 && (
-                  <div className="mt-3 grid grid-cols-4 gap-2">
-                    {shots.map((s, i) => (
-                      <button
-                        key={s}
-                        onClick={() => setShot(i)}
-                        className={`rounded-lg overflow-hidden border aspect-[16/10] bg-neutral-50 ${i === shot ? "border-neutral-950" : "border-neutral-200 opacity-70 hover:opacity-100"}`}
-                        aria-label={`Screenshot ${i + 1}`}
-                      >
-                        <Img src={s} className="w-full h-full object-cover" />
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
 
             <div className="mt-10">
               {p.problem && (
@@ -203,12 +177,10 @@ export default function ProfileDialog({ open, profile, onClose, onSubmit, submit
                 <Section title="Pricing" hint={p.freeTrialDays ? `${p.freeTrialDays}-day free trial` : null}>
                   <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
                     {p.plans.map((pl) => {
-                      const swapped = pro && pl.name === pro.planName;
                       return (
-                        <div key={pl.name + pl.price} className={`rounded-xl border p-4 ${swapped ? "border-neutral-950" : "border-neutral-200"}`}>
+                        <div key={pl.name + pl.price} className="rounded-xl border border-neutral-200 p-4">
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-medium">{pl.name}</span>
-                            {swapped && <span className="text-[11px] px-2 py-0.5 rounded-full bg-neutral-950 text-white">Swapped</span>}
                           </div>
                           <div className="mt-2 font-mono-geist text-xl">
                             {pl.price}
@@ -244,24 +216,6 @@ export default function ProfileDialog({ open, profile, onClose, onSubmit, submit
 
           {/* Right column */}
           <aside className="min-w-0 lg:sticky lg:top-0 lg:self-start space-y-4">
-            <div className="rounded-2xl border border-neutral-200 p-6">
-              <div className="text-xs text-neutral-500">Plan you'd swap</div>
-              {pro ? (
-                <>
-                  <div className="mt-1.5 flex items-baseline gap-2">
-                    <span className="text-3xl font-semibold tracking-tight font-mono-geist">
-                      {pro.currency === "USD" ? "$" : pro.currency === "INR" ? "₹" : pro.currency === "EUR" ? "€" : pro.currency === "GBP" ? "£" : ""}
-                      {pro.monthly}
-                    </span>
-                    <span className="text-neutral-400 text-sm">/month · {pro.planName}</span>
-                  </div>
-                  <p className="mt-2 text-sm text-neutral-500">90 days of this plan is what you'd give in a swap.</p>
-                </>
-              ) : (
-                <p className="mt-1.5 text-sm text-neutral-500">We couldn't find a paid monthly plan on your site. You can set it after signing up.</p>
-              )}
-            </div>
-
             <div className="rounded-2xl border border-neutral-200 p-6 space-y-6">
               <div>
                 <div className="text-sm font-medium">You offer</div>

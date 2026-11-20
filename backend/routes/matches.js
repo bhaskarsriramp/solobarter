@@ -47,25 +47,33 @@ router.get("/", requireAuth, async (req, res) => {
     const cards = matches.map((m) => {
       const isA = m.a._id.toString() === startupId.toString();
       const partner = isA ? m.b : m.a;
-      const myMonthly = myStartup.proPrice?.monthly || 29;
-      const partnerMonthly = partner.proPrice?.monthly || 29;
+      // Only real prices read from the sites; null when a site shows no monthly plan.
+      const myMonthly = myStartup.proPrice?.monthly || null;
+      const partnerMonthly = partner.proPrice?.monthly || null;
+      const freeSwap = myStartup.freeSwapsLeft > 0 || (myStartup.passUntil && new Date(myStartup.passUntil) > new Date());
 
-      const myThreeMonthValue = myMonthly * 3;
-      const partnerThreeMonthValue = partnerMonthly * 3;
-      const myFee = calculateSwapFee(partnerMonthly, myStartup);
+      // What each side brings the other (overlap of offers and needs).
+      const lc = (a) => (a || []).map((x) => String(x).toLowerCase());
+      const myNeeds = new Set(lc([...(myStartup.chosenNeeds || []), ...(myStartup.needs || [])]));
+      const theirNeeds = new Set(lc([...(partner.chosenNeeds || []), ...(partner.needs || [])]));
+      const theyGiveYou = (partner.offers || []).filter((o) => myNeeds.has(String(o).toLowerCase()));
+      const youGiveThem = (myStartup.offers || []).filter((o) => theirNeeds.has(String(o).toLowerCase()));
 
       return {
         matchId: m._id,
-        score: m.score,
-        why: m.why,
-        chips: m.chips || [],
+        score: m.score, // used for ordering only; not shown
+        theyGiveYou,
+        youGiveThem,
         partner: {
           _id: partner._id,
           name: partner.name,
           domain: partner.domain,
+          website: partner.website || `https://${partner.domain}`,
           logoUrl: partner.logoUrl,
           tagline: partner.tagline,
+          description: partner.description,
           category: partner.category,
+          audience: partner.audience,
           offers: partner.offers,
           needs: partner.needs,
           verified: partner.verified,
@@ -73,9 +81,9 @@ router.get("/", requireAuth, async (req, res) => {
           stats: partner.stats,
         },
         tradeValue: {
-          youGive: myThreeMonthValue,
-          youGet: partnerThreeMonthValue,
-          yourFee: myFee,
+          youGive: myMonthly ? Math.round(myMonthly * 3) : null,
+          youGet: partnerMonthly ? Math.round(partnerMonthly * 3) : null,
+          yourFee: freeSwap ? 0 : partnerMonthly ? calculateSwapFee(partnerMonthly, myStartup) : null,
           isFirstFree: myStartup.freeSwapsLeft > 0,
         },
       };

@@ -48,6 +48,9 @@ const config = {
 
   mongoUri: required("MONGO_URI"),
 
+  // Wallet top-ups / Founding Pass stay closed until a payment provider is connected.
+  paymentsEnabled: optional("PAYMENTS_ENABLED") === "on",
+
   jwtSecret,
   codeVaultKey,
 

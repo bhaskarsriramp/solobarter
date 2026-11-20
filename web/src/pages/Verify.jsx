@@ -1,6 +1,7 @@
 import React, { useState } from "react";
-import { useSearchParams, useNavigate } from "react-router-dom";
-import { Lock, ShieldCheck, ArrowRight, Loader2, CheckCircle2 } from "lucide-react";
+import { useSearchParams, useNavigate, Link } from "react-router-dom";
+import { ArrowRight, Check, Eye, EyeOff, Loader2 } from "lucide-react";
+import { LogoMark } from "../components/Logo";
 
 export default function Verify({ onLoginSuccess }) {
   const [searchParams] = useSearchParams();
@@ -8,37 +9,29 @@ export default function Verify({ onLoginSuccess }) {
   const token = searchParams.get("t") || "";
 
   const [password, setPassword] = useState("");
+  const [show, setShow] = useState(false);
   const [agreed, setAgreed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  const longEnough = password.length >= 8;
+  const ready = longEnough && agreed && !!token;
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!password || password.length < 8) {
-      setError("Password must be at least 8 characters");
-      return;
-    }
-    if (!agreed) {
-      setError("Please agree to the founder barter disclaimer");
-      return;
-    }
-
+    if (!ready || loading) return;
     setLoading(true);
     setError("");
-
     try {
       const res = await fetch("/api/auth/finish", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ token, password }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Verification failed");
-
-      if (onLoginSuccess) {
-        onLoginSuccess(data.user, data.startup, data.walletBalance);
-      }
-      navigate("/matches");
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "This link didn't work.");
+      onLoginSuccess?.(data.user, data.startup, data.walletBalance);
+      navigate("/matches", { replace: true });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -46,67 +39,91 @@ export default function Verify({ onLoginSuccess }) {
     }
   };
 
+  if (!token) {
+    return (
+      <div className="gutter py-20 sm:py-28 flex justify-center">
+        <div className="w-full max-w-sm text-center">
+          <LogoMark className="w-9 h-9 mx-auto text-neutral-950" />
+          <h1 className="mt-6 text-2xl font-semibold tracking-tight">This link is incomplete</h1>
+          <p className="mt-2 text-sm text-neutral-500">Open the link from your email again, or start over from the home page.</p>
+          <Link to="/" className="mt-6 inline-flex h-11 px-5 items-center rounded-lg bg-neutral-950 text-white text-sm font-medium hover:bg-neutral-800">
+            Go to SoloSaaS
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="max-w-md mx-auto px-4 pt-20 pb-28">
-      <div className="p-8 rounded-3xl bg-slate-900 border border-slate-800 shadow-2xl space-y-6">
-        <div className="text-center space-y-2">
-          <div className="w-12 h-12 rounded-2xl bg-blue-500/10 text-blue-400 flex items-center justify-center mx-auto">
-            <Lock className="w-6 h-6" />
-          </div>
-          <h2 className="text-2xl font-bold text-white">Create Your Password</h2>
-          <p className="text-xs text-slate-400">
-            Set a password to complete your account and access your matches.
-          </p>
+    <div className="gutter py-16 sm:py-24 flex justify-center">
+      <div className="w-full max-w-[400px]">
+        <div className="flex items-center gap-2 text-sm text-neutral-500">
+          <span className="w-5 h-5 rounded-full bg-neutral-950 text-white flex items-center justify-center">
+            <Check className="w-3 h-3" strokeWidth={3} />
+          </span>
+          Email confirmed
         </div>
 
-        {error && (
-          <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-xs text-rose-400">
-            {error}
-          </div>
-        )}
+        <h1 className="mt-5 text-3xl sm:text-[34px] leading-tight font-semibold tracking-[-0.03em]">Set your password</h1>
+        <p className="mt-2 text-[15px] text-neutral-500">You'll use it with your work email to sign in.</p>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-              Choose Password (min 8 characters)
-            </label>
+        <form onSubmit={handleSubmit} noValidate className="mt-8">
+          <label htmlFor="new-password" className="text-sm font-medium">Password</label>
+          <div className="mt-2 flex items-center h-12 rounded-lg border border-neutral-300 bg-white focus-within:border-neutral-950 transition">
             <input
-              type="password"
-              required
-              minLength={8}
+              id="new-password"
+              type={show ? "text" : "password"}
+              autoComplete="new-password"
+              autoFocus
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••••••"
-              className="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-700 text-white placeholder-slate-600 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setError("");
+              }}
+              className="flex-1 min-w-0 h-full px-3.5 bg-transparent text-[15px] focus:outline-none"
             />
+            <button
+              type="button"
+              onClick={() => setShow((s) => !s)}
+              className="h-full px-3.5 text-neutral-400 hover:text-neutral-950"
+              aria-label={show ? "Hide password" : "Show password"}
+            >
+              {show ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            </button>
           </div>
+          <p className={`mt-2 text-xs flex items-center gap-1.5 ${longEnough ? "text-emerald-700" : "text-neutral-500"}`}>
+            <Check className={`w-3.5 h-3.5 ${longEnough ? "" : "opacity-40"}`} strokeWidth={2.5} />
+            At least 8 characters
+          </p>
 
-          <div className="flex items-start gap-2.5 pt-2">
+          <label className="mt-7 flex items-start gap-3 cursor-pointer select-none">
             <input
               type="checkbox"
-              id="disclaimer"
               checked={agreed}
               onChange={(e) => setAgreed(e.target.checked)}
-              className="mt-0.5 rounded bg-slate-950 border-slate-700 text-blue-600 focus:ring-blue-500 cursor-pointer"
+              className="mt-0.5 w-4 h-4 accent-neutral-950 cursor-pointer shrink-0"
             />
-            <label htmlFor="disclaimer" className="text-[11px] text-slate-400 cursor-pointer leading-tight">
-              I agree: <em>"Swaps are agreements between founders. SoloSaaS verifies domains and reveals codes together. It is not responsible if a product changes or shuts down."</em>
-            </label>
-          </div>
+            <span className="text-sm text-neutral-600 leading-relaxed">
+              I understand swaps are agreements between founders. SoloSaaS checks who you are and reveals both codes together, but
+              isn't responsible if a product changes or shuts down.
+            </span>
+          </label>
+
+          {error && (
+            <div className="mt-6 rounded-lg border border-red-200 bg-red-50 px-3.5 py-3 text-sm text-red-700">
+              {error}{" "}
+              {/expired|invalid/i.test(error) && (
+                <Link to="/" className="underline underline-offset-2">Get a new link</Link>
+              )}
+            </div>
+          )}
 
           <button
             type="submit"
-            disabled={loading}
-            className="w-full py-3.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm shadow-lg shadow-blue-600/30 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+            disabled={!ready || loading}
+            className="mt-7 w-full h-12 rounded-lg bg-neutral-950 text-white text-[15px] font-medium transition inline-flex items-center justify-center gap-2 hover:bg-neutral-800 disabled:bg-neutral-200 disabled:text-neutral-400 disabled:cursor-not-allowed"
           >
-            {loading ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <>
-                Activate Account & See Matches
-                <ArrowRight className="w-4 h-4" />
-              </>
-            )}
+            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <>Create account <ArrowRight className="w-4 h-4" /></>}
           </button>
         </form>
       </div>

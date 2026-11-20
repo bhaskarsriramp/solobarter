@@ -1,4 +1,5 @@
 import express from "express";
+import config from "../config.js";
 import WalletTxn from "../models/WalletTxn.js";
 import Startup from "../models/Startup.js";
 import { requireAuth } from "./auth.js";
@@ -28,6 +29,7 @@ router.get("/", requireAuth, async (req, res) => {
       freeSwapsLeft: startup?.freeSwapsLeft || 0,
       hasFoundingPass: !!(startup?.passUntil && new Date(startup.passUntil) > new Date()),
       passUntil: startup?.passUntil,
+      paymentsEnabled: config.paymentsEnabled,
       ledger,
     });
   } catch (err) {
@@ -39,6 +41,10 @@ router.get("/", requireAuth, async (req, res) => {
  * POST /api/wallet/topup: Top up credits ($20 or $50)
  */
 router.post("/topup", requireAuth, async (req, res) => {
+  // No payment provider is connected yet: never add credit without a payment.
+  if (!config.paymentsEnabled) {
+    return res.status(503).json({ error: "Top-ups open soon." });
+  }
   try {
     const startupId = req.user.startupId;
     const { amountDollars } = req.body;
@@ -68,6 +74,9 @@ router.post("/topup", requireAuth, async (req, res) => {
  * POST /api/wallet/founding-pass: Purchase Founding Pass ($69)
  */
 router.post("/founding-pass", requireAuth, async (req, res) => {
+  if (!config.paymentsEnabled) {
+    return res.status(503).json({ error: "The Founding Pass opens soon." });
+  }
   try {
     const startupId = req.user.startupId;
     const passExpires = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000); // 1 year (or lifetime for first 200)

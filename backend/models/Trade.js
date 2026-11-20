@@ -61,6 +61,7 @@ const TradeSchema = new Schema(
       note: { type: String, default: "" },
       at: { type: Date, default: null },
       curedAt: { type: Date, default: null },
+      replacedAt: { type: Date, default: null },
     },
     history: [
       {
