@@ -45,7 +45,7 @@ function SectionHead({ eyebrow, title, sub, center = false }) {
 function Chip({ children, tone = "plain" }) {
   const tones = {
     plain: "bg-white border-neutral-200 text-neutral-700",
-    ink: "bg-neutral-950 border-neutral-950 text-white",
+    ink: "bg-brand-600 border-brand-600 text-white",
     soft: "bg-neutral-100 border-neutral-100 text-neutral-700",
   };
   return (
@@ -137,7 +137,7 @@ function MatchPreview() {
                 <li key={s} className="flex items-center gap-1.5">
                   <span
                     className={`w-4 h-4 rounded-full flex items-center justify-center ${
-                      i < 2 ? "bg-neutral-950 text-white" : i === 2 ? "border-2 border-neutral-950" : "border border-neutral-300"
+                      i < 2 ? "bg-brand-600 text-white" : i === 2 ? "border-2 border-brand-600" : "border border-neutral-300"
                     }`}
                   >
                     {i < 2 && <Check className="w-2.5 h-2.5" strokeWidth={3} />}
@@ -176,7 +176,7 @@ function ScanProgress({ domain, steps }) {
             <li key={i} className="flex items-start gap-3 text-sm">
               <span
                 className={`mt-0.5 w-4 h-4 rounded-full shrink-0 flex items-center justify-center ${
-                  last ? "border-2 border-neutral-300 border-t-neutral-950 animate-spin" : "bg-neutral-950 text-white"
+                  last ? "border-2 border-brand-100 border-t-brand-600 animate-spin" : "bg-brand-600 text-white"
                 }`}
               >
                 {!last && <Check className="w-2.5 h-2.5" strokeWidth={3} />}
@@ -203,7 +203,7 @@ function ReadyCard({ result, onOpen }) {
       {result.tagline && <p className="mt-4 text-sm leading-relaxed text-neutral-600">{result.tagline}</p>}
       <button
         onClick={onOpen}
-        className="mt-5 w-full h-11 rounded-lg bg-neutral-950 text-white text-sm font-medium hover:bg-neutral-800 transition inline-flex items-center justify-center gap-2"
+        className="mt-5 w-full h-11 rounded-lg bg-brand-600 text-white text-sm font-medium hover:bg-brand-700 transition inline-flex items-center justify-center gap-2"
       >
         Review your profile <ArrowRight className="w-4 h-4" />
       </button>
@@ -245,7 +245,7 @@ const BILLING_GUIDES = {
     label: "Invite link",
     steps: [
       "No coupon support? Create a sign-up or team invite link.",
-      "Make it grant Pro for 90 days.",
+      "Make it grant the plan you agreed, for the agreed length.",
       "Paste the link in your Trade Room instead of a code.",
     ],
   },
@@ -265,7 +265,7 @@ const FAQS = [
     a: "Almost nothing. We read your website for what you do, who it's for, your pricing and your stack. You confirm it with a few taps. Per swap you paste one code and one link.",
   },
   {
-    q: "What happens after the 90 days?",
+    q: "What happens when the swap ends?",
     a: "The codes are one-time. When they run out you can keep using the other product as a paying customer, or propose another swap if you both still use each other.",
   },
   {
@@ -412,7 +412,7 @@ export default function Landing() {
       <section className="gutter pt-14 sm:pt-20 pb-20 sm:pb-28 grid lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] gap-14 lg:gap-20 items-center">
         <div>
           <div className="inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full border border-neutral-200 text-[13px] text-neutral-600">
-            <span className="px-2 py-0.5 rounded-full bg-neutral-950 text-white text-[11px] font-medium">New</span>
+            <span className="px-2 py-0.5 rounded-full bg-brand-600 text-white text-[11px] font-medium">New</span>
             Pick the plans you swap
           </div>
 
@@ -421,7 +421,7 @@ export default function Landing() {
           </h1>
 
           <p className="mt-6 text-lg sm:text-xl leading-relaxed text-neutral-500 max-w-[46ch]">
-            Paste your website. We find startups that need your product and make one you need, then swap 90 days of Pro between you.
+            Paste your website. We find startups that need your product and make one you need, then swap 1 to 12 months of your paid plans.
           </p>
 
           <form id="start" onSubmit={handleScan} className="mt-9 max-w-xl scroll-mt-28">
@@ -444,7 +444,7 @@ export default function Landing() {
               <button
                 type="submit"
                 disabled={scanning}
-                className="h-11 px-5 rounded-lg bg-neutral-950 text-white text-sm font-medium hover:bg-neutral-800 transition disabled:opacity-60 inline-flex items-center justify-center gap-2 shrink-0"
+                className="h-11 px-5 rounded-lg bg-brand-600 text-white text-sm font-medium hover:bg-brand-700 transition disabled:opacity-60 inline-flex items-center justify-center gap-2 shrink-0"
               >
                 {scanning ? (
                   <>
@@ -542,7 +542,7 @@ export default function Landing() {
             <div className="font-mono-geist text-sm text-neutral-400">03</div>
             <h3 className="mt-3 text-xl font-semibold tracking-tight">Swap codes blind</h3>
             <p className="mt-2 text-[15px] leading-relaxed text-neutral-500">
-              Each side pastes a 90-day Pro code. Nobody sees anything until both are in, then both unlock together.
+              Each side pastes a code for the plan you agreed. Nobody sees anything until both are in, then both unlock together.
             </p>
             <div className="mt-auto pt-8"><div className="rounded-xl bg-neutral-50 border border-neutral-200 p-4 grid grid-cols-2 gap-2.5">
               <div className="rounded-lg bg-white border border-neutral-200 p-3">
@@ -641,7 +641,7 @@ export default function Landing() {
               },
             ].map(({ icon: Icon, title, body }) => (
               <div key={title} className="rounded-2xl bg-white border border-neutral-200 p-6">
-                <div className="w-10 h-10 rounded-xl bg-neutral-950 text-white flex items-center justify-center">
+                <div className="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center">
                   <Icon className="w-5 h-5" />
                 </div>
                 <h3 className="mt-5 font-semibold text-lg tracking-tight">{title}</h3>
@@ -738,7 +738,7 @@ export default function Landing() {
         <div className="grid lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] gap-14 lg:gap-20 items-start">
           <SectionHead
             eyebrow="Your code"
-            title="Make a 90-day code in a minute."
+            title="Make a swap code in a minute."
             sub="Any billing tool with coupons works. No coupons? An invite link that grants Pro is fine too."
           />
 

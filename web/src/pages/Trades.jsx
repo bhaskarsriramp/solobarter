@@ -68,7 +68,7 @@ export default function Trades({ startup }) {
             </div>
             <h2 className="mt-4 text-lg font-semibold">{tab === "active" ? "No swaps in progress" : "No past swaps yet"}</h2>
             <p className="mt-1.5 text-sm text-neutral-500">Propose a swap from your matches to get started.</p>
-            <Link to="/matches" className="mt-5 inline-flex h-11 px-5 items-center rounded-lg bg-neutral-950 text-white text-sm font-medium hover:bg-neutral-800">
+            <Link to="/matches" className="mt-5 inline-flex h-11 px-5 items-center rounded-lg bg-brand-600 text-white text-sm font-medium hover:bg-brand-700">
               See matches
             </Link>
           </div>
@@ -83,7 +83,7 @@ export default function Trades({ startup }) {
                       {startup?.name} <span className="text-neutral-400">×</span> {partner?.name}
                     </div>
                     <div className={`mt-0.5 text-sm truncate ${s.yourTurn ? "text-neutral-950" : "text-neutral-500"}`}>
-                      {s.yourTurn && <span className="inline-block w-1.5 h-1.5 rounded-full bg-neutral-950 mr-2 align-middle" />}
+                      {s.yourTurn && <span className="inline-block w-1.5 h-1.5 rounded-full bg-brand-600 mr-2 align-middle" />}
                       {s.label}
                     </div>
                   </div>

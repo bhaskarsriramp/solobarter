@@ -105,7 +105,7 @@ export default function SignUpDialog({ open, domain, name, logoUrl, scanId, onCl
 
         {sentTo ? (
           <div className="mt-7">
-            <div className="w-10 h-10 rounded-full bg-neutral-950 text-white flex items-center justify-center">
+            <div className="w-10 h-10 rounded-full bg-brand-600 text-white flex items-center justify-center">
               <Mail className="w-4 h-4" />
             </div>
             <h2 className="mt-4 text-xl font-semibold tracking-tight">Check your inbox</h2>
@@ -150,7 +150,7 @@ export default function SignUpDialog({ open, domain, name, logoUrl, scanId, onCl
               <button
                 type="submit"
                 disabled={!ok || busy}
-                className="mt-5 w-full h-11 rounded-lg bg-neutral-950 text-white text-sm font-medium transition inline-flex items-center justify-center gap-2 hover:bg-neutral-800 disabled:bg-neutral-200 disabled:text-neutral-400 disabled:cursor-not-allowed"
+                className="mt-5 w-full h-11 rounded-lg bg-brand-600 text-white text-sm font-medium transition inline-flex items-center justify-center gap-2 hover:bg-brand-700 disabled:bg-neutral-200 disabled:text-neutral-400 disabled:cursor-not-allowed"
               >
                 {busy && <Loader2 className="w-4 h-4 animate-spin" />}
                 Send link

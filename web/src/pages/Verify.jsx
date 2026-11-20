@@ -46,7 +46,7 @@ export default function Verify({ onLoginSuccess }) {
           <LogoMark className="w-9 h-9 mx-auto text-neutral-950" />
           <h1 className="mt-6 text-2xl font-semibold tracking-tight">This link is incomplete</h1>
           <p className="mt-2 text-sm text-neutral-500">Open the link from your email again, or start over from the home page.</p>
-          <Link to="/" className="mt-6 inline-flex h-11 px-5 items-center rounded-lg bg-neutral-950 text-white text-sm font-medium hover:bg-neutral-800">
+          <Link to="/" className="mt-6 inline-flex h-11 px-5 items-center rounded-lg bg-brand-600 text-white text-sm font-medium hover:bg-brand-700">
             Go to SoloSaaS
           </Link>
         </div>
@@ -58,7 +58,7 @@ export default function Verify({ onLoginSuccess }) {
     <div className="gutter py-16 sm:py-24 flex justify-center">
       <div className="w-full max-w-[400px]">
         <div className="flex items-center gap-2 text-sm text-neutral-500">
-          <span className="w-5 h-5 rounded-full bg-neutral-950 text-white flex items-center justify-center">
+          <span className="w-5 h-5 rounded-full bg-brand-600 text-white flex items-center justify-center">
             <Check className="w-3 h-3" strokeWidth={3} />
           </span>
           Email confirmed
@@ -121,7 +121,7 @@ export default function Verify({ onLoginSuccess }) {
           <button
             type="submit"
             disabled={!ready || loading}
-            className="mt-7 w-full h-12 rounded-lg bg-neutral-950 text-white text-[15px] font-medium transition inline-flex items-center justify-center gap-2 hover:bg-neutral-800 disabled:bg-neutral-200 disabled:text-neutral-400 disabled:cursor-not-allowed"
+            className="mt-7 w-full h-12 rounded-lg bg-brand-600 text-white text-[15px] font-medium transition inline-flex items-center justify-center gap-2 hover:bg-brand-700 disabled:bg-neutral-200 disabled:text-neutral-400 disabled:cursor-not-allowed"
           >
             {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <>Create account <ArrowRight className="w-4 h-4" /></>}
           </button>

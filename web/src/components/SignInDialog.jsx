@@ -73,7 +73,7 @@ export default function SignInDialog({ open, onClose, onSuccess }) {
             placeholder="you@yourstartup.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full h-11 px-3.5 rounded-lg border border-neutral-300 text-sm placeholder-neutral-400 focus:outline-none focus:border-neutral-950"
+            className="w-full h-11 px-3.5 rounded-lg border border-neutral-300 text-sm placeholder-neutral-400 focus:outline-none focus:border-brand-600"
           />
           <input
             type="password"
@@ -82,13 +82,13 @@ export default function SignInDialog({ open, onClose, onSuccess }) {
             placeholder="Password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="w-full h-11 px-3.5 rounded-lg border border-neutral-300 text-sm placeholder-neutral-400 focus:outline-none focus:border-neutral-950"
+            className="w-full h-11 px-3.5 rounded-lg border border-neutral-300 text-sm placeholder-neutral-400 focus:outline-none focus:border-brand-600"
           />
           {error && <p className="text-sm text-red-600">{error}</p>}
           <button
             type="submit"
             disabled={busy}
-            className="w-full h-11 rounded-lg bg-neutral-950 text-white text-sm font-medium hover:bg-neutral-800 transition disabled:opacity-60 inline-flex items-center justify-center gap-2"
+            className="w-full h-11 rounded-lg bg-brand-600 text-white text-sm font-medium hover:bg-brand-700 transition disabled:opacity-60 inline-flex items-center justify-center gap-2"
           >
             {busy && <Loader2 className="w-4 h-4 animate-spin" />}
             Sign in

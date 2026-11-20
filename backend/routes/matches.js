@@ -4,7 +4,7 @@ import Startup from "../models/Startup.js";
 import Trade from "../models/Trade.js";
 import { requireAuth } from "./auth.js";
 import { rescoreStartupMatches } from "../services/match.js";
-import { swapPlans } from "../services/plans.js";
+import { swapPlans, allowedDurations } from "../services/plans.js";
 
 const router = express.Router();
 
@@ -34,6 +34,7 @@ function publicProfile(s) {
     offers: s.offers,
     needs: [...new Set([...(s.chosenNeeds || []), ...(s.needs || [])])],
     verified: s.verified,
+    freeTrialDays: s.freeTrialDays || null,
     stats: s.stats,
   };
 }
@@ -63,6 +64,7 @@ router.get("/with/:startupId", requireAuth, async (req, res) => {
       me: { ...publicProfile(me), plans: swapPlans(me) },
       partner: { ...publicProfile(partner), plans: swapPlans(partner) },
       ...fit(me, partner),
+      ...allowedDurations(me, partner),
       openTradeId: open?._id || null,
     });
   } catch (err) {

@@ -138,7 +138,7 @@ export default function Navbar({ user, startup, walletBalance, onLogout, onLogin
               <button onClick={() => setSignInOpen(true)} className={`px-3 py-2 rounded-lg transition ${quiet}`}>
                 Sign in
               </button>
-              <a href="/#start" onClick={goStart} className="px-4 py-2 rounded-lg font-medium transition bg-neutral-950 text-white hover:bg-neutral-800">
+              <a href="/#start" onClick={goStart} className="px-4 py-2 rounded-lg font-medium transition bg-brand-600 text-white hover:bg-brand-700">
                 Get matched
               </a>
             </div>
@@ -224,7 +224,7 @@ export default function Navbar({ user, startup, walletBalance, onLogout, onLogin
               ))}
             </div>
             <div className="p-4 border-t border-neutral-100 space-y-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
-              <a href="/#start" onClick={goStart} className="w-full h-12 rounded-xl bg-neutral-950 text-white text-[15px] font-medium inline-flex items-center justify-center gap-2">
+              <a href="/#start" onClick={goStart} className="w-full h-12 rounded-xl bg-brand-600 text-white text-[15px] font-medium inline-flex items-center justify-center gap-2">
                 Get matched <ArrowRight className="w-4 h-4" />
               </a>
               <button

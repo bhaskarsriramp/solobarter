@@ -53,7 +53,7 @@ function ChipPicker({ value, onChange, max, exclude = [], tone }) {
               className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md border text-xs font-medium transition ${
                 on
                   ? tone === "ink"
-                    ? "bg-neutral-950 border-neutral-950 text-white"
+                    ? "bg-brand-600 border-brand-600 text-white"
                     : "bg-white border-neutral-950 text-neutral-950"
                   : "bg-white border-neutral-200 text-neutral-500 hover:border-neutral-400"
               }`}
@@ -284,7 +284,7 @@ export default function ProfileDialog({ open, profile, onClose, onSubmit, submit
         <button
           onClick={() => onSubmit({ offers, needs })}
           disabled={submitting}
-          className="h-11 px-6 rounded-lg bg-neutral-950 text-white text-sm font-medium hover:bg-neutral-800 transition disabled:opacity-60 inline-flex items-center justify-center gap-2"
+          className="h-11 px-6 rounded-lg bg-brand-600 text-white text-sm font-medium hover:bg-brand-700 transition disabled:opacity-60 inline-flex items-center justify-center gap-2"
         >
           Submit <ArrowRight className="w-4 h-4" />
         </button>

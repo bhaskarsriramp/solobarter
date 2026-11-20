@@ -20,7 +20,7 @@ function Chips({ items, strong }) {
         <span
           key={x}
           className={`px-2 py-0.5 rounded-md text-xs font-medium border ${
-            strong ? "bg-neutral-950 text-white border-neutral-950" : "bg-white text-neutral-600 border-neutral-300"
+            strong ? "bg-brand-50 text-brand-700 border-brand-100" : "bg-white text-neutral-600 border-neutral-300"
           }`}
         >
           {x}
@@ -35,7 +35,7 @@ function FitRow({ icon: Icon, label, items, strong }) {
   if (!items?.length) return null;
   return (
     <div className="flex gap-3">
-      <span className={`mt-0.5 w-6 h-6 rounded-md shrink-0 flex items-center justify-center ${strong ? "bg-neutral-950 text-white" : "bg-neutral-100 text-neutral-500"}`}>
+      <span className={`mt-0.5 w-6 h-6 rounded-md shrink-0 flex items-center justify-center ${strong ? "bg-brand-600 text-white" : "bg-neutral-100 text-neutral-500"}`}>
         <Icon className="w-3.5 h-3.5" strokeWidth={2.25} />
       </span>
       <div className="min-w-0">
@@ -91,7 +91,7 @@ function MatchCard({ m, onPropose, canTrade }) {
           onClick={() => onPropose(m)}
           disabled={!canTrade}
           title={canTrade ? undefined : "Verify your work email to propose swaps"}
-          className="h-10 px-4 rounded-lg bg-neutral-950 text-white text-sm font-medium hover:bg-neutral-800 transition inline-flex items-center gap-1.5 shrink-0 disabled:bg-neutral-200 disabled:text-neutral-400 disabled:cursor-not-allowed"
+          className="h-10 px-4 rounded-lg bg-brand-600 text-white text-sm font-medium hover:bg-brand-700 transition inline-flex items-center gap-1.5 shrink-0 disabled:bg-neutral-200 disabled:text-neutral-400 disabled:cursor-not-allowed"
         >
           <ArrowLeftRight className="w-4 h-4" /> Propose swap
         </button>
@@ -166,7 +166,7 @@ export default function Matches({ startup }) {
               key={f}
               onClick={() => setFilter(f)}
               className={`h-9 px-3.5 rounded-full text-sm whitespace-nowrap border transition ${
-                filter === f ? "bg-neutral-950 text-white border-neutral-950" : "bg-white text-neutral-600 border-neutral-200 hover:border-neutral-400"
+                filter === f ? "bg-brand-600 text-white border-brand-600" : "bg-white text-neutral-600 border-neutral-200 hover:border-neutral-400"
               }`}
             >
               {f}
@@ -186,7 +186,7 @@ export default function Matches({ startup }) {
           <div className="rounded-2xl border border-dashed border-neutral-300 px-6 py-16 text-center">
             <h2 className="text-lg font-semibold">Add your startup first</h2>
             <p className="mt-1.5 text-sm text-neutral-500">Paste your website and we'll build your profile.</p>
-            <button onClick={() => navigate("/#start")} className="mt-5 h-11 px-5 rounded-lg bg-neutral-950 text-white text-sm font-medium hover:bg-neutral-800">
+            <button onClick={() => navigate("/#start")} className="mt-5 h-11 px-5 rounded-lg bg-brand-600 text-white text-sm font-medium hover:bg-brand-700">
               Add my startup
             </button>
           </div>

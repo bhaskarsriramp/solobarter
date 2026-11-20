@@ -77,7 +77,7 @@ export default function Wallet({ setWalletBalance }) {
           <div className="mt-2 text-5xl font-semibold tracking-[-0.03em] tabular-nums">{dollars(data?.balance)}</div>
           <div className="mt-5 flex flex-wrap gap-2 text-sm">
             {pass && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-neutral-950 text-white">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-brand-50 text-brand-700">
                 <Check className="w-3.5 h-3.5" /> Founding Pass
               </span>
             )}

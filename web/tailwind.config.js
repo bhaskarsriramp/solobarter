@@ -8,12 +8,20 @@ export default {
     extend: {
       colors: {
         brand: {
-          50: "#eff6ff",
-          100: "#dbeafe",
-          500: "#3b82f6",
-          600: "#2563eb",
-          700: "#1d4ed8",
-          900: "#1e3a8a",
+          50: "#f2f2ff",
+          100: "#e6e5ff",
+          200: "#cdccff",
+          300: "#adabff",
+          400: "#8d8bff",
+          500: "#4f4cff",
+          600: "#1b17ff",
+          700: "#1511d9",
+          800: "#110eae",
+          900: "#0c0a7a",
+        },
+        violet: {
+          500: "#6a3cff",
+          600: "#5b2cff",
         },
       },
     },

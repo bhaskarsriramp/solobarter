@@ -5,7 +5,7 @@ import { requireAuth } from "./auth.js";
 import { encryptCode, decryptCode } from "../services/crypto.js";
 import { calculateSwapFee, recordLedgerTxn } from "../services/fees.js";
 import { sendEmail } from "../services/mail.js";
-import { swapPlans, planValue } from "../services/plans.js";
+import { swapPlans, planValue, allowedDurations } from "../services/plans.js";
 
 const router = express.Router();
 
@@ -52,6 +52,7 @@ router.post("/", requireAuth, async (req, res) => {
   try {
     const fromId = req.user.startupId;
     const { toStartupId, givePlan, getPlan } = req.body;
+    const months = Number(req.body.months) || 3;
     if (!fromId || !toStartupId) {
       return res.status(400).json({ error: "Partner startup required" });
     }
@@ -86,8 +87,13 @@ router.post("/", requireAuth, async (req, res) => {
       return res.status(409).json({ error: `You already have an open swap with ${toStartup.name}.`, tradeId: open._id });
     }
 
-    const valFrom = planValue(give);
-    const valTo = planValue(get);
+    // Only lengths that are a fair barter given either side's free trial.
+    if (!allowedDurations(fromStartup, toStartup).durations.includes(months)) {
+      return res.status(400).json({ error: "Pick a length longer than the free trial." });
+    }
+
+    const valFrom = planValue(give, months);
+    const valTo = planValue(get, months);
 
     // Fees are worked out later; nothing is charged at proposal time.
     const feeFrom = calculateSwapFee(get.monthlyPrice, fromStartup);
@@ -100,7 +106,8 @@ router.post("/", requireAuth, async (req, res) => {
       toStartup: toStartupId,
       state: "invited",
       terms: {
-        daysEach: 90,
+        daysEach: months * 30,
+        months,
         valueFrom: valFrom,
         valueTo: valTo,
         feeFrom,
