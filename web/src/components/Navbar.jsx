@@ -56,6 +56,29 @@ export default function Navbar({ user, startup, walletBalance, onLogout, onLogin
     return () => window.removeEventListener("open-signin", open);
   }, []);
 
+  // Hide the bar while reading down the page; bring it back as soon as the visitor scrolls up.
+  const [hidden, setHidden] = useState(false);
+  useEffect(() => {
+    let last = window.scrollY;
+    let ticking = false;
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        const y = window.scrollY;
+        const delta = y - last;
+        if (y < 64) setHidden(false); // always visible near the top
+        else if (delta > 6) setHidden(true); // reading down
+        else if (delta < -6) setHidden(false); // heading back up
+        if (Math.abs(delta) > 6 || y < 64) last = y;
+        ticking = false;
+      });
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  useEffect(() => setHidden(false), [location.pathname]);
+
   // Close the drawer on navigation, on Escape, and when the screen grows past phone size.
   useEffect(() => setMenuOpen(false), [location.pathname, location.hash]);
   useEffect(() => {
@@ -94,7 +117,11 @@ export default function Navbar({ user, startup, walletBalance, onLogout, onLogin
 
   return (
     <>
-      <nav className={`sticky top-0 z-50 border-b backdrop-blur-md ${shell}`}>
+      <nav
+        className={`sticky top-0 z-50 border-b backdrop-blur-md transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none ${shell} ${
+          hidden && !menuOpen ? "-translate-y-full" : "translate-y-0"
+        }`}
+      >
         <div className="gutter h-16 flex items-center justify-between gap-6">
           <Link to="/" aria-label="SoloSaaS home">
             <Logo markClassName="w-7 h-7" />

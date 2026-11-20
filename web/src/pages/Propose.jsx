@@ -239,7 +239,7 @@ export default function Propose({ startup }) {
 
   return (
     <div className="text-neutral-950">
-      <div className="gutter pt-6 sm:pt-8 pb-40 sm:pb-36">
+      <div className="gutter pt-6 sm:pt-8 pb-36 sm:pb-32">
         <button onClick={back} className="inline-flex items-center gap-1.5 text-sm text-neutral-500 hover:text-neutral-950">
           <ArrowLeft className="w-4 h-4" /> Matches
         </button>
@@ -300,11 +300,7 @@ export default function Propose({ startup }) {
             >
               {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowLeftRight className="w-4 h-4" />} Send proposal
             </button>
-            {sendError ? (
-              <span className="text-xs text-red-600">{sendError}</span>
-            ) : (
-              <span className="text-[11px] text-neutral-500 text-center sm:text-right">{partner.name} can accept or decline.</span>
-            )}
+            {sendError && <span className="text-xs text-red-600">{sendError}</span>}
           </div>
         </div>
       </div>
