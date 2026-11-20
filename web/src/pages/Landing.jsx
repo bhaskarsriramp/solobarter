@@ -1,23 +1,24 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
+import "./landing.css";
 import ProfileDialog from "../components/ProfileDialog";
 import SignUpDialog from "../components/SignUpDialog";
 import {
   ArrowRight,
   ArrowLeftRight,
+  Video,
+  Radar,
   BadgeCheck,
   Check,
   Clock,
   Flag,
   Loader2,
   Lock,
-  Mail,
   Plus,
 } from "lucide-react";
 
 /* ───────────────────────── helpers ───────────────────────── */
 
-const feeFor = (monthly) => Math.max(3, Math.min(19, Math.round(monthly * 3 * 0.1)));
 
 function Eyebrow({ children }) {
   return (
@@ -39,19 +40,6 @@ function SectionHead({ eyebrow, title, sub, center = false }) {
       )}
 
     </div>
-  );
-}
-
-function Chip({ children, tone = "plain" }) {
-  const tones = {
-    plain: "bg-white border-neutral-200 text-neutral-700",
-    ink: "bg-brand-600 border-brand-600 text-white",
-    soft: "bg-neutral-100 border-neutral-100 text-neutral-700",
-  };
-  return (
-    <span className={`inline-flex items-center px-2.5 py-1 rounded-md border text-xs font-medium ${tones[tone]}`}>
-      {children}
-    </span>
   );
 }
 
@@ -83,79 +71,71 @@ function Monogram({ name, src, size = "w-10 h-10", dark = false }) {
 // Example only: shows what a match looks like before the visitor scans.
 function MatchPreview() {
   return (
-    <div className="relative">
-      <div className="rounded-2xl bg-white border border-neutral-200 shadow-[0_30px_80px_-40px_rgba(0,0,0,0.35)] overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-neutral-100">
-          <span className="text-xs font-medium text-neutral-500">Example match</span>
-          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-950">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-            Strong fit both ways
-          </span>
+    <figure className="deal">
+      <div className="deal-pair">
+        <div className="ticket ticket-give">
+          <span className="ticket-label">You give</span>
+          <Video aria-hidden="true" />
+          <strong>Clipo Pro</strong>
+          <p>Launch video maker</p>
+          <div className="ticket-term">3 months of access</div>
         </div>
+        <span className="deal-link" aria-hidden="true"><ArrowLeftRight /></span>
+        <div className="ticket ticket-get">
+          <span className="ticket-label">You get</span>
+          <Radar aria-hidden="true" />
+          <strong>CiteCheck Pro</strong>
+          <p>AI search tracking</p>
+          <div className="ticket-term">4 months of access</div>
+        </div>
+      </div>
+    </figure>
+  );
+}
 
-        <div className="p-5 sm:p-6">
-          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 sm:gap-5">
-            <div className="flex items-center gap-3 min-w-0">
-              <span className="hidden sm:block"><Monogram name="Clipo" dark /></span>
-              <div className="min-w-0">
-                <div className="font-semibold text-neutral-950 truncate">Clipo</div>
-                <div className="text-xs text-neutral-500 truncate">Demo videos</div>
-              </div>
-            </div>
-            <div className="w-9 h-9 rounded-full border border-neutral-200 flex items-center justify-center text-neutral-500">
-              <ArrowLeftRight className="w-4 h-4" />
-            </div>
-            <div className="flex items-center gap-3 min-w-0 justify-end text-right">
-              <div className="min-w-0">
-                <div className="font-semibold text-neutral-950 truncate">CiteCheck</div>
-                <div className="text-xs text-neutral-500 truncate">AI search visibility</div>
-              </div>
-              <span className="hidden sm:block"><Monogram name="CiteCheck" /></span>
-            </div>
-          </div>
+const samplePosts = [
+  { name: "Mira Shah", handle: "mirabuilds", initials: "MS", color: "bg-orange-100", text: "I needed a demo video for Thursday. The founder behind a video tool needed analytics for her launch. We had a reason to try each other’s products that same afternoon." },
+  { name: "Owen Park", handle: "owenmakes", initials: "OP", color: "bg-sky-100", text: "My favorite part was skipping the listing form. Pasted my URL, checked the plan details, and picked the kind of tool I actually needed." },
+  { name: "Nia Cole", handle: "niaships", initials: "NC", color: "bg-violet-100", text: "Traded a month of my feedback widget for a month of email reporting. Found my first broken welcome email on day one." },
+  { name: "Dev Rao", handle: "devatwork", initials: "DR", color: "bg-amber-100", text: "Both codes appeared together. Tiny detail, but it took the awkward ‘you go first’ conversation out of our first trade." },
+  { name: "Lena Moss", handle: "lenamakes", initials: "LM", color: "bg-rose-100", text: "The founder using my scheduler sent a screenshot of the exact step that confused her. I fixed the label before lunch. That was worth the trade on its own." },
+  { name: "Sam Vale", handle: "samships", initials: "SV", color: "bg-indigo-100", text: "I offered our help desk for a month and got a changelog tool in return. Finally sent customers a release note the same day we shipped." },
+];
 
-          <p className="mt-5 text-sm leading-relaxed text-neutral-600">
-            CiteCheck launches on X with no demo videos. Clipo has nothing tracking where AI search mentions it.
-          </p>
+function FounderPost({ post }) {
+  return (
+    <figure className="founder-post rounded-2xl border border-neutral-800 bg-black text-white p-6">
+      <figcaption className="flex items-center gap-3">
+        <span aria-hidden="true" className={`grid h-11 w-11 shrink-0 place-items-center rounded-full text-sm font-semibold text-neutral-950 ${post.color}`}>{post.initials}</span>
+        <span><strong className="block text-base">{post.name}</strong><span className="text-sm text-neutral-400">@demo_{post.handle}</span></span>
+        <svg aria-hidden="true" className="ml-auto h-4 w-4" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" /></svg>
+      </figcaption>
+      <blockquote className="mt-4 text-base leading-relaxed text-neutral-100">{post.text}</blockquote>
+    </figure>
+  );
+}
 
-          <div className="mt-5 grid grid-cols-2 rounded-xl border border-neutral-200 divide-x divide-neutral-200">
-            <div className="p-4">
-              <div className="text-[11px] text-neutral-500">You give</div>
-              <div className="mt-1 text-sm font-medium text-neutral-950">3 months of Clipo Pro</div>
-              <div className="mt-0.5 font-mono-geist text-xs text-neutral-500">$87 value</div>
-            </div>
-            <div className="p-4">
-              <div className="text-[11px] text-neutral-500">You get</div>
-              <div className="mt-1 text-sm font-medium text-neutral-950">3 months of CiteCheck Pro</div>
-              <div className="mt-0.5 font-mono-geist text-xs text-neutral-500">$147 value</div>
-            </div>
-          </div>
-
-          <div className="mt-5 flex items-center justify-between">
-            <ol className="flex items-center gap-1.5 text-[11px] text-neutral-500">
-              {["Invited", "Accepted", "Codes in", "Revealed"].map((s, i) => (
-                <li key={s} className="flex items-center gap-1.5">
-                  <span
-                    className={`w-4 h-4 rounded-full flex items-center justify-center ${
-                      i < 2 ? "bg-brand-600 text-white" : i === 2 ? "border-2 border-brand-600" : "border border-neutral-300"
-                    }`}
-                  >
-                    {i < 2 && <Check className="w-2.5 h-2.5" strokeWidth={3} />}
-                  </span>
-                  <span className={`whitespace-nowrap ${i <= 2 ? "text-neutral-900" : ""}`}>{s}</span>
-                  {i < 3 && <span className="hidden sm:block w-3 h-px bg-neutral-300" />}
-                </li>
+function FounderVoices() {
+  return (
+    <section id="founder-voices" aria-labelledby="voices-title" className="gutter border-t border-neutral-200 bg-neutral-50 py-16 sm:py-24">
+      <h2 id="voices-title" className="text-center text-3xl font-semibold tracking-tight sm:text-5xl">What founders are saying.</h2>
+      <div className="founder-posts">
+        {samplePosts.slice(0, 5).map(post => <FounderPost key={post.handle} post={post} />)}
+      </div>
+      <div className="voices-mobile">
+        {[samplePosts.slice(0, 3), samplePosts.slice(3)].map(row => (
+          <div className="voices-lane" key={row[0].handle}>
+            <div className="voices-track">
+              {[false, true].map(copy => (
+                <div className="voices-group" key={String(copy)} aria-hidden={copy || undefined}>
+                  {row.map(post => <FounderPost key={post.handle} post={post} />)}
+                </div>
               ))}
-            </ol>
+            </div>
           </div>
-        </div>
+        ))}
       </div>
-
-      <div className="absolute -bottom-5 left-6 sm:left-10 flex items-center gap-2 px-3.5 py-2 rounded-full bg-neutral-950 text-white text-xs font-medium shadow-lg">
-        <Lock className="w-3.5 h-3.5" />
-        Both codes unlock at the same moment
-      </div>
-    </div>
+    </section>
   );
 }
 
@@ -218,27 +198,45 @@ const BILLING_GUIDES = {
     label: "Stripe",
     steps: [
       "Product catalog → Coupons → Create coupon.",
-      "100% off, duration Repeating, 3 months.",
+      "Set the discount to 100% for the number of months you agreed.",
       "Generate a promotion code and limit it to 1 redemption.",
       "Paste the code in your Trade Room.",
     ],
   },
-  lemon: {
-    label: "Lemon Squeezy",
+  dodo: {
+    label: "Dodo Payments",
     steps: [
-      "Store → Discounts → Add discount.",
-      "100% off, applied for 3 billing cycles.",
-      "Limit number of uses to 1.",
-      "Paste the code in your Trade Room.",
+      "Create a percentage discount for the product you’re offering.",
+      "Set it to 100% for the agreed number of billing cycles.",
+      "Limit the discount code to one redemption.",
+      "Share the code and checkout link in your Trade Room.",
+    ],
+  },
+  razorpay: {
+    label: "Razorpay",
+    steps: [
+      "In Subscriptions, create a subscription link for the agreed plan.",
+      "Set billing to start after the trade period and leave the upfront amount empty.",
+      "Confirm the authorization and renewal terms with the other founder. Billing starts automatically unless the subscription is cancelled.",
+      "Share the link in your Trade Room and grant access for the trial period.",
     ],
   },
   paddle: {
     label: "Paddle",
     steps: [
       "Discounts → New discount.",
-      "Percentage, 100%, recurring for 3 intervals.",
+      "Choose a recurring 100% discount for the agreed term.",
       "Set the usage limit to 1.",
       "Paste the code in your Trade Room.",
+    ],
+  },
+  coupon: {
+    label: "Coupon code",
+    steps: [
+      "Create a coupon for the paid plan you agreed to trade.",
+      "Set the discount to 100% for the agreed access period.",
+      "Limit the code to one redemption.",
+      "Paste the coupon code and its redemption link in your Trade Room.",
     ],
   },
   invite: {
@@ -262,19 +260,11 @@ const FAQS = [
   },
   {
     q: "What do I have to write?",
-    a: "Almost nothing. We read your website for what you do, who it's for, your pricing and your stack. You confirm it with a few taps. Per swap you paste one code and one link.",
+    a: "Almost nothing. We read your website for what you do, who it's for, your pricing and your stack. You confirm it with a few taps. Per trade you paste one code and one link.",
   },
   {
-    q: "What happens when the swap ends?",
-    a: "The codes are one-time. When they run out you can keep using the other product as a paying customer, or propose another swap if you both still use each other.",
-  },
-  {
-    q: "What does it cost?",
-    a: "You pay 10% of the 3-month value of the plan you receive, at least $3 and at most $19, from a prepaid wallet. You only pay once both founders accept.",
-  },
-  {
-    q: "What is the Founding Pass?",
-    a: "$69 once, for the first 200 startups: unlimited swaps with no fees, for life, and up to 10 open proposals at a time.",
+    q: "What happens when the trade ends?",
+    a: "The codes are one-time. When they run out you can keep using the other product as a paying customer, or propose another trade if you both still use each other.",
   },
 ];
 
@@ -291,7 +281,6 @@ export default function Landing() {
   const [signUpOpen, setSignUpOpen] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const [monthlyPrice, setMonthlyPrice] = useState(29);
   const [featured, setFeatured] = useState([]);
   const [guide, setGuide] = useState("stripe");
 
@@ -403,17 +392,15 @@ export default function Landing() {
     setTimeout(() => document.getElementById("start-url")?.focus({ preventScroll: true }), 450);
   };
 
-  const threeMonth = monthlyPrice * 3;
-  const fee = feeFor(monthlyPrice);
 
   return (
     <div className="text-neutral-950 overflow-x-clip">
       {/* ── Hero ── */}
-      <section className="gutter pt-14 sm:pt-20 pb-20 sm:pb-28 grid lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] gap-14 lg:gap-20 items-center">
+      <section className="gutter pt-14 sm:pt-20 pb-20 sm:pb-28 grid lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] gap-y-8 lg:gap-x-20 lg:gap-y-9 items-center">
         <div>
           <div className="inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full border border-neutral-200 text-[13px] text-neutral-600">
             <span className="px-2 py-0.5 rounded-full bg-brand-600 text-white text-[11px] font-medium">New</span>
-            Pick the plans you swap
+            Pick the plans you trade
           </div>
 
           <h1 className="mt-7 text-[44px] sm:text-6xl xl:text-[76px] leading-[1.02] font-semibold tracking-[-0.045em]">
@@ -421,55 +408,11 @@ export default function Landing() {
           </h1>
 
           <p className="mt-6 text-lg sm:text-xl leading-relaxed text-neutral-500 max-w-[46ch]">
-            Paste your website. We find startups that need your product and make one you need, then swap 1 to 12 months of your paid plans.
+            Paste your website. We find startups that need your product and make one you need, then trade 1 to 12 months of your paid plans.
           </p>
-
-          <form id="start" onSubmit={handleScan} className="mt-9 max-w-xl scroll-mt-28">
-            <div className="flex flex-col sm:flex-row gap-2 p-1.5 rounded-xl border border-neutral-300 bg-white focus-within:border-neutral-950 transition shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
-              <div className="flex-1 flex items-center min-w-0">
-                <span className="pl-3 text-sm text-neutral-400 select-none font-mono-geist">https://</span>
-                <input
-                  id="start-url"
-                  type="text"
-                  inputMode="url"
-                  autoComplete="url"
-                  placeholder="yourstartup.com"
-                  value={url}
-                  onChange={(e) => setUrl(e.target.value)}
-                  disabled={scanning}
-                  aria-label="Your startup's website"
-                  className="flex-1 min-w-0 h-11 pl-1 pr-3 bg-transparent text-[15px] placeholder-neutral-400 focus:outline-none"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={scanning}
-                className="h-11 px-5 rounded-lg bg-brand-600 text-white text-sm font-medium hover:bg-brand-700 transition disabled:opacity-60 inline-flex items-center justify-center gap-2 shrink-0"
-              >
-                {scanning ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" /> Reading
-                  </>
-                ) : (
-                  <>
-                    Find my matches <ArrowRight className="w-4 h-4" />
-                  </>
-                )}
-              </button>
-            </div>
-            {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
-            <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-neutral-500">
-              {["Real plans only", "Verified founders only", "No card needed"].map((t) => (
-                <span key={t} className="inline-flex items-center gap-1.5">
-                  <Check className="w-3.5 h-3.5 text-neutral-950" strokeWidth={2.5} />
-                  {t}
-                </span>
-              ))}
-            </div>
-          </form>
         </div>
 
-        <div ref={visualRef} className="relative scroll-mt-24">
+        <div ref={visualRef} className="relative scroll-mt-24 lg:col-start-2 lg:row-start-1 lg:row-span-2">
           <div className="absolute -inset-6 sm:-inset-10 dot-field rounded-3xl [mask-image:radial-gradient(closest-side,black,transparent)]" aria-hidden="true" />
           <div className="relative">
             {scanResult ? (
@@ -481,82 +424,91 @@ export default function Landing() {
             )}
           </div>
         </div>
+
+        <form id="start" onSubmit={handleScan} className="w-full max-w-xl scroll-mt-28 lg:col-start-1 lg:row-start-2">
+          <div className="flex flex-col sm:flex-row gap-2 p-1.5 rounded-xl border border-neutral-300 bg-white focus-within:border-neutral-950 transition shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+            <div className="flex-1 flex items-center min-w-0">
+              <span className="pl-3 text-sm text-neutral-400 select-none font-mono-geist">https://</span>
+              <input
+                id="start-url"
+                type="text"
+                inputMode="url"
+                autoComplete="url"
+                placeholder="yourstartup.com"
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                disabled={scanning}
+                aria-label="Your startup's website"
+                className="flex-1 min-w-0 h-11 pl-1 pr-3 bg-transparent text-[15px] placeholder-neutral-400 focus:outline-none"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={scanning}
+              className="h-11 px-5 rounded-lg bg-brand-600 text-white text-sm font-medium hover:bg-brand-700 transition disabled:opacity-60 inline-flex items-center justify-center gap-2 shrink-0"
+            >
+              {scanning ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" /> Reading
+                </>
+              ) : (
+                <>
+                  Find my matches <ArrowRight className="w-4 h-4" />
+                </>
+              )}
+            </button>
+          </div>
+          {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
+          <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-neutral-500">
+            {["Verified founders only", "No card needed"].map((t) => (
+              <span key={t} className="inline-flex items-center gap-1.5">
+                <Check className="w-3.5 h-3.5 text-neutral-950" strokeWidth={2.5} />
+                {t}
+              </span>
+            ))}
+          </div>
+        </form>
       </section>
 
-      {/* ── How it works ── */}
-      <section id="how-it-works" className="gutter py-24 sm:py-28 border-t border-neutral-200 scroll-mt-16">
-        <SectionHead
-          eyebrow="How it works"
-          title="Three steps. You only type the first."
-          sub="No pitch to write, no forms to fill. Your website already says what you do."
-        />
+      <FounderVoices />
 
-        <div className="mt-16 grid md:grid-cols-3 border border-neutral-200 rounded-2xl overflow-hidden divide-y md:divide-y-0 md:divide-x divide-neutral-200">
-          {/* 1 */}
-          <div className="p-7 sm:p-8 flex flex-col">
-            <div className="font-mono-geist text-sm text-neutral-400">01</div>
-            <h3 className="mt-3 text-xl font-semibold tracking-tight">Paste your URL</h3>
-            <p className="mt-2 text-[15px] leading-relaxed text-neutral-500">
-              We read what you do, who it's for, your Pro price and the tools you already use. You confirm with a few taps.
-            </p>
-            <div className="mt-auto pt-8"><div className="rounded-xl bg-neutral-50 border border-neutral-200 p-4 space-y-3">
-              <div className="h-9 rounded-lg bg-white border border-neutral-200 flex items-center px-3 text-sm">
-                <span className="text-neutral-400 font-mono-geist text-xs mr-1">https://</span>clipo.app
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                <Chip tone="ink">Demo videos</Chip>
-                <Chip>$29/mo</Chip>
-                <Chip tone="soft">React</Chip>
-                <Chip tone="soft">Stripe</Chip>
-              </div>
-            </div></div>
+      <section id="how-it-works" aria-labelledby="how-title" className="gutter scroll-mt-16 bg-neutral-950 py-16 text-white sm:py-24">
+        <div className="mx-auto max-w-7xl">
+          <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-20">
+            <header>
+              <p className="mb-5 flex items-center gap-2 text-sm font-medium text-indigo-200"><Lock size={16} aria-hidden="true" /> How it works</p>
+              <h2 id="how-title" className="text-5xl font-semibold leading-none tracking-tight sm:text-7xl">Two codes.<br /><em className="font-serif font-normal text-indigo-200">One reveal.</em></h2>
+              <p className="mt-5 max-w-md text-lg leading-relaxed text-neutral-300">Find a founder, pick your plans, and agree on how long to trade. Once you both accept, each of you adds a code or invite link to your Trade Room.</p>
+            </header>
+            <div id="codes" className="scroll-mt-24 rounded-2xl border-t-4 border-indigo-400 bg-white p-6 text-neutral-950 sm:p-8">
+              <h3 className="text-2xl font-semibold tracking-tight">{guide === "razorpay" || guide === "invite" ? "Create your access link" : "Create your access code"}</h3>
+              <label htmlFor="billing-guide" className="mb-2 mt-5 block text-sm font-medium text-neutral-600">Your billing tool</label>
+              <select id="billing-guide" value={guide} onChange={event => setGuide(event.target.value)} className="w-full rounded-lg border border-neutral-300 bg-white p-3 focus-visible:outline-indigo-600">
+                {Object.entries(BILLING_GUIDES).map(([id, tool]) => <option key={id} value={id}>{tool.label}</option>)}
+              </select>
+              <ol className="mt-5 hidden list-decimal md:block space-y-3 pl-6 leading-relaxed text-neutral-700 marker:font-mono marker:text-indigo-700">
+                {BILLING_GUIDES[guide].steps.map(step => <li key={step} className="pl-1">{step}</li>)}
+              </ol>
+            </div>
           </div>
-
-          {/* 2 */}
-          <div className="p-7 sm:p-8 flex flex-col">
-            <div className="font-mono-geist text-sm text-neutral-400">02</div>
-            <h3 className="mt-3 text-xl font-semibold tracking-tight">Get matched both ways</h3>
-            <p className="mt-2 text-[15px] leading-relaxed text-neutral-500">
-              A match means each product fills a gap the other has. One line tells you why it makes sense.
-            </p>
-            <div className="mt-auto pt-8"><div className="rounded-xl bg-neutral-50 border border-neutral-200 p-4 space-y-2.5">
-              {[
-                { a: "CiteCheck", b: "AI search visibility", strong: true },
-                { a: "Pagepulse", b: "Uptime alerts" },
-                { a: "Inboxly", b: "Cold email" },
-              ].map((m) => (
-                <div key={m.a} className="flex items-center justify-between h-10 px-3 rounded-lg bg-white border border-neutral-200">
-                  <span className="flex items-center gap-2.5 text-sm">
-                    <Monogram name={m.a} size="w-6 h-6" dark={m.strong} />
-                    <span className="font-medium">{m.a}</span>
-                    <span className="text-neutral-400 hidden sm:inline">{m.b}</span>
-                  </span>
-                  <ArrowLeftRight className="w-3.5 h-3.5 text-neutral-400" />
+          <ul id="trust" aria-label="Trade protections" tabIndex={0} className="protection-row scroll-mt-24">
+            {[
+              { icon: BadgeCheck, variant: "identity", title: "Work email verified", body: "Each founder verifies an email at their product’s domain before trading." },
+              { icon: Clock, variant: "term", title: "Choose your access period", body: "Offer 3 months of your Pro plan, or choose a term from 1 to 12 months. Both founders agree before the trade begins." },
+              { icon: Lock, variant: "reveal", title: "Revealed together", body: "Both codes stay private until both founders submit. Then you can open yours." },
+              { icon: Flag, variant: "report", title: "48 hours to report", body: "Report a broken code within 48 hours. The other founder has 24 hours to fix it before your fee is refunded." },
+            ].map(({ icon: Icon, variant, title, body }) => (
+              <li key={variant} className={`protection-card protection-${variant}`}>
+                <div className="protection-art" aria-hidden="true">
+                  {variant === "identity" && <div className="domain-slip"><span>@startup.co</span><Icon size={25} /></div>}
+                  {variant === "reveal" && <div className="code-pair"><span>••••</span><Icon size={23} /><span>••••</span></div>}
+                  {variant === "term" && <div className="timer-dial"><span>3<small> mo</small></span></div>}
+                  {variant === "report" && <div className="report-ticket"><Icon size={22} /><span>48 hours</span></div>}
                 </div>
-              ))}
-            </div></div>
-          </div>
-
-          {/* 3 */}
-          <div className="p-7 sm:p-8 flex flex-col">
-            <div className="font-mono-geist text-sm text-neutral-400">03</div>
-            <h3 className="mt-3 text-xl font-semibold tracking-tight">Swap codes blind</h3>
-            <p className="mt-2 text-[15px] leading-relaxed text-neutral-500">
-              Each side pastes a code for the plan you agreed. Nobody sees anything until both are in, then both unlock together.
-            </p>
-            <div className="mt-auto pt-8"><div className="rounded-xl bg-neutral-50 border border-neutral-200 p-4 grid grid-cols-2 gap-2.5">
-              <div className="rounded-lg bg-white border border-neutral-200 p-3">
-                <div className="text-[11px] text-neutral-500">Clipo</div>
-                <div className="mt-1 font-mono-geist text-sm">CLIPO-90-X7Q2</div>
-              </div>
-              <div className="rounded-lg bg-white border border-neutral-200 p-3">
-                <div className="text-[11px] text-neutral-500 flex items-center gap-1">
-                  CiteCheck <Lock className="w-3 h-3" />
-                </div>
-                <div className="mt-1 font-mono-geist text-sm text-neutral-300 tracking-widest">••••••••</div>
-              </div>
-            </div></div>
-          </div>
+                <div className="protection-copy"><h3>{title}</h3><p>{body}</p></div>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
 
@@ -566,7 +518,7 @@ export default function Landing() {
           <div className="flex items-end justify-between gap-6">
             <div>
               <Eyebrow>On SoloSaaS</Eyebrow>
-              <h3 className="mt-2 text-2xl font-semibold tracking-tight">Startups ready to swap</h3>
+              <h3 className="mt-2 text-2xl font-semibold tracking-tight">Startups ready to trade</h3>
             </div>
             <button onClick={focusStart} className="text-sm font-medium inline-flex items-center gap-1 hover:gap-2 transition-all">
               Add yours <ArrowRight className="w-4 h-4" />
@@ -588,189 +540,13 @@ export default function Landing() {
                 <p className="mt-3 text-sm text-neutral-500 line-clamp-2">{s.tagline}</p>
                 <div className="mt-auto pt-4 flex items-center justify-between text-xs text-neutral-500">
                   {s.proPrice?.monthly ? <span className="font-mono-geist text-neutral-950">${s.proPrice.monthly}/mo</span> : <span />}
-                  <span>{s.stats?.completed || 0} swaps</span>
+                  <span>{s.stats?.completed || 0} trades</span>
                 </div>
               </div>
             ))}
           </div>
         </section>
       )}
-
-      {/* ── Trust ── */}
-      <section id="trust" className="gutter py-24 sm:py-28 bg-neutral-50 border-y border-neutral-200 scroll-mt-16">
-        <div className="grid lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] gap-14 lg:gap-20 items-start">
-          <div className="lg:sticky lg:top-28">
-            <SectionHead
-              eyebrow="Trust"
-              title="Built so nobody gets burned."
-              sub="Every trade runs on clocks and clear rules. No chasing people in DMs, no awkward follow-ups."
-            />
-            <div className="mt-8 inline-flex items-center gap-3 rounded-xl bg-white border border-neutral-200 px-4 py-3">
-              <Monogram name="Clipo" size="w-8 h-8" dark />
-              <div className="text-sm">
-                <div className="font-medium flex items-center gap-1.5">
-                  Clipo <BadgeCheck className="w-4 h-4" />
-                </div>
-                <div className="text-neutral-500 font-mono-geist text-xs">14 swaps · 100% valid</div>
-              </div>
-            </div>
-            <p className="mt-2 text-xs text-neutral-400">Every profile shows its swap record.</p>
-          </div>
-
-          <div className="grid sm:grid-cols-2 gap-4">
-            {[
-              {
-                icon: BadgeCheck,
-                title: "Verified founders",
-                body: "Trading needs an email at your startup's own domain. No anonymous accounts.",
-              },
-              {
-                icon: Lock,
-                title: "Revealed together",
-                body: "Codes stay sealed until both sides submit. Neither of you can take and run.",
-              },
-              {
-                icon: Clock,
-                title: "72-hour timeout",
-                body: "If the other side never sends their code, the trade closes and your code is deleted.",
-              },
-              {
-                icon: Flag,
-                title: "48-hour guarantee",
-                body: "Report a code that doesn't work. They get 24 hours to fix it, or they're banned and you're refunded.",
-              },
-            ].map(({ icon: Icon, title, body }) => (
-              <div key={title} className="rounded-2xl bg-white border border-neutral-200 p-6">
-                <div className="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center">
-                  <Icon className="w-5 h-5" />
-                </div>
-                <h3 className="mt-5 font-semibold text-lg tracking-tight">{title}</h3>
-                <p className="mt-1.5 text-[15px] leading-relaxed text-neutral-500">{body}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── Pricing ── */}
-      <section id="pricing" className="gutter py-24 sm:py-28 scroll-mt-16">
-        <SectionHead
-          eyebrow="Pricing"
-          title="A small fee per swap."
-          sub="You pay 10% of the value you receive, at least $3 and at most $19, only once both founders accept."
-        />
-
-        <div className="mt-14 grid lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-5">
-          {/* Calculator */}
-          <div className="rounded-2xl border border-neutral-200 p-7 sm:p-9">
-            <div className="flex items-baseline justify-between gap-4">
-              <label htmlFor="price" className="text-sm text-neutral-500">
-                Pro plan you receive
-              </label>
-              <div className="font-mono-geist text-2xl font-medium">${monthlyPrice}<span className="text-sm text-neutral-400">/mo</span></div>
-            </div>
-            <input
-              id="price"
-              type="range"
-              min="9"
-              max="99"
-              step="1"
-              value={monthlyPrice}
-              onChange={(e) => setMonthlyPrice(Number(e.target.value))}
-              className="range-ink mt-5 w-full"
-            />
-            <div className="mt-1 flex justify-between text-xs text-neutral-400 font-mono-geist">
-              <span>$9</span>
-              <span>$99</span>
-            </div>
-
-            <div className="mt-9 grid grid-cols-3 rounded-xl border border-neutral-200 divide-x divide-neutral-200">
-              <div className="p-4 sm:p-5">
-                <div className="text-xs text-neutral-500">You receive</div>
-                <div className="mt-1.5 font-mono-geist text-xl sm:text-2xl font-medium">${threeMonth}</div>
-                <div className="mt-0.5 text-[11px] text-neutral-400">3 months of Pro</div>
-              </div>
-              <div className="p-4 sm:p-5">
-                <div className="text-xs text-neutral-500">Fee</div>
-                <div className="mt-1.5 font-mono-geist text-xl sm:text-2xl font-medium">${fee}</div>
-                <div className="mt-0.5 text-[11px] text-neutral-400">10%, $3 to $19</div>
-              </div>
-              <div className="p-4 sm:p-5 bg-neutral-950 text-white rounded-r-xl">
-                <div className="text-xs text-neutral-400">You save</div>
-                <div className="mt-1.5 font-mono-geist text-xl sm:text-2xl font-medium">${threeMonth - fee}</div>
-                <div className="mt-0.5 text-[11px] text-neutral-400">per swap</div>
-              </div>
-            </div>
-
-            <p className="mt-5 text-sm text-neutral-500">
-              Fees come from a prepaid wallet, so your card isn't charged $3 at a time.
-            </p>
-          </div>
-
-          {/* Founding pass */}
-          <div className="rounded-2xl bg-neutral-950 text-white p-7 sm:p-9 flex flex-col">
-            <div className="text-sm text-neutral-400">Founding Pass</div>
-            <div className="mt-3 flex items-baseline gap-2">
-              <span className="text-5xl font-semibold tracking-tight">$69</span>
-              <span className="text-neutral-400">once</span>
-            </div>
-            <p className="mt-3 text-[15px] text-neutral-300">For the first 200 startups.</p>
-            <ul className="mt-7 space-y-3 text-[15px]">
-              {["Unlimited swaps, no fees, for life", "Up to 10 open proposals", "Founding badge on your profile"].map((t) => (
-                <li key={t} className="flex items-start gap-2.5">
-                  <Check className="w-4 h-4 mt-1 shrink-0" strokeWidth={2.5} />
-                  {t}
-                </li>
-              ))}
-            </ul>
-            <button
-              onClick={focusStart}
-              className="mt-10 h-11 rounded-lg bg-white text-neutral-950 text-sm font-medium hover:bg-neutral-200 transition inline-flex items-center justify-center gap-2"
-            >
-              Find my matches <ArrowRight className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* ── Codes guide ── */}
-      <section id="codes" className="gutter py-24 sm:py-28 border-t border-neutral-200 scroll-mt-16">
-        <div className="grid lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] gap-14 lg:gap-20 items-start">
-          <SectionHead
-            eyebrow="Your code"
-            title="Make a swap code in a minute."
-            sub="Any billing tool with coupons works. No coupons? An invite link that grants Pro is fine too."
-          />
-
-          <div className="rounded-2xl border border-neutral-200 overflow-hidden">
-            <div className="flex overflow-x-auto border-b border-neutral-200 bg-neutral-50">
-              {Object.entries(BILLING_GUIDES).map(([id, g]) => (
-                <button
-                  key={id}
-                  onClick={() => setGuide(id)}
-                  className={`px-5 h-12 text-sm whitespace-nowrap border-b-2 -mb-px transition ${
-                    guide === id
-                      ? "border-neutral-950 text-neutral-950 font-medium bg-white"
-                      : "border-transparent text-neutral-500 hover:text-neutral-950"
-                  }`}
-                >
-                  {g.label}
-                </button>
-              ))}
-            </div>
-            <ol className="p-6 sm:p-8 space-y-4">
-              {BILLING_GUIDES[guide].steps.map((s, i) => (
-                <li key={s} className="flex gap-4 text-[15px]">
-                  <span className="w-6 h-6 rounded-full border border-neutral-300 text-xs font-mono-geist flex items-center justify-center shrink-0">
-                    {i + 1}
-                  </span>
-                  <span className="pt-0.5 text-neutral-700">{s}</span>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </div>
-      </section>
 
       {/* ── FAQ ── */}
       <section id="faq" className="gutter py-24 sm:py-28 border-t border-neutral-200 scroll-mt-16">
@@ -795,7 +571,7 @@ export default function Landing() {
         <div className="rounded-3xl bg-neutral-950 text-white px-7 py-16 sm:px-16 sm:py-20 flex flex-col lg:flex-row lg:items-end justify-between gap-10">
           <div>
             <h2 className="text-3xl sm:text-5xl font-semibold tracking-[-0.035em] leading-[1.05] max-w-[18ch]">
-              Stop paying for tools you could swap for.
+              Stop paying for tools you could trade for.
             </h2>
             <p className="mt-4 text-neutral-400 text-lg">Paste your URL and see your matches in under a minute.</p>
           </div>

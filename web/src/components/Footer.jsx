@@ -4,7 +4,6 @@ import Logo from "./Logo";
 const LINKS = [
   { href: "/#how-it-works", label: "How it works" },
   { href: "/#trust", label: "Trust" },
-  { href: "/#pricing", label: "Pricing" },
   { href: "/#faq", label: "FAQ" },
 ];
 
@@ -22,7 +21,7 @@ export default function Footer({ light = false }) {
         <div className="max-w-sm">
           <Logo className={strong} markClassName="w-6 h-6" />
           <p className="mt-3 leading-relaxed">
-            Swaps are agreements between founders. SoloSaaS checks who you are and reveals both codes together.
+            Trade paid plans with another SaaS founder. Each of you chooses a tool your business can use.
           </p>
         </div>
 

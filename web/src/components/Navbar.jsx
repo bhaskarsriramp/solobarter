@@ -5,13 +5,6 @@ import Logo from "./Logo";
 import SignInDialog from "./SignInDialog";
 import { StartupLogo } from "./trade";
 
-const PUBLIC_LINKS = [
-  { href: "/#how-it-works", label: "How it works" },
-  { href: "/#trust", label: "Trust" },
-  { href: "/#pricing", label: "Pricing" },
-  { href: "/#faq", label: "FAQ" },
-];
-
 const money = (cents) => `$${((cents || 0) / 100).toFixed(2)}`;
 
 /** Three lines that turn into an X while the drawer is open. */
@@ -127,17 +120,6 @@ export default function Navbar({ user, startup, walletBalance, onLogout, onLogin
             <Logo markClassName="w-7 h-7" />
           </Link>
 
-          {/* Desktop */}
-          {!user && (
-            <div className="hidden md:flex items-center gap-8 text-sm">
-              {PUBLIC_LINKS.map((l) => (
-                <a key={l.href} href={l.href} className={`transition-colors ${quiet}`}>
-                  {l.label}
-                </a>
-              ))}
-            </div>
-          )}
-
           {user ? (
             <div className="hidden md:flex items-center gap-3 text-sm">
               <Link to="/proposals" className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition hover:bg-neutral-100 ${at("/proposals") ? "bg-neutral-100" : ""}`}>
@@ -242,14 +224,6 @@ export default function Navbar({ user, startup, walletBalance, onLogout, onLogin
           </>
         ) : (
           <>
-            <div className="flex-1 overflow-y-auto p-3">
-              {PUBLIC_LINKS.map((l) => (
-                <a key={l.href} href={l.href} onClick={close} className="flex items-center justify-between px-3 h-14 rounded-xl text-[17px] font-medium hover:bg-neutral-50">
-                  {l.label}
-                  <ChevronRight className="w-4 h-4 text-neutral-400" />
-                </a>
-              ))}
-            </div>
             <div className="p-4 border-t border-neutral-100 space-y-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
               <a href="/#start" onClick={goStart} className="w-full h-12 rounded-xl bg-brand-600 text-white text-[15px] font-medium inline-flex items-center justify-center gap-2">
                 Get matched <ArrowRight className="w-4 h-4" />
