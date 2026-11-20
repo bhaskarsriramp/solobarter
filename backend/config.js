@@ -72,6 +72,13 @@ const config = {
     pass: optional("SMTP_PASS"),
     from: optional("MAIL_FROM"),
   },
+
+  // Swap-proposal emails go out from their own mailbox (same Zoho server).
+  proposalsMail: {
+    user: optional("PROPOSALS_MAIL_USER"),
+    pass: optional("PROPOSALS_MAIL_PASS"),
+    from: optional("PROPOSALS_MAIL_FROM"),
+  },
 };
 
 export default config;

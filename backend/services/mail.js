@@ -7,29 +7,37 @@ const { host: HOST, port: PORT, user: USER } = config.mail;
 const PASS = () => config.mail.pass;
 const FROM = config.mail.from || `SoloSaaS <${USER}>`;
 
-let transport = null;
+// Two mailboxes on the same Zoho server: verify@ (sign-in links) and proposals@ (swap proposals).
+const SENDERS = {
+  default: { user: USER, pass: PASS, from: FROM },
+  proposals: {
+    user: config.proposalsMail.user,
+    pass: () => config.proposalsMail.pass,
+    from: config.proposalsMail.from || (config.proposalsMail.user ? `SoloSaaS <${config.proposalsMail.user}>` : null),
+  },
+};
+const transports = {};
 
-function getTransport() {
-  if (transport) return transport;
-  const pass = PASS();
-  if (!pass || !USER) {
-    return null;
-  }
-  transport = nodemailer.createTransport({
+function getSender(name) {
+  const s = SENDERS[name] || SENDERS.default;
+  if (transports[name]) return { tp: transports[name], from: s.from };
+  const pass = s.pass();
+  if (!pass || !s.user) return { tp: null, from: s.from || FROM };
+  transports[name] = nodemailer.createTransport({
     host: HOST,
     port: PORT,
     secure: PORT === 465,
-    auth: { user: USER, pass },
+    auth: { user: s.user, pass },
   });
-  return transport;
+  return { tp: transports[name], from: s.from };
 }
 
 /**
  * Send an email using nodemailer or console simulation if password is pending.
  */
-export async function sendEmail({ to, subject, text, html, template = "generic", ref = "" }) {
+export async function sendEmail({ to, subject, text, html, template = "generic", ref = "", sender = "default" }) {
   try {
-    const tp = getTransport();
+    const { tp, from: FROM } = getSender(sender);
     let providerId = "logged_only";
 
     if (tp) {

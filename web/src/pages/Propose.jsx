@@ -14,6 +14,17 @@ function fmt(amount, currency = "USD") {
 }
 
 const monthsLabel = (m) => `${m} ${m === 1 ? "month" : "months"}`;
+
+/** Phones get at most `max` characters (spaces and dots count) and an ellipsis; wider screens get the full text. */
+function Clip({ text, max = 22 }) {
+  if (!text || text.length <= max) return <>{text || "—"}</>;
+  return (
+    <span title={text}>
+      <span className="sm:hidden">{text.slice(0, max - 1).trimEnd()}…</span>
+      <span className="hidden sm:inline">{text}</span>
+    </span>
+  );
+}
 const valueFor = (p, months) => (p?.monthlyPrice ? Math.round(p.monthlyPrice * months) : null);
 
 function PlanCard({ plan, selected, onSelect, name, months }) {
@@ -284,12 +295,12 @@ export default function Propose({ startup }) {
           <div className="min-w-0 flex-1 grid grid-cols-2 gap-3 sm:flex sm:items-center sm:gap-6 text-sm">
             <div className="min-w-0">
               <div className="text-xs text-neutral-500">You get · {monthsLabel(getMonths)}</div>
-              <div className="font-medium truncate">{getPlan ? `${partner.name} ${getPlan.name}` : "—"}</div>
+              <div className="font-medium truncate">{getPlan ? <Clip text={`${partner.name} ${getPlan.name}`} /> : "—"}</div>
             </div>
             <ArrowLeftRight className="hidden sm:block w-4 h-4 text-brand-600 shrink-0" />
             <div className="min-w-0">
               <div className="text-xs text-neutral-500">You give · {monthsLabel(giveMonths)}</div>
-              <div className="font-medium truncate">{givePlan ? `${me.name} ${givePlan.name}` : "—"}</div>
+              <div className="font-medium truncate">{givePlan ? <Clip text={`${me.name} ${givePlan.name}`} /> : "—"}</div>
             </div>
           </div>
           <div className="flex flex-col items-stretch sm:items-end gap-1 shrink-0">

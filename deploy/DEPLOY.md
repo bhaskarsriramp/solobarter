@@ -22,6 +22,9 @@ export SMTP_PORT="465"
 export SMTP_USER="verify@solosaas.co"
 export SMTP_PASS="..."         # Zoho password for verify@solosaas.co; empty = mails are only logged
 export MAIL_FROM="SoloSaaS <verify@solosaas.co>"
+export PROPOSALS_MAIL_USER="proposals@solosaas.co"
+export PROPOSALS_MAIL_PASS="..."
+export PROPOSALS_MAIL_FROM="SoloSaaS <proposals@solosaas.co>"
 ```
 
 To change a setting: edit `~/.bashrc`, then redeploy (push, re-run the workflow, or run `~/deploy.sh` on the VM).

@@ -5,6 +5,9 @@ import { requireAuth } from "./auth.js";
 import { encryptCode, decryptCode } from "../services/crypto.js";
 import { calculateSwapFee, recordLedgerTxn } from "../services/fees.js";
 import { sendEmail } from "../services/mail.js";
+import { proposalEmail } from "../services/proposalEmail.js";
+import User from "../models/User.js";
+import config from "../config.js";
 import { swapPlans, planValue, durationsFor } from "../services/plans.js";
 
 const router = express.Router();
@@ -44,6 +47,25 @@ router.get("/", requireAuth, async (req, res) => {
     return res.status(500).json({ error: "Failed to load trades" });
   }
 });
+
+async function notifyProposal({ trade, fromStartup, toStartup, give, get, giveMonths, getMonths }) {
+  const users = await User.find({ startupId: toStartup._id, emailVerifiedAt: { $ne: null } }).select("email").lean();
+  if (!users.length) return;
+  const lc = (a) => (a || []).map((x) => String(x).toLowerCase());
+  const theirNeeds = new Set(lc([...(toStartup.chosenNeeds || []), ...(toStartup.needs || [])]));
+  const mail = proposalEmail({
+    to: { name: toStartup.name },
+    from: { name: fromStartup.name, tagline: fromStartup.tagline },
+    get: { plan: give.name, months: giveMonths, monthlyPrice: give.monthlyPrice, currency: give.currency, features: give.features },
+    give: { plan: get.name, months: getMonths, monthlyPrice: get.monthlyPrice, currency: get.currency },
+    helpsWith: (fromStartup.offers || []).filter((o) => theirNeeds.has(String(o).toLowerCase())),
+    link: `${(config.appUrl || "https://solosaas.co").replace(/\/$/, "")}/proposals/${trade._id}`,
+    respondBy: trade.deadlines.inviteBy,
+  });
+  for (const u of users) {
+    await sendEmail({ to: u.email, ...mail, template: "proposal", ref: String(trade._id), sender: "proposals" });
+  }
+}
 
 /**
  * POST /api/trades: Propose new swap
@@ -125,6 +147,11 @@ router.post("/", requireAuth, async (req, res) => {
       },
       history: [{ state: "invited", at: new Date(), by: fromStartup.name }],
     });
+
+    // Tell the other founder (doesn't hold up the response; a mail failure never undoes the proposal).
+    notifyProposal({ trade, fromStartup, toStartup, give, get, giveMonths, getMonths }).catch((e) =>
+      console.error("[trades] proposal email failed:", e.message)
+    );
 
     return res.json(trade);
   } catch (err) {
