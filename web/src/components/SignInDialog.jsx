@@ -46,7 +46,6 @@ export default function SignInDialog({ open, onClose, onSuccess }) {
   return (
     <div
       className="sheet-backdrop fixed inset-0 z-[60] flex items-end sm:items-center justify-center sm:p-4 bg-neutral-950/40 backdrop-blur-[2px]"
-      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
       role="dialog"
       aria-modal="true"
       aria-label="Sign in"

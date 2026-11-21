@@ -31,8 +31,13 @@ export function Badge({ status, map }) {
   return <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium border whitespace-nowrap ${s.cls}`}>{s.label}</span>;
 }
 
-/** Shared bottom-sheet / centered dialog shell, same look as the sign-in dialog. */
-const SHEET_W = { md: "sm:max-w-md", lg: "sm:max-w-lg", xl: "sm:max-w-3xl" };
+/**
+ * Shared bottom-sheet / centered dialog shell, same look as the sign-in dialog.
+ * It closes only from its X, its own buttons, or Esc: never from a click outside, so nobody
+ * loses what they were doing by tapping the page behind it.
+ */
+const SHEET_W = { md: "sm:max-w-md", lg: "sm:max-w-lg", xl: "sm:max-w-3xl lg:max-w-[1060px]" };
+const SHEET_PAD = { xl: "p-6 sm:p-8 lg:p-10" };
 
 export function Sheet({ open, onClose, label, children, wide = false, size }) {
   useEffect(() => {
@@ -45,13 +50,12 @@ export function Sheet({ open, onClose, label, children, wide = false, size }) {
   return (
     <div
       className="sheet-backdrop fixed inset-0 z-[60] flex items-end sm:items-center justify-center sm:p-4 bg-neutral-950/40 backdrop-blur-[2px]"
-      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
       role="dialog"
       aria-modal="true"
       aria-label={label}
     >
       <div
-        className={`sheet w-full ${SHEET_W[size || (wide ? "lg" : "md")]} max-h-[92dvh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-white text-neutral-950 border border-neutral-200 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.35)] p-6 sm:p-7 relative`}
+        className={`sheet w-full ${SHEET_W[size || (wide ? "lg" : "md")]} max-h-[92dvh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-white text-neutral-950 border border-neutral-200 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.35)] ${SHEET_PAD[size] || "p-6 sm:p-7"} relative`}
       >
         <div className="sheet-grab" aria-hidden="true" />
         <button onClick={onClose} className="absolute right-4 top-4 z-10 p-1.5 rounded-md bg-white text-neutral-400 hover:text-neutral-900 hover:bg-neutral-100" aria-label="Close">
@@ -65,9 +69,9 @@ export function Sheet({ open, onClose, label, children, wide = false, size }) {
 
 function Row({ label, value, strong, muted }) {
   return (
-    <div className="flex items-center justify-between gap-4 py-2.5">
-      <span className="text-sm text-neutral-500">{label}</span>
-      <span className={`text-sm tabular-nums ${strong ? "font-semibold text-neutral-950" : muted ? "text-neutral-500" : "text-neutral-950"}`}>{value}</span>
+    <div className="flex items-center justify-between gap-4 py-3">
+      <span className="text-[15px] text-neutral-500">{label}</span>
+      <span className={`text-[15px] tabular-nums text-right ${strong ? "font-semibold text-neutral-950" : muted ? "text-neutral-500" : "text-neutral-950"}`}>{value}</span>
     </div>
   );
 }
@@ -242,12 +246,12 @@ export function ClaimDialog({ partner, offer: chosen, pool, onClose }) {
 
   return (
     <Sheet open onClose={onClose} label={`Claim ${partner.name}`} size={showLifetime ? "xl" : "md"}>
-      <div className={showLifetime ? "sm:grid sm:grid-cols-[minmax(0,1fr)_250px] sm:gap-7 sm:pr-8" : ""}>
+      <div className={showLifetime ? "sm:grid sm:grid-cols-[minmax(0,1fr)_260px] lg:grid-cols-[minmax(0,1fr)_330px] sm:gap-7 lg:gap-10 sm:pr-8" : ""}>
         <div className="min-w-0">
           <div className="flex items-center gap-3 pr-8">
             <StartupLogo name={partner.name} src={partner.logoUrl} size="w-11 h-11" />
             <div className="min-w-0">
-              <h2 className="text-lg font-semibold tracking-tight truncate">Claim {partner.name}</h2>
+              <h2 className="text-lg lg:text-xl font-semibold tracking-tight truncate">Claim {partner.name}</h2>
               {partner.domain && <div className="text-xs text-neutral-500 truncate">{partner.domain}</div>}
             </div>
           </div>
@@ -305,18 +309,20 @@ export function ClaimDialog({ partner, offer: chosen, pool, onClose }) {
                 <div className="mt-6 rounded-xl border border-neutral-200 px-4 divide-y divide-neutral-100">
                   <Row label="You get" value={`${offer.planName} · ${monthsText(offer.months)}`} />
                   <Row label="Cost" value={`${creditText(offer.valueCents)} credits`} strong />
-                  <Row label="Your balance" value={`${creditText(balance)} → ${creditText(after)}`} />
+                  <Row
+                    label="Your balance will be"
+                    value={
+                      <>
+                        {creditText(after)} <span className="text-neutral-400 font-normal">(now {creditText(balance)})</span>
+                      </>
+                    }
+                  />
                   {fee && <FeeRow fee={fee} usage={usage} covered={coveredByWallet} />}
                 </div>
               )}
 
-              {fee?.reason === "first" && !overLimit && (
-                <p className="mt-3 text-xs leading-relaxed text-emerald-800">
-                  Your first claim is on us. After this, each claim has a 10% fee ({money(fee.currency === "INR" ? 470 : 5, fee.currency)} to {money(fee.currency === "INR" ? 1786 : 19, fee.currency)}){lifetime?.open ? ", or get Lifetime and skip fees." : "."}
-                </p>
-              )}
               {fee?.reason === "paid" && usage?.member && (
-                <p className="mt-3 text-xs leading-relaxed text-neutral-600">
+                <p className="mt-4 text-sm leading-relaxed text-neutral-600">
                   You've used all {usage.limit} Lifetime claims this month. They reset on {dayText(usage.resetsAt)}. This claim has the usual fee.
                 </p>
               )}
@@ -326,7 +332,7 @@ export function ClaimDialog({ partner, offer: chosen, pool, onClose }) {
                   This would take you below {creditText(floor)}. Earn credits when founders claim your seats, then come back.
                 </p>
               ) : (
-                <p className="mt-4 text-xs leading-relaxed text-neutral-500">
+                <p className="mt-4 text-sm leading-relaxed text-neutral-500">
                   You'll see the code straight away. You have 48 hours to report it if it doesn't work. If it's never fixed, your credits{needPay ? " and fee" : ""} come back.
                 </p>
               )}
@@ -337,9 +343,18 @@ export function ClaimDialog({ partner, offer: chosen, pool, onClose }) {
                 className="mt-5 w-full h-11 rounded-lg bg-neutral-950 text-white text-sm font-medium hover:bg-neutral-800 inline-flex items-center justify-center gap-2 disabled:bg-neutral-200 disabled:text-neutral-400 disabled:cursor-not-allowed"
               >
                 {(busy || paying === "fee") && <Loader2 className="w-4 h-4 animate-spin" />}
-                {needPay ? `Pay ${money(fee.due, fee.currency)} and claim` : `Claim for ${offer ? creditText(offer.valueCents) : ""} credits`}
+                <ClaimLabel fee={fee} needPay={needPay} covered={coveredByWallet} />
               </button>
-              {needPay && <p className="mt-2 text-center text-[11px] text-neutral-400">Secure payment by Razorpay</p>}
+              {fee?.reason === "first" && !overLimit && (
+                <p className="mt-3 text-sm leading-relaxed text-emerald-800">
+                  Your first claim is on us. After this, each claim has a 10% fee ({money(fee.currency === "INR" ? 470 : 5, fee.currency)} to {money(fee.currency === "INR" ? 1786 : 19, fee.currency)}){lifetime?.open ? ", or get Lifetime and skip fees." : "."}
+                </p>
+              )}
+              {needPay && offer && (
+                <p className="mt-3 text-sm leading-relaxed text-neutral-500">
+                  The {creditText(offer.valueCents)} comes from your credits. The {money(fee.due, fee.currency)} claim fee is a separate one-time payment by {fee.currency === "INR" ? "UPI or card" : "card"}, through Razorpay.
+                </p>
+              )}
             </>
           )}
           {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
@@ -352,6 +367,23 @@ export function ClaimDialog({ partner, offer: chosen, pool, onClose }) {
 }
 
 const dayText = (d) => (d ? new Date(d).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "");
+
+/** What the claim button says, so nobody confuses credits with the cash fee. */
+function ClaimLabel({ fee, needPay, covered }) {
+  if (needPay) return <span>Pay {money(fee.due, fee.currency)} fee and claim</span>;
+  if (!fee || fee.reason === "off") return <span>Claim now</span>;
+  const dot = <span className="opacity-40">·</span>;
+  if (fee.reason === "first") {
+    return (
+      <span className="inline-flex items-center gap-2">
+        Claim now {dot} <s className="opacity-50">{money(fee.list, fee.currency)} fee</s> <span className="text-emerald-300">Free</span>
+      </span>
+    );
+  }
+  if (fee.reason === "lifetime") return <span className="inline-flex items-center gap-2">Claim now {dot} No fee with Lifetime</span>;
+  if (covered) return <span className="inline-flex items-center gap-2">Claim now {dot} Fee paid from your balance</span>;
+  return <span>Claim now</span>;
+}
 
 /** The claim fee line: struck out on a first claim, "Included" for Lifetime, else the price. */
 function FeeRow({ fee, usage, covered }) {
@@ -381,9 +413,9 @@ function FeeRow({ fee, usage, covered }) {
     );
   }
   return (
-    <div className="flex items-center justify-between gap-4 py-2.5">
-      <span className="text-sm text-neutral-500">Claim fee</span>
-      <span className="text-sm tabular-nums">{value}</span>
+    <div className="flex items-center justify-between gap-4 py-3">
+      <span className="text-[15px] text-neutral-500">Claim fee</span>
+      <span className="text-[15px] tabular-nums">{value}</span>
     </div>
   );
 }
@@ -391,7 +423,7 @@ function FeeRow({ fee, usage, covered }) {
 /** The Lifetime deal, beside the claim. */
 function LifetimeCard({ offer, onBuy, busy, disabled }) {
   return (
-    <aside className="mt-7 sm:mt-0 rounded-2xl bg-neutral-950 text-white p-5 sm:p-6 flex flex-col self-start" aria-label="Lifetime deal">
+    <aside className="mt-7 sm:mt-0 rounded-2xl bg-neutral-950 text-white p-5 sm:p-6 lg:p-7 flex flex-col self-start" aria-label="Lifetime deal">
       <div className="flex items-center justify-between gap-2">
         <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-400">Lifetime deal</span>
         <span className="rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-medium tabular-nums text-neutral-200">
@@ -399,11 +431,11 @@ function LifetimeCard({ offer, onBuy, busy, disabled }) {
         </span>
       </div>
       <div className="mt-4 flex items-baseline gap-1.5">
-        <span className="text-4xl font-semibold tracking-[-0.03em] tabular-nums">{money(offer.price, offer.currency)}</span>
+        <span className="text-4xl lg:text-5xl font-semibold tracking-[-0.03em] tabular-nums">{money(offer.price, offer.currency)}</span>
         <span className="text-sm text-neutral-400">once</span>
       </div>
-      <ul className="mt-5 space-y-2.5 text-sm text-neutral-200">
-        {["No claim fees", `Up to ${offer.monthlyClaims} claims every month`, "Pay once, keep it for as long as SoloSaaS runs", `Only for the first ${offer.total} founders`].map((t) => (
+      <ul className="mt-5 space-y-2.5 lg:space-y-3 text-sm lg:text-[15px] text-neutral-200">
+        {["No claim fees", `Up to ${offer.monthlyClaims} ZERO-FEE claims every month`, "Pay once, keep it for life", `Only for the first ${offer.total} supporters`].map((t) => (
           <li key={t} className="flex gap-2.5">
             <Check className="w-4 h-4 mt-0.5 shrink-0 text-emerald-400" /> {t}
           </li>
@@ -416,7 +448,9 @@ function LifetimeCard({ offer, onBuy, busy, disabled }) {
       >
         {busy && <Loader2 className="w-4 h-4 animate-spin" />} Get Lifetime
       </button>
-      <p className="mt-2.5 text-center text-[11px] text-neutral-500">One-time payment by Razorpay</p>
+      <p className="mt-3 text-center text-xs text-neutral-400">
+        <span className="font-semibold text-neutral-200 tabular-nums">{offer.left}</span> left is a real counter. No gimmick.
+      </p>
     </aside>
   );
 }
