@@ -340,7 +340,7 @@ export function ClaimDialog({ partner, offer: chosen, pool, onClose }) {
               <button
                 onClick={needPay ? payFee : claim}
                 disabled={!offer || overLimit || working}
-                className="mt-6 w-full h-11 lg:h-12 rounded-lg bg-neutral-950 text-white text-sm lg:text-[15px] font-medium hover:bg-neutral-800 inline-flex items-center justify-center gap-2 disabled:bg-neutral-200 disabled:text-neutral-400 disabled:cursor-not-allowed"
+                className="group mt-6 w-full h-11 lg:h-12 rounded-lg border border-neutral-950 bg-white text-neutral-950 text-sm lg:text-[15px] font-medium transition-colors hover:bg-neutral-950 hover:text-white active:bg-neutral-950 active:text-white focus-visible:bg-neutral-950 focus-visible:text-white inline-flex items-center justify-center gap-2 disabled:bg-neutral-100 disabled:border-neutral-200 disabled:text-neutral-400 disabled:cursor-not-allowed"
               >
                 {(busy || paying === "fee") && <Loader2 className="w-4 h-4 animate-spin" />}
                 <ClaimLabel fee={fee} needPay={needPay} covered={coveredByWallet} />
@@ -376,7 +376,7 @@ function ClaimLabel({ fee, needPay, covered }) {
   if (fee.reason === "first") {
     return (
       <span className="inline-flex items-center gap-2">
-        Claim now {dot} <s className="opacity-50">{money(fee.list, fee.currency)} fee</s> <span className="text-emerald-300">Free</span>
+        Claim now {dot} <s className="opacity-50">{money(fee.list, fee.currency)} fee</s> <span className="font-semibold text-emerald-700 group-hover:text-emerald-300 group-active:text-emerald-300 group-focus-visible:text-emerald-300">Free</span>
       </span>
     );
   }
