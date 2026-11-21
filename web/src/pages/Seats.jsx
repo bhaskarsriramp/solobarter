@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { AlertTriangle, ArrowRight, Check, Clock, Coins, Heart, Layers, Loader2, Lock, Plus, ShieldCheck, X } from "lucide-react";
 import { Badge, SEAT_STATUS, Sheet, creditText, monthsText } from "../components/pool";
+import { Sk, SkRegion, SkPageHead, SkRow } from "../components/Skeleton";
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
 
@@ -143,9 +144,41 @@ export default function Seats({ startup, pool, refreshPool }) {
 
   if (loading) {
     return (
-      <div className="gutter py-24 flex justify-center">
-        <Loader2 className="w-6 h-6 animate-spin text-neutral-400" />
-      </div>
+      <SkRegion label="Loading your seats" className="gutter py-10 sm:py-14">
+        <SkPageHead wide />
+        <div className="mt-6 flex flex-wrap gap-2">
+          {[0, 1, 2].map((i) => <Sk key={i} className="h-8 w-24" rounded="rounded-full" />)}
+        </div>
+        <div className="mt-8 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-6 items-start">
+          <div className="rounded-2xl border border-neutral-200 p-5 sm:p-7">
+            <Sk className="h-5 w-28" />
+            <div className="mt-5 grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_120px] gap-3">
+              <Sk className="h-11 w-full" rounded="rounded-lg" />
+              <Sk className="h-11 w-full" rounded="rounded-lg" />
+            </div>
+            <Sk className="mt-3 h-11 w-full" rounded="rounded-lg" />
+            <Sk className="mt-4 h-10 w-32" rounded="rounded-lg" />
+            <Sk className="mt-6 h-11 w-full" rounded="rounded-lg" />
+          </div>
+          <div className="space-y-6">
+            <div className="rounded-2xl border border-neutral-100 bg-[#f9f9f9] p-5 sm:p-7">
+              <Sk className="h-5 w-36" />
+              <div className="mt-4 space-y-2.5">
+                <Sk className="h-3.5 w-11/12" />
+                <Sk className="h-3.5 w-4/5" />
+                <Sk className="h-3.5 w-3/4" />
+              </div>
+            </div>
+            <div>
+              <Sk className="h-5 w-28" />
+              <div className="mt-3 space-y-2">
+                <SkRow logo={false} />
+                <SkRow logo={false} />
+              </div>
+            </div>
+          </div>
+        </div>
+      </SkRegion>
     );
   }
 

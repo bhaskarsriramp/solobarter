@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Check, Copy, Loader2, X } from "lucide-react";
 import { StartupLogo } from "../components/trade";
 import { creditText, monthsText } from "../components/pool";
+import { Sk, SkRegion, SkRow, SkStat, SkTable } from "../components/Skeleton";
 
 function Stat({ label, value, hint }) {
   return (
@@ -30,7 +31,7 @@ function StartupsTab() {
   useEffect(() => {
     fetch("/api/admin/startups").then((r) => r.json()).then((d) => setRows(Array.isArray(d) ? d : [])).catch(() => setRows([]));
   }, []);
-  if (!rows) return <Loader2 className="mt-8 w-5 h-5 animate-spin text-neutral-400" />;
+  if (!rows) return <SkRegion label="Loading startups" className="mt-8"><Sk className="h-6 w-36" /><SkTable cols={9} /></SkRegion>;
   const shown = rows.filter((r) => !q || `${r.name} ${r.domain} ${r.owner?.email || ""}`.toLowerCase().includes(q.toLowerCase()));
   return (
     <section className="mt-8">
@@ -120,7 +121,7 @@ function ClaimsTab() {
         </div>
       </div>
       {!rows ? (
-        <Loader2 className="mt-8 w-5 h-5 animate-spin text-neutral-400" />
+        <SkRegion label="Loading claims"><SkTable cols={7} /></SkRegion>
       ) : !rows.length ? (
         <div className="mt-4 rounded-2xl border border-dashed border-neutral-300 px-6 py-12 text-center text-sm text-neutral-500">No claims.</div>
       ) : (
@@ -158,6 +159,7 @@ export default function Admin() {
   const [tab, setTab] = useState("seats");
   const [stats, setStats] = useState(null);
   const [seats, setSeats] = useState([]);
+  const [seatsLoading, setSeatsLoading] = useState(true);
   const [status, setStatus] = useState("pending");
   const [selected, setSelected] = useState(new Set());
   const [reason, setReason] = useState("");
@@ -166,9 +168,11 @@ export default function Admin() {
   const [adj, setAdj] = useState({ domain: "", amountDollars: "", note: "" });
 
   const load = async () => {
+    setSeatsLoading(true);
     const [p, s] = await Promise.all([fetch("/api/admin/pool").then((r) => r.json()), fetch(`/api/admin/seats?status=${status}`).then((r) => r.json())]);
     setStats(p);
     setSeats(Array.isArray(s) ? s : []);
+    setSeatsLoading(false);
     setSelected(new Set());
   };
   useEffect(() => {
@@ -224,6 +228,11 @@ export default function Admin() {
       <h1 className="text-3xl sm:text-4xl font-semibold tracking-[-0.03em]">Admin</h1>
       <p className="mt-2 text-[15px] text-neutral-500">Credit Pool {stats?.enabled ? "is on" : "is off"}.</p>
 
+      {!stats && (
+        <SkRegion label="Loading stats" className="mt-8 grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {[0, 1, 2, 3].map((i) => <SkStat key={i} />)}
+        </SkRegion>
+      )}
       {stats && (
         <div className="mt-8 grid grid-cols-2 lg:grid-cols-4 gap-3">
           <Stat
@@ -280,7 +289,19 @@ export default function Admin() {
         )}
         {msg && <p className="mt-3 text-sm text-neutral-700">{msg}</p>}
 
-        {groups.length === 0 ? (
+        {seatsLoading && groups.length === 0 ? (
+          <SkRegion label="Loading seat codes" className="mt-4 space-y-3">
+            {[0, 1].map((i) => (
+              <div key={i} className="rounded-2xl border border-neutral-200 p-4">
+                <div className="flex items-center gap-3">
+                  <Sk className="w-9 h-9" rounded="rounded-lg" />
+                  <div className="flex-1"><Sk className="h-4 w-32" /><Sk className="mt-1.5 h-3 w-24" /></div>
+                </div>
+                <div className="mt-4 space-y-2"><SkRow logo={false} /><SkRow logo={false} /></div>
+              </div>
+            ))}
+          </SkRegion>
+        ) : groups.length === 0 ? (
           <div className="mt-4 rounded-2xl border border-dashed border-neutral-300 px-6 py-12 text-center text-sm text-neutral-500">Nothing {status === "withdrawn" ? "cancelled" : status}.</div>
         ) : (
           <div className="mt-4 space-y-4">

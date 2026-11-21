@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ChevronRight, Ticket } from "lucide-react";
 import { StartupLogo } from "../components/trade";
 import { Badge, CLAIM_STATUS, creditText, monthsText } from "../components/pool";
+import { SkRegion, SkRow } from "../components/Skeleton";
 
 /** What the founder needs to know about a claim, from their side. */
 function line(c) {
@@ -64,11 +65,9 @@ export default function Claims() {
 
       <div className="mt-4">
         {loading ? (
-          <div className="space-y-2">
-            {[0, 1, 2].map((i) => (
-              <div key={i} className="h-[76px] rounded-xl bg-neutral-50 border border-neutral-100 animate-pulse" />
-            ))}
-          </div>
+          <SkRegion label="Loading claims" className="space-y-2">
+            {[0, 1, 2].map((i) => <SkRow key={i} />)}
+          </SkRegion>
         ) : shown.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-neutral-300 px-6 py-16 text-center">
             <div className="w-10 h-10 rounded-full bg-neutral-100 mx-auto flex items-center justify-center">

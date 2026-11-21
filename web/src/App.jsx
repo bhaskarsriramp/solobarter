@@ -18,11 +18,24 @@ import Delivery from "./pages/legal/Delivery";
 import Team from "./pages/legal/Team";
 import Contact from "./pages/legal/Contact";
 import { LEGAL_LINKS } from "./pages/legal/company";
+import { SkRegion, SkPageHead, SkStartupCard } from "./components/Skeleton";
 
 // Old /trades links keep working.
 function OldTradeLink() {
   const { id } = useParams();
   return <Navigate to={id ? `/proposals/${id}` : "/proposals"} replace />;
+}
+
+/** Generic page skeleton while we check who is signed in. */
+function PageSkeleton() {
+  return (
+    <SkRegion className="gutter py-10 sm:py-14">
+      <SkPageHead />
+      <div className="mt-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {[0, 1, 2].map((i) => <SkStartupCard key={i} />)}
+      </div>
+    </SkRegion>
+  );
 }
 
 export default function App() {
@@ -88,7 +101,7 @@ export default function App() {
   // Signed-in founders skip the landing page; signed-out visitors can't open app pages.
   // Until /api/auth/me answers we render nothing, so neither page flashes first.
   const publicOnly = (el) => (!authChecked ? null : user ? <Navigate to="/explore" replace /> : el);
-  const signedIn = (el) => (!authChecked ? null : user ? el : <Navigate to="/" replace />);
+  const signedIn = (el) => (!authChecked ? <PageSkeleton /> : user ? el : <Navigate to="/" replace />);
 
   // Landing page and the public policy pages carry the footer.
   const showFooter = location.pathname === "/" || LEGAL_LINKS.some((l) => l.to === location.pathname);
@@ -96,6 +109,7 @@ export default function App() {
   return (
     <div className={`flex flex-col min-h-screen ${light ? "bg-white text-neutral-950" : "bg-slate-950 text-slate-100"}`}>
       <Navbar
+        authLoading={!authChecked}
         user={user}
         startup={startup}
         walletBalance={walletBalance}

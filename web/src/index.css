@@ -142,3 +142,11 @@ details.faq[open] .faq-icon {
 .border-gradient {
   border-image: linear-gradient(to bottom right, rgba(59, 130, 246, 0.4), rgba(147, 51, 234, 0.1), transparent) 1;
 }
+
+/* Loading skeletons: a soft light sweep over a grey block. Still grey for reduced motion. */
+.sk {
+  background: linear-gradient(90deg, #ececee 0%, #f6f6f7 40%, #ececee 80%) 0 0 / 300% 100%;
+  animation: sk-sweep 1.4s ease-in-out infinite;
+}
+@keyframes sk-sweep { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .sk { animation: none; background: #ececee; } }

@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, ArrowUpRight, Check, Copy, Flag, Loader2 } from "lucide-react";
 import { StartupLogo, timeLeft } from "../components/trade";
 import { Badge, CLAIM_STATUS, creditText, monthsText } from "../components/pool";
+import { Sk, SkRegion } from "../components/Skeleton";
 
 const REASONS = ["Code is invalid", "Code already used", "Gives the wrong plan or length", "Other"];
 
@@ -66,6 +67,41 @@ export default function ClaimRoom({ refreshPool }) {
     }
   };
 
+  if (!c && !error) {
+    return (
+      <SkRegion label="Loading claim" className="gutter py-10 sm:py-14 max-w-3xl">
+        <Sk className="h-4 w-20" />
+        <div className="mt-6 flex items-start gap-4">
+          <Sk className="w-12 h-12 shrink-0" rounded="rounded-xl" />
+          <div className="flex-1">
+            <Sk className="h-8 w-[min(380px,90%)]" />
+            <Sk className="mt-2.5 h-3.5 w-[min(260px,70%)]" />
+          </div>
+          <Sk className="h-6 w-20 shrink-0" rounded="rounded-full" />
+        </div>
+        <div className="mt-8 rounded-2xl border border-neutral-200 p-5 sm:p-6">
+          <Sk className="h-3.5 w-20" />
+          <div className="mt-3 flex gap-2">
+            <Sk className="h-11 flex-1" rounded="rounded-lg" />
+            <Sk className="h-11 w-24" rounded="rounded-lg" />
+          </div>
+          <Sk className="mt-3 h-3.5 w-48" />
+        </div>
+        <div className="mt-6 rounded-2xl border border-neutral-200 p-5 sm:p-6">
+          <Sk className="h-5 w-40" />
+          <div className="mt-4 space-y-2.5">
+            <Sk className="h-3.5 w-11/12" />
+            <Sk className="h-3.5 w-4/5" />
+          </div>
+          <div className="mt-5 flex gap-2">
+            <Sk className="h-11 w-32" rounded="rounded-lg" />
+            <Sk className="h-11 w-40" rounded="rounded-lg" />
+          </div>
+        </div>
+      </SkRegion>
+    );
+  }
+
   if (!c) {
     return (
       <div className="gutter py-24 flex flex-col items-center gap-4">
@@ -76,9 +112,7 @@ export default function ClaimRoom({ refreshPool }) {
               Back to claims
             </Link>
           </>
-        ) : (
-          <Loader2 className="w-6 h-6 animate-spin text-neutral-400" />
-        )}
+        ) : null}
       </div>
     );
   }

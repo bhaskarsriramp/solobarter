@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { LayoutGrid, Ticket, Layers, Coins, Shield, LogOut, CheckCircle, ChevronRight, ArrowRight, User } from "lucide-react";
 import Logo from "./Logo";
+import { Sk } from "./Skeleton";
 import SignInDialog from "./SignInDialog";
 import { StartupLogo } from "./trade";
 import { creditText } from "./pool";
@@ -40,6 +41,15 @@ function ProfileMenu({ user, startup, onLogout }) {
               <div className="text-xs text-neutral-500">Signed in as</div>
               <div className="text-sm font-medium truncate" title={email}>{email}</div>
               {startup?.name && <div className="text-xs text-neutral-500 truncate">{startup.name}</div>}
+              {startup && (
+                startup.verified ? (
+                  <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
+                    <CheckCircle className="w-3 h-3" /> Verified
+                  </span>
+                ) : (
+                  <span className="mt-1.5 inline-flex items-center rounded-full bg-amber-50 border border-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-700">Unverified</span>
+                )
+              )}
             </div>
           </div>
           <div className="my-1 h-px bg-neutral-100" />
@@ -85,7 +95,7 @@ function DrawerItem({ to, icon: Icon, label, right, active, onClick }) {
   );
 }
 
-export default function Navbar({ user, startup, pool, onLogout, onLoginSuccess, light = false }) {
+export default function Navbar({ user, startup, pool, onLogout, onLoginSuccess, light = false, authLoading = false }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [signInOpen, setSignInOpen] = useState(false);
@@ -177,7 +187,13 @@ export default function Navbar({ user, startup, pool, onLogout, onLoginSuccess, 
             <Logo markClassName="w-7 h-7" />
           </Link>
 
-          {user ? (
+          {authLoading ? (
+            <div className="hidden md:flex items-center gap-3" aria-hidden="true">
+              <Sk className="h-8 w-20" rounded="rounded-lg" />
+              <Sk className="h-8 w-24" rounded="rounded-lg" />
+              <Sk className="h-9 w-9" rounded="rounded-full" />
+            </div>
+          ) : user ? (
             <div className="hidden md:flex items-center gap-3 text-sm">
               {user.role === "admin" && (
                 <Link to="/admin" className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition hover:bg-neutral-100 ${at("/admin") ? "bg-neutral-100" : ""}`}>
@@ -199,17 +215,10 @@ export default function Navbar({ user, startup, pool, onLogout, onLoginSuccess, 
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-200 transition hover:bg-neutral-50 ${at("/wallet") ? "bg-neutral-50" : ""}`}
               >
                 <Coins className="w-4 h-4" />
-                <span className="font-mono-geist">{creditText(pool?.balanceCents)}</span>
+                {pool ? <span className="font-mono-geist">{creditText(pool.balanceCents)}</span> : <Sk className="h-4 w-8" />}
                 <span className="text-neutral-500">credits</span>
               </Link>
               <div className="flex items-center gap-2 pl-2 border-l border-neutral-200">
-                {startup?.verified ? (
-                  <span className="flex items-center gap-1 text-xs text-emerald-600">
-                    <CheckCircle className="w-3.5 h-3.5" /> Verified
-                  </span>
-                ) : (
-                  <span className="text-xs text-amber-600">Unverified</span>
-                )}
                 <ProfileMenu user={user} startup={startup} onLogout={onLogout} />
               </div>
             </div>
@@ -290,7 +299,7 @@ export default function Navbar({ user, startup, pool, onLogout, onLoginSuccess, 
                 label="Credits"
                 active={at("/wallet")}
                 onClick={close}
-                right={<span className="font-mono-geist text-sm text-neutral-500">{creditText(pool?.balanceCents)}</span>}
+                right={pool ? <span className="font-mono-geist text-sm text-neutral-500">{creditText(pool.balanceCents)}</span> : <Sk className="h-4 w-10" />}
               />
               {user.role === "admin" && <DrawerItem to="/admin" icon={Shield} label="Admin" active={at("/admin")} onClick={close} />}
             </div>

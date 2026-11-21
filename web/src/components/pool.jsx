@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowRight, Clock, Coins, Layers, Loader2, X } from "lucide-react";
 import { StartupLogo } from "./trade";
+import { Sk, SkRegion } from "./Skeleton";
 
 /** Credits are shown in dollars: "$87", "−$78", "$12.50". */
 export const creditText = (cents) => {
@@ -187,9 +188,17 @@ export function ClaimDialog({ partner, offer: chosen, pool, onClose }) {
       </div>
 
       {!data && !error ? (
-        <div className="py-12 flex justify-center">
-          <Loader2 className="w-5 h-5 animate-spin text-neutral-400" />
-        </div>
+        <SkRegion label="Loading seats" className="mt-6">
+          <Sk className="h-3.5 w-24" />
+          <Sk className="mt-2 h-11 w-full" rounded="rounded-lg" />
+          <div className="mt-5 rounded-xl border border-neutral-100 p-4 space-y-3">
+            <div className="flex justify-between"><Sk className="h-3.5 w-24" /><Sk className="h-3.5 w-16" /></div>
+            <div className="flex justify-between"><Sk className="h-3.5 w-28" /><Sk className="h-3.5 w-20" /></div>
+            <div className="flex justify-between"><Sk className="h-3.5 w-20" /><Sk className="h-3.5 w-14" /></div>
+          </div>
+          <Sk className="mt-4 h-3 w-4/5" />
+          <Sk className="mt-6 h-11 w-full" rounded="rounded-lg" />
+        </SkRegion>
       ) : data?.paused || (data && offers.length === 0) ? (
         <p className="mt-6 rounded-xl bg-neutral-50 border border-neutral-200 px-4 py-4 text-sm text-neutral-600">
           {data?.paused ? `${partner.name} isn't taking claims right now. Check back soon.` : `${partner.name} has no seats left right now. Check back soon.`}

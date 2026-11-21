@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowRight, ArrowUpRight, BadgeCheck, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Heart, Loader2, Lock, Plus, Ticket } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BadgeCheck, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Heart, Lock, Plus, Ticket } from "lucide-react";
 import { StartupLogo } from "../components/trade";
 import { Badge, ClaimDialog, SEAT_STATUS, Sheet, creditText } from "../components/pool";
+import { Sk, SkRegion, SkStartupCard } from "../components/Skeleton";
 
 function fmtMonthly(p) {
   if (!p?.monthly) return null;
@@ -250,9 +251,16 @@ function UnlockStatusDialog({ open, onClose }) {
         {pending.length ? <Clock className="w-5 h-5" /> : <Lock className="w-5 h-5" />}
       </div>
       {!seats ? (
-        <div className="py-10 flex justify-center">
-          <Loader2 className="w-5 h-5 animate-spin text-neutral-400" />
-        </div>
+        <SkRegion label="Loading your seats" className="mt-4">
+          <Sk className="h-6 w-3/4" />
+          <Sk className="mt-3 h-3.5 w-full" />
+          <Sk className="mt-2 h-3.5 w-5/6" />
+          <div className="mt-5 space-y-2">
+            <Sk className="h-12 w-full" rounded="rounded-xl" />
+            <Sk className="h-12 w-full" rounded="rounded-xl" />
+          </div>
+          <Sk className="mt-5 h-11 w-full" rounded="rounded-lg" />
+        </SkRegion>
       ) : (
         <>
           <h2 className="mt-4 text-xl font-semibold tracking-tight">{pending.length ? "Your seats are being verified" : "Some codes need a fix"}</h2>
@@ -375,23 +383,7 @@ function MatchCard({ m, onClaim, onUnlock, onWant, canTrade, bg = "white" }) {
 }
 
 function SkeletonCard({ bg = "white" }) {
-  return (
-    <div className={`rounded-2xl border p-6 animate-pulse ${CARD_BG[bg]}`}>
-      <div className="flex gap-3.5">
-        <div className="w-11 h-11 rounded-xl bg-neutral-100" />
-        <div className="flex-1 space-y-2 pt-1">
-          <div className="h-3.5 w-1/3 rounded bg-neutral-100" />
-          <div className="h-3 w-1/4 rounded bg-neutral-100" />
-        </div>
-      </div>
-      <div className="mt-5 h-3 w-5/6 rounded bg-neutral-100" />
-      <div className="mt-6 space-y-3">
-        <div className="h-6 w-2/3 rounded bg-neutral-100/70" />
-        <div className="h-6 w-1/2 rounded bg-neutral-100/70" />
-      </div>
-      <div className="mt-6 h-10 rounded-lg bg-neutral-100/70" />
-    </div>
-  );
+  return <SkStartupCard className={CARD_BG[bg]} />;
 }
 
 /* ───────────── layout helpers ───────────── */
@@ -675,6 +667,7 @@ export default function Matches({ startup, pool }) {
           Sign up with your email at @{startup.domain} to offer seats and claim tools.
         </div>
       )}
+      {startup?.verified && !pool && <Sk className="mt-6 h-[84px] w-full" rounded="rounded-2xl" />}
       {startup?.verified && locked && (
         <div className="mt-6 rounded-2xl bg-neutral-950 text-white px-5 py-5 sm:px-6 flex flex-col sm:flex-row sm:items-center gap-4 justify-between">
           <div className="min-w-0">

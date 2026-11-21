@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Check, Loader2 } from "lucide-react";
 import { creditText } from "../components/pool";
+import { Sk, SkRegion, SkPageHead, SkRow } from "../components/Skeleton";
 
 const dollars = (cents) => `$${((cents || 0) / 100).toFixed(2)}`;
 const day = (d) => new Date(d).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
@@ -87,9 +88,25 @@ export default function Wallet({ setWalletBalance }) {
 
   if (loading) {
     return (
-      <div className="gutter py-24 flex justify-center">
-        <Loader2 className="w-6 h-6 animate-spin text-neutral-400" />
-      </div>
+      <SkRegion label="Loading credits" className="gutter py-10 sm:py-14">
+        <SkPageHead wide />
+        <div className="mt-10 max-w-3xl rounded-2xl border border-neutral-200 p-6 sm:p-7">
+          <Sk className="h-3.5 w-28" />
+          <Sk className="mt-3 h-12 w-32" />
+          <Sk className="mt-8 h-2 w-full" rounded="rounded-full" />
+          <div className="mt-2 flex justify-between"><Sk className="h-3 w-16" /><Sk className="h-3 w-8" /><Sk className="h-3 w-16" /></div>
+          <div className="mt-6 space-y-2.5">
+            <Sk className="h-3.5 w-4/5" />
+            <Sk className="h-3.5 w-3/5" />
+          </div>
+          <Sk className="mt-6 h-11 w-40" rounded="rounded-lg" />
+        </div>
+        <Sk className="mt-10 h-5 w-20" />
+        <div className="mt-4 space-y-2">
+          <SkRow />
+          <SkRow />
+        </div>
+      </SkRegion>
     );
   }
 
