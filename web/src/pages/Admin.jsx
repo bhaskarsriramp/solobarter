@@ -173,6 +173,11 @@ export default function Admin() {
                       <span className="text-xs text-neutral-500 whitespace-nowrap hidden sm:inline">
                         {s.plan.name} · {monthsText(s.months)} · {creditText(s.valueCents)}
                       </span>
+                      {s.planManual && (
+                        <span className="text-[11px] font-medium px-1.5 py-0.5 rounded border bg-amber-50 text-amber-800 border-amber-200 whitespace-nowrap" title="The founder typed this plan and price; confirm it">
+                          Price entered by founder
+                        </span>
+                      )}
                       {s.rejectReason && <span className="text-xs text-red-600 hidden md:inline">{s.rejectReason}</span>}
                     </li>
                   ))}

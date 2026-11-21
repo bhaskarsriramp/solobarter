@@ -87,7 +87,7 @@ export default function App() {
 
   // Signed-in founders skip the landing page; signed-out visitors can't open app pages.
   // Until /api/auth/me answers we render nothing, so neither page flashes first.
-  const publicOnly = (el) => (!authChecked ? null : user ? <Navigate to="/matches" replace /> : el);
+  const publicOnly = (el) => (!authChecked ? null : user ? <Navigate to="/explore" replace /> : el);
   const signedIn = (el) => (!authChecked ? null : user ? el : <Navigate to="/" replace />);
 
   // Landing page and the public policy pages carry the footer.
@@ -109,13 +109,14 @@ export default function App() {
         <Routes>
           <Route path="/" element={publicOnly(<Landing />)} />
           <Route path="/account/verify" element={<Verify onLoginSuccess={handleLoginSuccess} />} />
-          <Route path="/matches" element={signedIn(<Matches user={user} startup={startup} pool={pool} />)} />
+          <Route path="/explore" element={signedIn(<Matches user={user} startup={startup} pool={pool} />)} />
+          <Route path="/matches" element={<Navigate to="/explore" replace />} />
           <Route path="/seats" element={signedIn(<Seats startup={startup} pool={pool} refreshPool={refreshPool} />)} />
           <Route path="/claims" element={signedIn(<Claims startup={startup} />)} />
           <Route path="/claims/:id" element={signedIn(<ClaimRoom startup={startup} refreshPool={refreshPool} />)} />
-          <Route path="/admin" element={signedIn(user?.role === "admin" ? <Admin /> : <Navigate to="/matches" replace />)} />
+          <Route path="/admin" element={signedIn(user?.role === "admin" ? <Admin /> : <Navigate to="/explore" replace />)} />
           {/* 1-to-1 swaps were replaced by the Credit Pool; old proposal links still open read-only. */}
-          <Route path="/swap/:startupId" element={<Navigate to="/matches" replace />} />
+          <Route path="/swap/:startupId" element={<Navigate to="/explore" replace />} />
           <Route path="/proposals" element={<Navigate to="/claims" replace />} />
           <Route path="/proposals/:id" element={signedIn(<TradeRoom user={user} startup={startup} />)} />
           <Route path="/trades" element={<OldTradeLink />} />

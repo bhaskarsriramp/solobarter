@@ -202,7 +202,7 @@ export default function Propose({ startup }) {
     };
   }, [startupId]);
 
-  const back = () => (window.history.length > 1 ? navigate(-1) : navigate("/matches"));
+  const back = () => (window.history.length > 1 ? navigate(-1) : navigate("/explore"));
 
   const givePlan = useMemo(() => data?.me.plans.find((p) => p.name === give), [data, give]);
   const getPlan = useMemo(() => data?.partner.plans.find((p) => p.name === get), [data, get]);
@@ -211,7 +211,7 @@ export default function Propose({ startup }) {
     return (
       <div className="gutter py-24 text-center text-neutral-950">
         <h1 className="text-xl font-semibold">{error}</h1>
-        <Link to="/matches" className="mt-5 inline-flex h-11 px-5 items-center rounded-lg bg-brand-600 text-white text-sm font-medium hover:bg-brand-700">Back to matches</Link>
+        <Link to="/explore" className="mt-5 inline-flex h-11 px-5 items-center rounded-lg bg-brand-600 text-white text-sm font-medium hover:bg-brand-700">Back to Explore</Link>
       </div>
     );
   }
@@ -252,7 +252,7 @@ export default function Propose({ startup }) {
     <div className="text-neutral-950">
       <div className="gutter pt-6 sm:pt-8 pb-36 sm:pb-32">
         <button onClick={back} className="inline-flex items-center gap-1.5 text-sm text-neutral-500 hover:text-neutral-950">
-          <ArrowLeft className="w-4 h-4" /> Matches
+          <ArrowLeft className="w-4 h-4" /> Explore
         </button>
 
         {/* Header */}

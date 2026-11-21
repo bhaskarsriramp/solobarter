@@ -72,7 +72,7 @@ function Monogram({ name, src, size = "w-10 h-10", dark = false }) {
 
 /* ───────────────────────── hero visuals ───────────────────────── */
 
-// Example only: shows what a match looks like before the visitor scans.
+// Example only: shows what offering and claiming look like before the visitor scans.
 function MatchPreview() {
   return (
     <figure className="deal">
@@ -144,7 +144,7 @@ function CreditFlow() {
           <h2 id="credits-title" className="mt-4 text-3xl font-semibold tracking-[-0.035em] sm:text-5xl">
             Value moves in a circle.
           </h2>
-          <p className="mt-3 text-lg text-neutral-500">Nobody needs a two-way match.</p>
+          <p className="mt-3 text-lg text-neutral-500">Nobody has to want your product back.</p>
         </div>
 
         {/* Steps */}
@@ -569,7 +569,7 @@ export default function Landing() {
         <div>
           <div className="inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full border border-neutral-200 text-[13px] text-neutral-600">
             <span className="px-2 py-0.5 rounded-full bg-brand-600 text-white text-[11px] font-medium">New</span>
-            The Credit Pool is live
+            For SaaS founders
           </div>
 
           <h1 className="mt-7 text-[44px] sm:text-6xl xl:text-[76px] leading-[1.02] font-semibold tracking-[-0.045em]">
@@ -622,7 +622,7 @@ export default function Landing() {
                 </>
               ) : (
                 <>
-                  Find my matches <ArrowRight className="w-4 h-4" />
+                  List my startup <ArrowRight className="w-4 h-4" />
                 </>
               )}
             </button>
@@ -714,7 +714,7 @@ export default function Landing() {
             onClick={focusStart}
             className="h-12 px-6 rounded-lg bg-white text-neutral-950 font-medium hover:bg-neutral-200 transition inline-flex items-center justify-center gap-2 shrink-0"
           >
-            Find my matches <ArrowRight className="w-4 h-4" />
+            List my startup <ArrowRight className="w-4 h-4" />
           </button>
         </div>
       </section>

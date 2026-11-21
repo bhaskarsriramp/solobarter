@@ -119,7 +119,7 @@ export default function Wallet({ setWalletBalance }) {
             </li>
           </ul>
           {credits?.paused && <p className="mt-4 text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2.5">Your seats are paused. Claim a tool to un-pause them.</p>}
-          <Link to="/matches" className="mt-6 inline-flex h-11 px-5 items-center rounded-lg bg-neutral-950 text-white text-sm font-medium hover:bg-neutral-800">
+          <Link to="/explore" className="mt-6 inline-flex h-11 px-5 items-center rounded-lg bg-neutral-950 text-white text-sm font-medium hover:bg-neutral-800">
             Find tools to claim
           </Link>
         </section>

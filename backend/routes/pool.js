@@ -13,6 +13,9 @@ import { addCredit, claimFeeCents, creditBalance, enrollment, isPaused, offersFo
 import { CURE_HOURS, REPORT_HOURS, hoursFromNow, settleClaim } from "../services/claims.js";
 import { notifyCodeReplaced, notifyCodeReported, notifySeatClaimed } from "../services/poolEmails.js";
 import { isHiddenStartup } from "../services/hidden.js";
+import { notifySeatsSubmitted } from "../services/seatEmails.js";
+import Want from "../models/Want.js";
+import { notifyWanted } from "../services/poolEmails.js";
 
 const router = express.Router();
 
@@ -56,7 +59,9 @@ const seatView = (s) => ({
 router.get("/me", async (req, res) => {
   try {
     const summary = await poolSummary(req.startup._id);
-    return res.json({ ...summary, verified: !!req.startup.verified, plans: swapPlans(req.startup), maxMonths: MAX_MONTHS });
+    const planManual = (req.startup.plans || []).some((p) => p.manual);
+    const wantCount = await Want.countDocuments({ startupId: req.startup._id });
+    return res.json({ ...summary, verified: !!req.startup.verified, plans: swapPlans(req.startup), planManual, wantCount, maxMonths: MAX_MONTHS });
   } catch (err) {
     console.error("[pool] /me error:", err);
     return res.status(500).json({ error: "Failed to load your pool status" });
@@ -134,10 +139,72 @@ router.post("/seats", async (req, res) => {
       status: "pending",
     }));
     const created = await Seat.insertMany(docs);
+
+    const manualNames = new Set((me.plans || []).filter((p) => p.manual).map((p) => p.name));
+    const pendingTotal = await Seat.countDocuments({ startupId: me._id, status: "pending" });
+    notifySeatsSubmitted({ startup: me, seats: created, manualPlan: created.some((x) => manualNames.has(x.plan.name)), pendingTotal });
+
     return res.json({ ok: true, added: created.length, seats: created.map(seatView) });
   } catch (err) {
     console.error("[pool] /seats error:", err);
     return res.status(500).json({ error: "Failed to add seats" });
+  }
+});
+
+/**
+ * POST /api/pool/plan { name, monthlyPrice, currency }: for founders whose paid plan we
+ * couldn't read from their website. Saved as a founder-entered plan; the admin confirms the
+ * price while reviewing the first seats.
+ */
+router.post("/plan", async (req, res) => {
+  try {
+    const me = req.startup;
+    if (!me.verified) return res.status(403).json({ error: "Verify your work email first." });
+    if (swapPlans(me).length) return res.status(400).json({ error: "Your plans were read from your website already." });
+    const name = String(req.body.name || "").trim().slice(0, 40);
+    const monthlyPrice = Math.round(Number(req.body.monthlyPrice) * 100) / 100;
+    const currency = ["USD", "INR", "EUR", "GBP"].includes(req.body.currency) ? req.body.currency : "USD";
+    if (!name) return res.status(400).json({ error: "Give the plan a name, like Pro." });
+    if (!(monthlyPrice >= 1 && monthlyPrice <= 1000)) return res.status(400).json({ error: "Enter the monthly price, between 1 and 1000." });
+    me.plans = [...(me.plans || []).filter((p) => !(Number(p.monthlyPrice) > 0)), { name, monthlyPrice, currency, period: "month", manual: true, features: [] }];
+    await me.save();
+    return res.json({ ok: true, plans: swapPlans(me) });
+  } catch (err) {
+    console.error("[pool] /plan error:", err);
+    return res.status(500).json({ error: "Failed to save the plan" });
+  }
+});
+
+/**
+ * POST /api/pool/want/:startupId: "I want this" on a startup with no seats yet.
+ * Only founders who offer seats themselves can ask. The owner is emailed with the count.
+ */
+router.post("/want/:startupId", async (req, res) => {
+  try {
+    const me = req.startup;
+    if (!me.verified || !(await enrollment(me._id)).enrolled) return res.status(403).json({ error: "Offer a seat first.", code: "not_enrolled" });
+    if (String(req.params.startupId) === String(me._id)) return res.status(400).json({ error: "That's your own startup." });
+    const target = await Startup.findOne({ _id: req.params.startupId, status: "active" }).catch(() => null);
+    if (!target || (await isHiddenStartup(target._id))) return res.status(404).json({ error: "Startup not found." });
+
+    const r = await Want.updateOne({ startupId: target._id, by: me._id }, { $setOnInsert: { startupId: target._id, by: me._id } }, { upsert: true });
+    const wantCount = await Want.countDocuments({ startupId: target._id });
+    if (r.upsertedCount) notifyWanted(target, me, wantCount);
+    return res.json({ ok: true, wantCount, wantedByMe: true });
+  } catch (err) {
+    console.error("[pool] /want error:", err);
+    return res.status(500).json({ error: "Failed to save" });
+  }
+});
+
+/** DELETE /api/pool/want/:startupId: take it back. */
+router.delete("/want/:startupId", async (req, res) => {
+  try {
+    await Want.deleteOne({ startupId: req.params.startupId, by: req.startup._id }).catch(() => {});
+    const wantCount = await Want.countDocuments({ startupId: req.params.startupId }).catch(() => 0);
+    return res.json({ ok: true, wantCount, wantedByMe: false });
+  } catch (err) {
+    return res.status(500).json({ error: "Failed to save" });
   }
 });
 
@@ -159,6 +226,9 @@ router.delete("/seats/:id", async (req, res) => {
 /** GET /api/pool/offers/:startupId: what can be claimed from a startup, plus what it would cost me. */
 router.get("/offers/:startupId", async (req, res) => {
   try {
+    if (!req.startup.verified || !(await enrollment(req.startup._id)).enrolled) {
+      return res.status(403).json({ error: "Offer a seat to see seats and prices.", code: "not_enrolled" });
+    }
     const giver = await Startup.findOne({ _id: req.params.startupId, status: "active" }).lean().catch(() => null);
     if (!giver || (await isHiddenStartup(giver._id))) return res.status(404).json({ error: "Startup not found." });
     const [offers, giverBalance, summary] = await Promise.all([offersFor([giver._id]), creditBalance(giver._id), poolSummary(req.startup._id)]);

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowRight, Check, Clock, Coins, Layers, Loader2, Plus, Trash2, X } from "lucide-react";
-import { Badge, SEAT_STATUS, creditText, monthsText } from "../components/pool";
+import { ArrowRight, Check, Clock, Coins, Heart, Layers, Loader2, Plus, ShieldCheck, Trash2, X } from "lucide-react";
+import { Badge, SEAT_STATUS, Sheet, creditText, monthsText } from "../components/pool";
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
 
@@ -31,6 +31,32 @@ export default function Seats({ startup, pool, refreshPool }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [added, setAdded] = useState(0);
+  const [doneOpen, setDoneOpen] = useState(false); // "seats submitted" dialog
+  const [manual, setManual] = useState({ name: "Pro", monthlyPrice: "", currency: "USD" });
+  const [manualBusy, setManualBusy] = useState(false);
+  const [manualError, setManualError] = useState("");
+
+  // For founders whose paid plan we couldn't read: save the plan they type in.
+  const saveManualPlan = async (e) => {
+    e.preventDefault();
+    setManualBusy(true);
+    setManualError("");
+    try {
+      const r = await fetch("/api/pool/plan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(manual),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || "Couldn't save the plan.");
+      setPlanName(d.plans?.[0]?.name || "");
+      await load();
+    } catch (err) {
+      setManualError(err.message);
+    } finally {
+      setManualBusy(false);
+    }
+  };
 
   const load = async () => {
     try {
@@ -82,6 +108,7 @@ export default function Seats({ startup, pool, refreshPool }) {
       const d = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(d.error || "Couldn't add these seats.");
       setAdded(d.added);
+      setDoneOpen(true);
       setStaged([]);
       await load();
       refreshPool?.();
@@ -137,6 +164,11 @@ export default function Seats({ startup, pool, refreshPool }) {
             <span className="font-semibold text-neutral-950 tabular-nums">{counts[k] || 0}</span> {label}
           </span>
         ))}
+        {me?.wantCount > 0 && (
+          <span className="px-3 py-1.5 rounded-full border border-rose-200 bg-rose-50 text-rose-700 inline-flex items-center gap-1.5">
+            <Heart className="w-3.5 h-3.5 fill-current" /> {me.wantCount} {me.wantCount === 1 ? "founder wants" : "founders want"} your seats
+          </span>
+        )}
         {pool?.paused && (
           <span className="px-3 py-1.5 rounded-full border border-amber-200 bg-amber-50 text-amber-900">
             Paused: your balance reached {creditText(pool.ceilingCents)}. Spend credits to un-pause.
@@ -154,9 +186,53 @@ export default function Seats({ startup, pool, refreshPool }) {
               Sign in with your email at @{startup?.domain} to offer seats.
             </p>
           ) : noPlans ? (
-            <p className="mt-3 text-sm text-neutral-600 bg-neutral-50 border border-neutral-200 rounded-lg px-3 py-2.5">
-              We couldn't read a paid plan on your website, so there's nothing to price seats with yet. Contact us and we'll add it.
-            </p>
+            <div className="mt-4">
+              <p className="text-sm text-neutral-600 leading-relaxed">
+                We couldn't read a paid plan on your website. Add the plan you'll offer seats for; we'll confirm the price when we verify your codes.
+              </p>
+              <div className="mt-4 grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_120px_96px] gap-3">
+                <label className="block">
+                  <span className="text-sm font-medium">Plan name</span>
+                  <input
+                    value={manual.name}
+                    onChange={(e) => setManual({ ...manual, name: e.target.value })}
+                    placeholder="Pro"
+                    className="mt-1.5 w-full h-11 rounded-lg border border-neutral-300 bg-white px-3 text-sm focus:border-neutral-950 outline-none"
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-sm font-medium">Monthly price</span>
+                  <input
+                    value={manual.monthlyPrice}
+                    onChange={(e) => setManual({ ...manual, monthlyPrice: e.target.value })}
+                    inputMode="decimal"
+                    placeholder="29"
+                    className="mt-1.5 w-full h-11 rounded-lg border border-neutral-300 bg-white px-3 text-sm focus:border-neutral-950 outline-none"
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-sm font-medium">Currency</span>
+                  <select
+                    value={manual.currency}
+                    onChange={(e) => setManual({ ...manual, currency: e.target.value })}
+                    className="mt-1.5 w-full h-11 rounded-lg border border-neutral-300 bg-white px-2.5 text-sm focus:border-neutral-950 outline-none"
+                  >
+                    {["USD", "INR", "EUR", "GBP"].map((c) => (
+                      <option key={c}>{c}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              {manualError && <p className="mt-3 text-sm text-red-600">{manualError}</p>}
+              <button
+                type="button"
+                onClick={saveManualPlan}
+                disabled={manualBusy || !manual.name.trim() || !manual.monthlyPrice}
+                className="mt-4 h-11 px-5 rounded-lg bg-neutral-950 text-white text-sm font-medium hover:bg-neutral-800 inline-flex items-center gap-2 disabled:bg-neutral-200 disabled:text-neutral-400"
+              >
+                {manualBusy && <Loader2 className="w-4 h-4 animate-spin" />} Save plan and add seats
+              </button>
+            </div>
           ) : (
             <>
               <div className="mt-5 grid sm:grid-cols-2 gap-4">
@@ -265,11 +341,13 @@ export default function Seats({ startup, pool, refreshPool }) {
               </div>
 
               {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
-              {added > 0 && (
-                <p className="mt-3 text-sm text-emerald-700 inline-flex items-center gap-1.5">
-                  <Check className="w-4 h-4" /> {added} {added === 1 ? "seat" : "seats"} sent for review. We'll email you when they're live.
-                </p>
-              )}
+              <div className="mt-4 flex gap-2.5 rounded-xl border border-emerald-100 bg-emerald-50/60 px-3.5 py-3 text-[13px] leading-relaxed text-emerald-900">
+                <ShieldCheck className="w-4 h-4 mt-0.5 shrink-0" />
+                <span>
+                  We verify each code by hand and <strong className="font-semibold">never redeem or use it ourselves</strong>. Once confirmed, your seats
+                  become visible to founders, usually within 4 hours.
+                </span>
+              </div>
 
               <button
                 type="submit"
@@ -279,7 +357,7 @@ export default function Seats({ startup, pool, refreshPool }) {
                 {busy && <Loader2 className="w-4 h-4 animate-spin" />} {staged.length > 1 ? "Submit seats for review" : "Submit seat for review"}
               </button>
               <p className="mt-3 text-xs text-neutral-500 leading-relaxed">
-                We check each code in your billing tool without redeeming it, usually within a day. Offer about as many seats as you'd like to spend on other tools.
+                Codes are stored encrypted and shown only to the founder who claims them. Offer about as many seats as you'd like to spend on other tools.
               </p>
             </>
           )}
@@ -292,7 +370,7 @@ export default function Seats({ startup, pool, refreshPool }) {
             <ol className="mt-4 space-y-3.5 text-sm text-neutral-700">
               {[
                 [Layers, "Add codes", "One code per seat, any length from 1 to 12 months."],
-                [Clock, "We review them", "Live seats show on your card for every founder."],
+                [Clock, "We verify them by hand", "Without redeeming them, usually within 4 hours. Then they show on your card for every founder."],
                 [Coins, "Earn credits", "When a founder confirms your code works (or after 48 hours), the seat's value lands in your credits."],
                 [ArrowRight, "Spend on any tool", `Claim other startups with your credits. You can start before you earn, down to ${creditText(pool?.floorCents ?? -20000)}.`],
               ].map(([Icon, t, b]) => (
@@ -307,7 +385,7 @@ export default function Seats({ startup, pool, refreshPool }) {
               ))}
             </ol>
             {welcome && (
-              <button onClick={() => navigate("/matches")} className="mt-5 text-sm text-neutral-500 underline underline-offset-2 hover:text-neutral-950">
+              <button onClick={() => navigate("/explore")} className="mt-5 text-sm text-neutral-500 underline underline-offset-2 hover:text-neutral-950">
                 Skip for now and look around
               </button>
             )}
@@ -347,6 +425,32 @@ export default function Seats({ startup, pool, refreshPool }) {
           </section>
         </div>
       </div>
+      <Sheet open={doneOpen} onClose={() => setDoneOpen(false)} label="Seats submitted">
+        <div className="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+          <Check className="w-5 h-5" strokeWidth={2.5} />
+        </div>
+        <h2 className="mt-4 text-xl font-semibold tracking-tight">
+          {added} {added === 1 ? "seat" : "seats"} submitted
+        </h2>
+        <p className="mt-2 text-[15px] leading-relaxed text-neutral-600">
+          We'll verify {added === 1 ? "your code" : "each code"} by hand to confirm it gives the plan and length you chose. We never redeem or use
+          your codes ourselves.
+        </p>
+        <ul className="mt-5 space-y-3 text-sm text-neutral-700">
+          {[
+            [Clock, "Usually live within 4 hours. We'll email you as soon as they are."],
+            [Layers, "Once confirmed, your seats become visible to every founder on SoloSaaS."],
+            [Coins, "Then you can claim any tool with credits, even before anyone claims yours."],
+          ].map(([Icon, t]) => (
+            <li key={t} className="flex gap-2.5">
+              <Icon className="w-4 h-4 mt-0.5 shrink-0 text-neutral-500" /> {t}
+            </li>
+          ))}
+        </ul>
+        <button onClick={() => setDoneOpen(false)} className="mt-6 w-full h-11 rounded-lg bg-neutral-950 text-white text-sm font-medium hover:bg-neutral-800">
+          Got it
+        </button>
+      </Sheet>
     </div>
   );
 }

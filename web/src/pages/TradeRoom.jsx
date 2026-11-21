@@ -367,7 +367,7 @@ export default function TradeRoom({ startup }) {
             <div>
               <h2 className="text-lg font-semibold">This swap is closed</h2>
               <p className="mt-1.5 text-sm text-neutral-500">No codes were shared. You can propose a new swap from your matches.</p>
-              <Link to="/matches" className="mt-5 inline-flex h-10 px-4 items-center rounded-lg border border-neutral-300 text-sm hover:bg-neutral-50">See matches</Link>
+              <Link to="/explore" className="mt-5 inline-flex h-10 px-4 items-center rounded-lg border border-neutral-300 text-sm hover:bg-neutral-50">Explore tools</Link>
             </div>
           )}
 

@@ -82,6 +82,17 @@ const config = {
   },
 
   // Swap-proposal emails go out from their own mailbox (same Zoho server).
+  // Seat confirmations to founders ("we got your seats", "your seats were reviewed") come from
+  // their own mailbox. Without CONFIRMATION_MAIL_PASS they fall back to the default sender.
+  confirmationMail: {
+    user: optional("CONFIRMATION_MAIL_USER", "confirmation@solosaas.co"),
+    pass: optional("CONFIRMATION_MAIL_PASS"),
+    from: optional("CONFIRMATION_MAIL_FROM", "SoloSaaS <confirmation@solosaas.co>"),
+  },
+
+  // Where "new seats to review" alerts go.
+  adminAlertEmail: optional("ADMIN_ALERT_EMAIL", "hi@solosaas.co"),
+
   proposalsMail: {
     user: optional("PROPOSALS_MAIL_USER"),
     pass: optional("PROPOSALS_MAIL_PASS"),

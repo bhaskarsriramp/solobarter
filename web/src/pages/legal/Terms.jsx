@@ -26,7 +26,7 @@ export default function Terms() {
         <P>
           {BRAND} is a marketplace where SaaS founders offer <B>seats</B> of their own product (coupon codes or invite links for a paid plan) and{" "}
           <B>claim</B> seats of other founders' products using <B>credits</B>. You earn credits when another founder claims one of your seats, and spend
-          them on any tool listed here. Nobody needs a two-way match.
+          them on any tool listed here. Nobody has to want your product back.
         </P>
         <Callout>
           <B>{BRAND} connects founders; it does not run their products.</B> The product behind a seat is provided by the founder who offered it, under

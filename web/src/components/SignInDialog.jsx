@@ -63,7 +63,7 @@ export default function SignInDialog({ open, onClose, onSuccess }) {
 
         <LogoMark className="w-8 h-8 text-neutral-950" />
         <h2 className="mt-4 text-xl font-semibold tracking-tight">Welcome back</h2>
-        <p className="mt-1 text-sm text-neutral-500">Sign in to see your matches and proposals.</p>
+        <p className="mt-1 text-sm text-neutral-500">Sign in to explore tools and manage your seats.</p>
 
         <form onSubmit={submit} className="mt-6 space-y-3">
           <input

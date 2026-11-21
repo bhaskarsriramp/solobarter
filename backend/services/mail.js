@@ -15,6 +15,11 @@ const SENDERS = {
     pass: () => config.proposalsMail.pass,
     from: config.proposalsMail.from || (config.proposalsMail.user ? `SoloSaaS <${config.proposalsMail.user}>` : null),
   },
+  confirmation: {
+    user: config.confirmationMail.user,
+    pass: () => config.confirmationMail.pass,
+    from: config.confirmationMail.from,
+  },
 };
 const transports = {};
 
@@ -22,6 +27,8 @@ function getSender(name) {
   const s = SENDERS[name] || SENDERS.default;
   if (transports[name]) return { tp: transports[name], from: s.from };
   const pass = s.pass();
+  // A mailbox whose password isn't set yet sends through the default one rather than not at all.
+  if ((!pass || !s.user) && name !== "default") return getSender("default");
   if (!pass || !s.user) return { tp: null, from: s.from || FROM };
   transports[name] = nodemailer.createTransport({
     host: HOST,

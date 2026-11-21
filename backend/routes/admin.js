@@ -12,7 +12,7 @@ import Claim from "../models/Claim.js";
 import CreditTxn from "../models/CreditTxn.js";
 import { decryptCode } from "../services/crypto.js";
 import { addCredit, creditBalance } from "../services/credits.js";
-import { notifySeatsReviewed } from "../services/poolEmails.js";
+import { notifySeatsReviewed } from "../services/seatEmails.js";
 
 const router = express.Router();
 
@@ -106,12 +106,13 @@ router.post("/ban", requireAuth, requireAdmin, async (req, res) => {
 router.get("/seats", requireAuth, requireAdmin, async (req, res) => {
   try {
     const status = ["pending", "approved", "rejected", "claimed"].includes(req.query.status) ? req.query.status : "pending";
-    const seats = await Seat.find({ status }).sort({ createdAt: 1 }).limit(500).populate("startupId", "name domain logoUrl website quality stats").lean();
+    const seats = await Seat.find({ status }).sort({ createdAt: 1 }).limit(500).populate("startupId", "name domain logoUrl website quality stats plans").lean();
     return res.json(
       seats.map((s) => ({
         _id: s._id,
         startup: s.startupId,
         plan: s.plan,
+        planManual: !!(s.startupId?.plans || []).find((p) => p.name === s.plan?.name && p.manual),
         months: s.months,
         valueCents: s.valueCents,
         code: decryptCode(s),
@@ -134,24 +135,25 @@ router.post("/seats/review", requireAuth, requireAdmin, async (req, res) => {
     const reason = String(req.body.reason || "").slice(0, 200);
     const now = new Date();
 
-    // Count per startup before updating, so each founder gets one email.
-    const touched = await Seat.find({ _id: { $in: [...approve, ...reject] }, status: "pending" }).select("_id startupId").lean();
+    // Group per startup before updating, so each founder gets one email listing every seat.
+    const rejectReason = reason || "Code couldn't be verified";
+    const touched = await Seat.find({ _id: { $in: [...approve, ...reject] }, status: "pending" }).select("_id startupId plan months valueCents hint").lean();
     const approveSet = new Set(approve.map(String));
     const perStartup = new Map();
     for (const s of touched) {
       const k = String(s.startupId);
-      const e = perStartup.get(k) || { approved: 0, rejected: 0 };
-      approveSet.has(String(s._id)) ? e.approved++ : e.rejected++;
+      const e = perStartup.get(k) || { approved: [], rejected: [] };
+      approveSet.has(String(s._id)) ? e.approved.push(s) : e.rejected.push({ ...s, rejectReason });
       perStartup.set(k, e);
     }
 
     await Seat.updateMany({ _id: { $in: approve }, status: "pending" }, { $set: { status: "approved", reviewedAt: now, rejectReason: "" } });
-    await Seat.updateMany({ _id: { $in: reject }, status: "pending" }, { $set: { status: "rejected", reviewedAt: now, rejectReason: reason || "Code couldn't be verified" } });
+    await Seat.updateMany({ _id: { $in: reject }, status: "pending" }, { $set: { status: "rejected", reviewedAt: now, rejectReason } });
 
     const startups = await Startup.find({ _id: { $in: [...perStartup.keys()] } }).select("name").lean();
     for (const s of startups) {
       const e = perStartup.get(String(s._id));
-      notifySeatsReviewed(s._id, s.name, e.approved, e.rejected, reason);
+      notifySeatsReviewed({ startup: s, approved: e.approved, rejected: e.rejected });
     }
     return res.json({ ok: true, approved: approve.length, rejected: reject.length });
   } catch (err) {

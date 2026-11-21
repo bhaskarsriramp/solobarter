@@ -224,7 +224,7 @@ export default function ProfileDialog({ open, profile, onClose, onSubmit, submit
               </div>
               <div>
                 <div className="text-sm font-medium">You need</div>
-                <p className="text-xs text-neutral-500 mt-0.5 mb-3">We match you with startups that make these.</p>
+                <p className="text-xs text-neutral-500 mt-0.5 mb-3">We'll show you startups that make these first.</p>
                 <ChipPicker value={needs} onChange={setNeeds} max={4} exclude={offers} />
               </div>
             </div>

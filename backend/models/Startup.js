@@ -47,6 +47,7 @@ const StartupSchema = new Schema(
         monthlyPrice: { type: Number, default: null },
         currency: { type: String, default: "USD" },
         highlighted: { type: Boolean, default: false },
+        manual: { type: Boolean, default: false }, // typed in by the founder because none could be read from the site
         features: [{ type: String }],
       },
     ],

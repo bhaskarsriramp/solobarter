@@ -31,8 +31,8 @@ export default function Verify({ onLoginSuccess }) {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "This link didn't work.");
       onLoginSuccess?.(data.user, data.startup, data.walletBalance);
-      // Straight to matches: seeing tools they could claim is what makes founders offer their own seats.
-      navigate("/matches", { replace: true });
+      // Straight to Explore: seeing tools they could claim is what makes founders offer their own seats.
+      navigate("/explore", { replace: true });
     } catch (err) {
       setError(err.message);
     } finally {

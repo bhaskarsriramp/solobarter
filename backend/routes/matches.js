@@ -5,18 +5,60 @@ import Trade from "../models/Trade.js";
 import { requireAuth } from "./auth.js";
 import { rescoreStartupMatches } from "../services/match.js";
 import { swapPlans, durationsFor } from "../services/plans.js";
-import { poolInfoFor } from "../services/credits.js";
+import { enrollment, poolInfoFor } from "../services/credits.js";
+import Want from "../models/Want.js";
 import { hiddenStartupIds } from "../services/hidden.js";
 
 /**
- * Attach Credit Pool info (seats left, cheapest offer, paused) to each card's partner, and
- * keep only startups with at least one seat that can be claimed right now: a startup with no
- * live seats (or paused at the credit ceiling) is no use to the founder browsing.
+ * Attach Credit Pool info to each card, shaped by who is looking.
+ *
+ * - A founder who hasn't got an approved seat yet sees every startup that has joined, locked:
+ *   seat counts only. Plans, lengths, features and prices are removed here on the server, so
+ *   the blur on the card can't be read around. Cards with live seats come first.
+ * - An enrolled founder sees startups with claimable seats, plus (where comingSoon is asked
+ *   for) startups that haven't offered seats yet, with how many founders want them.
+ * Startups paused at the credit ceiling are left out for everyone.
  */
-async function withPool(cards) {
-  const info = await poolInfoFor(cards.map((c) => c.partner._id));
-  for (const c of cards) c.partner.pool = info.get(String(c.partner._id)) || { seatsLeft: 0, offers: [], fromCents: null, paused: false };
-  return cards.filter((c) => c.partner.pool.seatsLeft > 0);
+async function withPool(cards, viewer, { comingSoon = false } = {}) {
+  const ids = cards.map((c) => c.partner._id);
+  const [info, wantRows, mine] = await Promise.all([
+    poolInfoFor(ids),
+    Want.aggregate([{ $match: { startupId: { $in: ids } } }, { $group: { _id: "$startupId", n: { $sum: 1 } } }]),
+    viewer.id ? Want.find({ by: viewer.id, startupId: { $in: ids } }).select("startupId").lean() : [],
+  ]);
+  const wants = new Map(wantRows.map((r) => [String(r._id), r.n]));
+  const wantedByMe = new Set(mine.map((w) => String(w.startupId)));
+
+  const out = [];
+  for (const c of cards) {
+    const id = String(c.partner._id);
+    const p = info.get(id) || { seatsLeft: 0, offers: [], fromCents: null, paused: false };
+    if (p.paused) continue;
+    const soon = p.seatsLeft === 0;
+
+    if (!viewer.enrolled) {
+      c.partner.pool = { locked: true, seatsLeft: p.seatsLeft, comingSoon: soon };
+      delete c.partner.features;
+      delete c.partner.planFeatures;
+      delete c.partner.fromPrice;
+      delete c.partner.planCount;
+      out.push(c);
+      continue;
+    }
+    if (soon && !comingSoon) continue;
+    c.partner.pool = soon ? { comingSoon: true, seatsLeft: 0, offers: [], wantCount: wants.get(id) || 0, wantedByMe: wantedByMe.has(id) } : p;
+    out.push(c);
+  }
+  // Claimable first, "coming soon" after (stable, so each list keeps its own order otherwise).
+  return out.sort((a, b) => Number(a.partner.pool.seatsLeft === 0) - Number(b.partner.pool.seatsLeft === 0));
+}
+
+/** Who is browsing: can they see seat details yet? */
+async function viewerOf(startupId) {
+  if (!startupId) return { id: null, enrolled: false };
+  const s = await Startup.findById(startupId).select("verified").lean();
+  const e = await enrollment(startupId);
+  return { id: startupId, enrolled: !!s?.verified && e.enrolled };
 }
 
 const router = express.Router();
@@ -147,7 +189,7 @@ router.get("/", requireAuth, async (req, res) => {
         };
       });
 
-    return res.json(await withPool(cards));
+    return res.json(await withPool(cards, await viewerOf(startupId)));
   } catch (err) {
     console.error("[matches] / error:", err);
     return res.status(500).json({ error: "Failed to load matches" });
@@ -183,7 +225,7 @@ router.get("/discover", requireAuth, async (req, res) => {
       .limit(300)
       .lean();
 
-    const cards = await withPool(list.map((s) => discoverCard(me, s)));
+    const cards = await withPool(list.map((s) => discoverCard(me, s)), await viewerOf(me._id), { comingSoon: true });
     return res.json({ recent: cards.slice(0, 24), all: [...cards].sort((a, b) => a.partner.name.localeCompare(b.partner.name)) });
   } catch (err) {
     console.error("[matches] /discover error:", err);

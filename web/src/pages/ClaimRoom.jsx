@@ -215,7 +215,7 @@ export default function ClaimRoom({ refreshPool }) {
           )}
           {c.state === "done" && (
             <p className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3.5 text-sm text-emerald-900">
-              +{creditText(c.valueCents)} credits landed. <Link to="/matches" className="underline underline-offset-2">Spend them on a tool</Link>.
+              +{creditText(c.valueCents)} credits landed. <Link to="/explore" className="underline underline-offset-2">Spend them on a tool</Link>.
             </p>
           )}
           {c.state === "refunded" && (

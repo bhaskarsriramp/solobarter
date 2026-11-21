@@ -126,8 +126,8 @@ export default function Navbar({ user, startup, pool, onLogout, onLoginSuccess, 
                   <Shield className="w-4 h-4" /> Admin
                 </Link>
               )}
-              <Link to="/matches" className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition hover:bg-neutral-100 ${at("/matches") ? "bg-neutral-100" : ""}`}>
-                <LayoutGrid className="w-4 h-4" /> Matches
+              <Link to="/explore" className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition hover:bg-neutral-100 ${at("/explore") ? "bg-neutral-100" : ""}`}>
+                <LayoutGrid className="w-4 h-4" /> Explore
               </Link>
               <Link to="/seats" className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition hover:bg-neutral-100 ${at("/seats") ? "bg-neutral-100" : ""}`}>
                 <Layers className="w-4 h-4" /> Your seats
@@ -163,7 +163,7 @@ export default function Navbar({ user, startup, pool, onLogout, onLoginSuccess, 
                 Sign in
               </button>
               <a href="/#start" onClick={goStart} className="px-4 py-2 rounded-lg font-medium transition bg-brand-600 text-white hover:bg-brand-700">
-                Get matched
+                Get started
               </a>
             </div>
           )}
@@ -215,7 +215,7 @@ export default function Navbar({ user, startup, pool, onLogout, onLoginSuccess, 
               </div>
             </div>
             <div className="flex-1 overflow-y-auto p-3 space-y-1">
-              <DrawerItem to="/matches" icon={LayoutGrid} label="Matches" active={at("/matches")} onClick={close} />
+              <DrawerItem to="/explore" icon={LayoutGrid} label="Explore" active={at("/explore")} onClick={close} />
               <DrawerItem to="/seats" icon={Layers} label="Your seats" active={at("/seats")} onClick={close} />
               <DrawerItem to="/claims" icon={Ticket} label="Claims" active={at("/claims")} onClick={close} />
               <DrawerItem
@@ -244,7 +244,7 @@ export default function Navbar({ user, startup, pool, onLogout, onLoginSuccess, 
           <>
             <div className="p-4 border-t border-neutral-100 space-y-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
               <a href="/#start" onClick={goStart} className="w-full h-12 rounded-xl bg-brand-600 text-white text-[15px] font-medium inline-flex items-center justify-center gap-2">
-                Get matched <ArrowRight className="w-4 h-4" />
+                Get started <ArrowRight className="w-4 h-4" />
               </a>
               <button
                 onClick={() => {
@@ -266,7 +266,7 @@ export default function Navbar({ user, startup, pool, onLogout, onLoginSuccess, 
         onSuccess={(u, s, b) => {
           setSignInOpen(false);
           onLoginSuccess?.(u, s, b);
-          navigate("/matches");
+          navigate("/explore");
         }}
       />
     </>

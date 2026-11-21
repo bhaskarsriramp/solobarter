@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowRight, ArrowUpRight, BadgeCheck, Check, ChevronDown, ChevronLeft, ChevronRight, Ticket } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BadgeCheck, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Heart, Loader2, Lock, Plus, Ticket } from "lucide-react";
 import { StartupLogo } from "../components/trade";
-import { ClaimDialog, creditText } from "../components/pool";
+import { Badge, ClaimDialog, SEAT_STATUS, Sheet, creditText } from "../components/pool";
 
 function fmtMonthly(p) {
   if (!p?.monthly) return null;
@@ -90,13 +90,214 @@ const CARD_BG = {
  * A startup card built around what the founder would get: the seat (plan + length), that
  * plan's top features, the price in credits and seats left. Several seat types → a dropdown.
  */
-function MatchCard({ m, onClaim, canTrade, bg = "white" }) {
+function CardHead({ p, right }) {
+  return (
+    <header className="flex items-start gap-3.5">
+      <StartupLogo name={p.name} src={p.logoUrl} size="w-11 h-11" />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-1.5">
+          <h3 className="font-semibold text-[17px] tracking-tight truncate">{p.name}</h3>
+          {p.verified && <BadgeCheck className="w-4 h-4 shrink-0" aria-label="Verified founder" />}
+        </div>
+        <a href={p.website} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-xs text-neutral-500 hover:text-neutral-950">
+          {p.domain} <ArrowUpRight className="w-3 h-3" />
+        </a>
+      </div>
+      {right}
+    </header>
+  );
+}
+
+const BAR = "block rounded-md bg-neutral-300/90 blur-[3px]";
+
+/**
+ * Locked card, for a founder who hasn't got an approved seat yet. The server sends no plan,
+ * length, features or price for these, so the blurred bars are placeholders, not hidden text.
+ */
+function LockedCard({ p, bg, onUnlock }) {
+  const n = p.pool?.seatsLeft || 0;
+  return (
+    <article className={`h-full rounded-2xl border p-5 sm:p-6 flex flex-col transition ${CARD_BG[bg]}`}>
+      <CardHead p={p} />
+      {p.tagline && <p className="mt-4 text-[15px] leading-relaxed text-neutral-600 line-clamp-2">{p.tagline}</p>}
+      <div className="mt-5 relative rounded-xl bg-white border border-neutral-200 p-4 overflow-hidden">
+        <div aria-hidden="true">
+          <div className="text-xs text-neutral-500">You get</div>
+          <span className={`${BAR} mt-1.5 h-5 w-40`} />
+          <div className="mt-3.5 space-y-2.5">
+            {["w-44", "w-36", "w-48"].map((w) => (
+              <div key={w} className="flex items-center gap-2">
+                <span className={`${BAR} h-3.5 w-3.5`} />
+                <span className={`${BAR} h-3.5 ${w} max-w-[70%]`} />
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="absolute inset-0 flex items-center justify-center">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-neutral-950 text-white text-xs font-medium px-3 py-1.5 shadow-lg">
+            <Lock className="w-3.5 h-3.5" /> {n > 0 ? `${n} ${n === 1 ? "seat" : "seats"} on offer` : "Seats coming soon"}
+          </span>
+        </div>
+      </div>
+      <div className="flex-1" />
+      <footer className="mt-5 pt-5 border-t border-neutral-100 flex items-center gap-3">
+        <div className="mr-auto min-w-0">
+          <div className="flex items-center gap-1.5 text-sm">
+            <span className={`${BAR} h-4 w-10`} aria-hidden="true" />
+            <span className="text-neutral-500">credits</span>
+          </div>
+          <div className="mt-1 text-xs text-neutral-500">Offer a seat to see it</div>
+        </div>
+        <button
+          onClick={onUnlock}
+          className="h-10 px-4 rounded-lg bg-neutral-950 text-white text-sm font-medium hover:bg-neutral-800 transition inline-flex items-center gap-1.5 shrink-0"
+        >
+          <Lock className="w-4 h-4" /> Unlock
+        </button>
+      </footer>
+    </article>
+  );
+}
+
+/** A startup that joined but hasn't offered seats, seen by a founder who has. */
+function ComingSoonCard({ p, bg, onWant }) {
+  const [busy, setBusy] = useState(false);
+  const wanted = !!p.pool?.wantedByMe;
+  const count = p.pool?.wantCount || 0;
+  const features = p.features || [];
+  return (
+    <article className={`h-full rounded-2xl border p-5 sm:p-6 flex flex-col transition ${CARD_BG[bg]}`}>
+      <CardHead
+        p={p}
+        right={
+          <span className="shrink-0 inline-flex items-center gap-1 text-[11px] font-medium text-neutral-500 pt-1">
+            <Clock className="w-3.5 h-3.5" /> Just joined
+          </span>
+        }
+      />
+      {p.tagline && <p className="mt-4 text-[15px] leading-relaxed text-neutral-600 line-clamp-2">{p.tagline}</p>}
+      <div className="mt-5 rounded-xl bg-white border border-dashed border-neutral-300 p-4">
+        <div className="text-xs text-neutral-500">Seats coming soon</div>
+        {features.length > 0 && (
+          <ul className="mt-2 space-y-2 text-sm text-neutral-700">
+            {features.map((f) => (
+              <li key={f} className="flex gap-2">
+                <Check className="w-4 h-4 mt-0.5 shrink-0 text-emerald-600" strokeWidth={2.5} />
+                <span className="min-w-0">{f}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <div className="flex-1" />
+      <footer className="mt-5 pt-5 border-t border-neutral-100 flex items-center gap-3">
+        <div className="mr-auto min-w-0 text-xs text-neutral-500">
+          {count > 0 ? (
+            <>
+              <span className="font-semibold text-neutral-950">
+                {count} {count === 1 ? "founder" : "founders"}
+              </span>{" "}
+              {count === 1 ? "wants" : "want"} this
+            </>
+          ) : (
+            "Be the first to ask"
+          )}
+        </div>
+        <button
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            await onWant(p, !wanted);
+            setBusy(false);
+          }}
+          aria-pressed={wanted}
+          className={`h-10 px-4 rounded-lg text-sm font-medium transition inline-flex items-center gap-1.5 shrink-0 border ${
+            wanted ? "bg-rose-50 border-rose-200 text-rose-700" : "bg-white border-neutral-300 text-neutral-950 hover:border-neutral-950"
+          }`}
+        >
+          <Heart className={`w-4 h-4 ${wanted ? "fill-current" : ""}`} /> {wanted ? "Wanted" : "I want this"}
+        </button>
+      </footer>
+    </article>
+  );
+}
+
+/**
+ * Shown when a locked founder taps Unlock but has already submitted seats: what's in review,
+ * and what was turned down (with the reason), instead of sending them to add seats again.
+ */
+function UnlockStatusDialog({ open, onClose }) {
+  const navigate = useNavigate();
+  const [seats, setSeats] = useState(null);
+  useEffect(() => {
+    if (!open) return;
+    setSeats(null);
+    fetch("/api/pool/seats")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((d) => setSeats(Array.isArray(d) ? d : []))
+      .catch(() => setSeats([]));
+  }, [open]);
+  const pending = (seats || []).filter((s) => s.status === "pending");
+  const rejected = (seats || []).filter((s) => s.status === "rejected");
+  const go = () => {
+    onClose();
+    navigate("/seats");
+  };
+  return (
+    <Sheet open={open} onClose={onClose} label="Your seats">
+      <div className={`w-11 h-11 rounded-xl flex items-center justify-center ${pending.length ? "bg-amber-50 text-amber-700" : "bg-red-50 text-red-700"}`}>
+        {pending.length ? <Clock className="w-5 h-5" /> : <Lock className="w-5 h-5" />}
+      </div>
+      {!seats ? (
+        <div className="py-10 flex justify-center">
+          <Loader2 className="w-5 h-5 animate-spin text-neutral-400" />
+        </div>
+      ) : (
+        <>
+          <h2 className="mt-4 text-xl font-semibold tracking-tight">{pending.length ? "Your seats are being verified" : "Some codes need a fix"}</h2>
+          <p className="mt-2 text-[15px] leading-relaxed text-neutral-600">
+            {pending.length
+              ? "We're checking each code by hand, without redeeming it. Seats usually go live within 4 hours, and we'll email you as soon as they do. Everything here unlocks then."
+              : "We couldn't confirm these codes. Add a new code for each and we'll check it again."}
+          </p>
+          <ul className="mt-5 rounded-xl border border-neutral-200 divide-y divide-neutral-100">
+            {[...pending, ...rejected].map((s) => (
+              <li key={s._id} className="flex items-center gap-3 px-3.5 py-2.5">
+                <span className="font-mono-geist text-xs text-neutral-500 w-16 shrink-0">••••{s.hint}</span>
+                <span className="min-w-0 flex-1 text-sm">
+                  {s.plan?.name} · {monthsText(s.months)}
+                  {s.status === "rejected" && s.rejectReason && <span className="block text-xs text-red-600">{s.rejectReason}</span>}
+                </span>
+                <Badge status={s.status} map={SEAT_STATUS} />
+              </li>
+            ))}
+          </ul>
+          <div className="mt-6 flex flex-col sm:flex-row gap-2">
+            <button onClick={rejected.length ? go : onClose} className="h-11 flex-1 rounded-lg bg-neutral-950 text-white text-sm font-medium hover:bg-neutral-800">
+              {rejected.length ? "Fix my seats" : "Got it"}
+            </button>
+            {!rejected.length && (
+              <button onClick={go} className="h-11 flex-1 rounded-lg border border-neutral-300 text-sm font-medium hover:border-neutral-950">
+                Add more seats
+              </button>
+            )}
+          </div>
+        </>
+      )}
+    </Sheet>
+  );
+}
+
+function MatchCard({ m, onClaim, onUnlock, onWant, canTrade, bg = "white" }) {
   const p = m.partner;
   const from = fmtMonthly(p.fromPrice);
   const offers = p.pool?.offers || [];
   const [pick, setPick] = useState(0);
   const offer = offers[Math.min(pick, offers.length - 1)];
   const features = (offer && p.planFeatures?.[offer.planName]?.length ? p.planFeatures[offer.planName] : p.features) || [];
+
+  if (p.pool?.locked) return <LockedCard p={p} bg={bg} onUnlock={onUnlock} />;
+  if (p.pool?.comingSoon) return <ComingSoonCard p={p} bg={bg} onWant={onWant} />;
 
   return (
     <article className={`h-full rounded-2xl border p-5 sm:p-6 flex flex-col transition ${CARD_BG[bg]}`}>
@@ -394,6 +595,7 @@ export default function Matches({ startup, pool }) {
   const [discoverLoading, setDiscoverLoading] = useState(true);
   const [filter, setFilter] = useState("All");
   const [claiming, setClaiming] = useState(null); // { partner, offer } from the card's "Claim now"
+  const [statusOpen, setStatusOpen] = useState(false); // review status, for founders whose seats are submitted
 
   useEffect(() => {
     let alive = true;
@@ -420,14 +622,38 @@ export default function Matches({ startup, pool }) {
   const filters = ["All", ...myNeeds.filter((n) => matches.some((m) => (m.partner.offers || []).includes(n)))];
   const canTrade = !!startup?.verified;
 
+  // Founders without an approved seat see every card locked.
+  const locked = !!startup && !!pool && (!startup.verified || !pool.enrolled);
+  const submitted = (pool?.pending || 0) > 0 || (pool?.rejected || 0) > 0;
+  // Unlock: seats already submitted → show their review status; otherwise go add some.
+  const unlock = () => (startup?.verified && submitted ? setStatusOpen(true) : navigate("/seats"));
+
+  // "I want this": save it, then update that startup's card in every list.
+  const want = async (partner, on) => {
+    const r = await fetch(`/api/pool/want/${partner._id}`, { method: on ? "POST" : "DELETE" });
+    if (!r.ok) return;
+    const d = await r.json();
+    const patch = (list) => list.map((m) => (m.partner._id === partner._id ? { ...m, partner: { ...m.partner, pool: { ...m.partner.pool, wantCount: d.wantCount, wantedByMe: d.wantedByMe } } } : m));
+    setMatches(patch);
+    setDiscover((cur) => ({ recent: patch(cur.recent), all: patch(cur.all) }));
+  };
+
   const card = (bg) => (m) => (
-    <MatchCard key={m.matchId} m={m} bg={bg} canTrade={canTrade} onClaim={(partner, offer) => setClaiming({ partner, offer })} />
+    <MatchCard
+      key={m.matchId}
+      m={m}
+      bg={bg}
+      canTrade={canTrade}
+      onClaim={(partner, offer) => setClaiming({ partner, offer })}
+      onUnlock={unlock}
+      onWant={want}
+    />
   );
 
   if (!loading && !startup) {
     return (
       <div className="gutter py-10 sm:py-14 text-neutral-950">
-        <SectionHeader as="h1" title="Matches" subtitle="Startups whose product helps you, and who could use yours. Best fits first." />
+        <SectionHeader as="h1" title="Explore" subtitle="Tools from SaaS founders you can claim with credits." />
         <div className="mt-8 rounded-2xl border border-dashed border-neutral-300 px-6 py-16 text-center">
           <h2 className="text-lg font-semibold">Add your startup first</h2>
           <p className="mt-1.5 text-sm text-neutral-500">Paste your website and we'll build your profile.</p>
@@ -446,18 +672,25 @@ export default function Matches({ startup, pool }) {
           Sign up with your email at @{startup.domain} to offer seats and claim tools.
         </div>
       )}
-      {startup?.verified && pool && !pool.enrolled && (
-        <div className="mt-6 rounded-xl border border-brand-100 bg-brand-50 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
-          <p className="text-sm text-brand-900">
-            {pool.pending > 0
-              ? "Your seats are in review. You can claim tools as soon as one is approved."
-              : `Offer at least one seat of ${startup.name} to start claiming tools with credits.`}
-          </p>
+      {startup?.verified && locked && (
+        <div className="mt-6 rounded-2xl bg-neutral-950 text-white px-5 py-5 sm:px-6 flex flex-col sm:flex-row sm:items-center gap-4 justify-between">
+          <div className="min-w-0">
+            <div className="text-base sm:text-lg font-semibold">
+              {pool.pending > 0 ? "Your seats are being verified." : `Offer 1 seat of ${startup.name} to unlock prices and start claiming.`}
+            </div>
+            {pool.pending > 0 && <p className="mt-1 text-sm text-neutral-400">Usually live within 4 hours. Everything here unlocks then.</p>}
+          </div>
           <button
-            onClick={() => navigate("/seats")}
-            className="h-9 px-3.5 rounded-lg bg-neutral-950 text-white text-sm font-medium hover:bg-neutral-800 inline-flex items-center gap-1.5 shrink-0 self-start sm:self-auto"
+            onClick={unlock}
+            className="h-10 px-4 rounded-lg bg-white text-neutral-950 text-sm font-medium hover:bg-neutral-200 inline-flex items-center gap-1.5 shrink-0 self-start sm:self-auto"
           >
-            {pool.pending > 0 ? "View my seats" : "Offer my seats"} <ArrowRight className="w-4 h-4" />
+            {pool.pending > 0 ? (
+              <>View status</>
+            ) : (
+              <>
+                <Plus className="w-4 h-4" /> Offer a seat
+              </>
+            )}
           </button>
         </div>
       )}
@@ -488,8 +721,8 @@ export default function Matches({ startup, pool }) {
     <div className="gutter py-10 sm:py-14 text-neutral-950 space-y-16 sm:space-y-20">
       <CarouselSection
         as="h1"
-        title="Matches"
-        subtitle={`Startups whose product helps ${startup?.name || "you"}, and who could use yours. Best fits first.`}
+        title="Picked for you"
+        subtitle={`Tools picked for ${startup?.name || "you"}, best fits first.`}
         items={shown}
         renderCard={card("biscuit")}
         cols={cols}
@@ -499,7 +732,7 @@ export default function Matches({ startup, pool }) {
         resetKey={filter}
         empty={
           <div className="rounded-2xl border border-dashed border-neutral-300 px-6 py-16 text-center">
-            <h2 className="text-lg font-semibold">No matches yet</h2>
+            <h2 className="text-lg font-semibold">Nothing to claim yet</h2>
             <p className="mt-1.5 text-sm text-neutral-500 max-w-md mx-auto">New startups join every day. We'll email you when one needs what you make.</p>
           </div>
         }
@@ -520,6 +753,7 @@ export default function Matches({ startup, pool }) {
       {!discoverLoading && discover.all.length > 0 && <BrowseAll items={discover.all} renderCard={card("white")} cols={cols} />}
 
       <ClaimDialog partner={claiming?.partner} offer={claiming?.offer} pool={pool} onClose={() => setClaiming(null)} />
+      <UnlockStatusDialog open={statusOpen} onClose={() => setStatusOpen(false)} />
     </div>
   );
 }

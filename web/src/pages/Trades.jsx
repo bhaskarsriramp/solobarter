@@ -67,9 +67,9 @@ export default function Trades({ startup }) {
               <ArrowLeftRight className="w-4 h-4 text-neutral-500" />
             </div>
             <h2 className="mt-4 text-lg font-semibold">{tab === "active" ? "No swaps in progress" : "No past swaps yet"}</h2>
-            <p className="mt-1.5 text-sm text-neutral-500">Propose a swap from your matches to get started.</p>
-            <Link to="/matches" className="mt-5 inline-flex h-11 px-5 items-center rounded-lg bg-brand-600 text-white text-sm font-medium hover:bg-brand-700">
-              See matches
+            <p className="mt-1.5 text-sm text-neutral-500">Claim a tool with credits from Explore.</p>
+            <Link to="/explore" className="mt-5 inline-flex h-11 px-5 items-center rounded-lg bg-brand-600 text-white text-sm font-medium hover:bg-brand-700">
+              Explore tools
             </Link>
           </div>
         ) : (

@@ -130,7 +130,7 @@ export function notifyCreditsEarned(claim, giver, paused) {
           `A founder confirmed your ${giver.name} seat works. Spend your credits on any tool on SoloSaaS.`,
           paused ? `Your balance reached the ${credits(config.pool.ceilingCents)} limit, so your seats are paused until you spend some credits.` : null,
         ].filter(Boolean),
-        button: { label: "Find tools to claim", link: `${config.appUrl}/matches` },
+        button: { label: "Find tools to claim", link: `${config.appUrl}/explore` },
       },
       "pool_earned",
       claim._id
@@ -184,7 +184,7 @@ export function notifyRefunded(claim, claimer, giver) {
         eyebrow: "Refunded",
         heading: `Your ${credits(claim.valueCents)} credits are back`,
         paragraphs: [`${giver.name} didn't send a working code in time, so the claim was closed and your credits returned.`],
-        button: { label: "Find another tool", link: `${config.appUrl}/matches` },
+        button: { label: "Find another tool", link: `${config.appUrl}/explore` },
       },
       "pool_refunded",
       claim._id
@@ -205,10 +205,32 @@ export function notifySeatsReviewed(startupId, startupName, approved, rejected, 
           ok ? "Founders can now claim them, and you can claim other tools with credits." : null,
           rejected ? `${rejected} ${rejected === 1 ? "code was" : "codes were"} not accepted${reason ? `: ${reason}` : ""}. Add new ones from your seats page.` : null,
         ].filter(Boolean),
-        button: { label: ok ? "Find tools to claim" : "Fix my seats", link: `${config.appUrl}/${ok ? "matches" : "seats"}` },
+        button: { label: ok ? "Find tools to claim" : "Fix my seats", link: `${config.appUrl}/${ok ? "explore" : "seats"}` },
       },
       "pool_reviewed",
       startupId
+    )
+  );
+}
+
+/** A founder tapped "I want this" on a startup with no seats: tell its owner, with the running count. */
+export function notifyWanted(target, wanter, count) {
+  const others = count - 1;
+  return quiet(
+    send(
+      target._id,
+      count === 1 ? `${wanter.name} wants a seat of ${target.name}` : `${count} founders want a seat of ${target.name}`,
+      {
+        eyebrow: "Founders are waiting",
+        heading: count === 1 ? `${wanter.name} wants a seat of ${target.name}` : `${count} founders want a seat of ${target.name}`,
+        paragraphs: [
+          `${wanter.name}${others > 0 ? ` and ${others} other ${others === 1 ? "founder" : "founders"}` : ""} would like to claim ${target.name}, but you haven't offered any seats yet.`,
+          "Add a seat (a coupon code or invite link for your paid plan) and earn credits every time a founder claims it. You can spend them on any tool on SoloSaaS.",
+        ],
+        button: { label: "Offer a seat", link: `${config.appUrl}/seats` },
+      },
+      "pool_wanted",
+      target._id
     )
   );
 }

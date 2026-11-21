@@ -77,7 +77,7 @@ export default function Claims() {
             <h2 className="mt-4 text-lg font-semibold">{tab === "claimer" ? "No claims yet" : "None of your seats claimed yet"}</h2>
             <p className="mt-1.5 text-sm text-neutral-500">{tab === "claimer" ? "Claim a tool with credits from your matches." : "Live seats show on your card for every founder."}</p>
             <Link
-              to={tab === "claimer" ? "/matches" : "/seats"}
+              to={tab === "claimer" ? "/explore" : "/seats"}
               className="mt-5 inline-flex h-11 px-5 items-center rounded-lg bg-neutral-950 text-white text-sm font-medium hover:bg-neutral-800"
             >
               {tab === "claimer" ? "Find tools" : "Manage seats"}
