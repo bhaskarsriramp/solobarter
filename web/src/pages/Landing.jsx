@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
-import handshakeIcon from "../assets/handshake.svg";
 import "./landing.css";
 import ProfileDialog from "../components/ProfileDialog";
 import SignUpDialog from "../components/SignUpDialog";
@@ -317,7 +316,7 @@ export default function Landing() {
             </div>
             <h1 className="h1" style={{ margin: "26px 0 0", fontWeight: 600 }}>
               Turn your Pro plan into the tools you{" "}
-              <span style={{ whiteSpace: "nowrap" }}>need<span className="shake" aria-hidden="true"><img src={handshakeIcon} alt="" /></span></span>
+              <span style={{ whiteSpace: "nowrap" }}>need<span className="shake" aria-hidden="true"><img src="/logo.svg" alt="" /></span></span>
             </h1>
             <p style={{ margin: "22px 0 0", fontSize: 19, lineHeight: 1.6, color: "#525252", maxWidth: "30em" }}>
               Offer a few seats of your paid plan. Earn credits when founders claim them, and spend those credits on any tool listed here.
