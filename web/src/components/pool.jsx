@@ -435,7 +435,7 @@ function LifetimeCard({ offer, onBuy, busy, disabled }) {
         <span className="text-sm text-neutral-400">once</span>
       </div>
       <ul className="mt-5 lg:mt-7 space-y-2.5 lg:space-y-4 text-sm lg:text-base text-neutral-200">
-        {["No claim fees", `Up to ${offer.monthlyClaims} ZERO-FEE claims every month`, "Pay once, keep it for life", `Only for the first ${offer.total} supporters`].map((t) => (
+        {["No claim fees", `Up to ${offer.monthlyClaims} ZERO-FEE claims every month for LIFE`, "Pay once, keep it for life", `Only for the first ${offer.total} supporters`].map((t) => (
           <li key={t} className="flex gap-2.5">
             <Check className="w-4 h-4 mt-0.5 shrink-0 text-emerald-400" /> {t}
           </li>
