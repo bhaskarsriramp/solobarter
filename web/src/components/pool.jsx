@@ -347,7 +347,7 @@ export function ClaimDialog({ partner, offer: chosen, pool, onClose }) {
               </button>
               {fee?.reason === "first" && !overLimit && (
                 <p className="mt-3 text-sm leading-relaxed text-emerald-800">
-                  Your first claim is on us. After this, each claim has a 10% fee ({money(fee.currency === "INR" ? 470 : 5, fee.currency)} to {money(fee.currency === "INR" ? 1786 : 19, fee.currency)}){lifetime?.open ? ", or get Lifetime and skip fees." : "."}
+                  Your first claim is on us. After this, each claim has a 10% fee{lifetime?.open ? ", or get Lifetime and skip fees." : "."}
                 </p>
               )}
               {needPay && offer && (
