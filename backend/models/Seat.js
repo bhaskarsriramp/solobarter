@@ -31,6 +31,7 @@ const SeatSchema = new Schema(
     },
     rejectReason: { type: String, default: "" },
     reviewedAt: { type: Date, default: null },
+    withdrawnAt: { type: Date, default: null }, // when the founder cancelled it
     claimId: { type: Schema.Types.ObjectId, ref: "Claim", default: null },
   },
   { timestamps: true }

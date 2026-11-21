@@ -37,7 +37,8 @@ async function withPool(cards, viewer, { comingSoon = false } = {}) {
     const soon = p.seatsLeft === 0;
 
     if (!viewer.enrolled) {
-      c.partner.pool = { locked: true, seatsLeft: p.seatsLeft, comingSoon: soon };
+      c.partner.pool = { locked: true }; // nothing about the seats, not even how many
+      c._soon = soon;
       delete c.partner.features;
       delete c.partner.planFeatures;
       delete c.partner.fromPrice;
@@ -50,7 +51,10 @@ async function withPool(cards, viewer, { comingSoon = false } = {}) {
     out.push(c);
   }
   // Claimable first, "coming soon" after (stable, so each list keeps its own order otherwise).
-  return out.sort((a, b) => Number(a.partner.pool.seatsLeft === 0) - Number(b.partner.pool.seatsLeft === 0));
+  const late = (c) => Number(c._soon ?? c.partner.pool.seatsLeft === 0);
+  out.sort((a, b) => late(a) - late(b));
+  for (const c of out) delete c._soon;
+  return out;
 }
 
 /** Who is browsing: can they see seat details yet? */

@@ -13,6 +13,7 @@ import CreditTxn from "../models/CreditTxn.js";
 import { decryptCode } from "../services/crypto.js";
 import { addCredit, creditBalance } from "../services/credits.js";
 import { notifySeatsReviewed } from "../services/seatEmails.js";
+import Want from "../models/Want.js";
 
 const router = express.Router();
 
@@ -105,7 +106,7 @@ router.post("/ban", requireAuth, requireAdmin, async (req, res) => {
  */
 router.get("/seats", requireAuth, requireAdmin, async (req, res) => {
   try {
-    const status = ["pending", "approved", "rejected", "claimed"].includes(req.query.status) ? req.query.status : "pending";
+    const status = ["pending", "approved", "rejected", "claimed", "withdrawn"].includes(req.query.status) ? req.query.status : "pending";
     const seats = await Seat.find({ status }).sort({ createdAt: 1 }).limit(500).populate("startupId", "name domain logoUrl website quality stats plans").lean();
     return res.json(
       seats.map((s) => ({
@@ -120,6 +121,8 @@ router.get("/seats", requireAuth, requireAdmin, async (req, res) => {
         status: s.status,
         rejectReason: s.rejectReason,
         createdAt: s.createdAt,
+        reviewedAt: s.reviewedAt,
+        withdrawnAt: s.withdrawnAt,
       }))
     );
   } catch (err) {
@@ -202,6 +205,88 @@ router.get("/pool", requireAuth, requireAdmin, async (req, res) => {
   } catch (err) {
     console.error("[admin] pool error:", err);
     return res.status(500).json({ error: "Failed to load pool stats" });
+  }
+});
+
+/**
+ * GET /api/admin/startups: every startup with what the admin needs at a glance: owner,
+ * verification, website score, seats by status, credits, claims both ways and wants.
+ */
+router.get("/startups", requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const startups = await Startup.find({}).sort({ createdAt: -1 }).limit(1000)
+      .select("name domain website logoUrl verified status quality stats plans createdAt").lean();
+    const ids = startups.map((s) => s._id);
+    const [owners, seatRows, balRows, givenRows, takenRows, wantRows] = await Promise.all([
+      User.find({ startupId: { $in: ids } }).select("email role startupId createdAt").lean(),
+      Seat.aggregate([{ $match: { startupId: { $in: ids } } }, { $group: { _id: { s: "$startupId", st: "$status" }, n: { $sum: 1 } } }]),
+      CreditTxn.aggregate([{ $match: { startupId: { $in: ids } } }, { $group: { _id: "$startupId", c: { $sum: "$amount" } } }]),
+      Claim.aggregate([{ $match: { giver: { $in: ids } } }, { $group: { _id: "$giver", n: { $sum: 1 } } }]),
+      Claim.aggregate([{ $match: { claimer: { $in: ids } } }, { $group: { _id: "$claimer", n: { $sum: 1 } } }]),
+      Want.aggregate([{ $match: { startupId: { $in: ids } } }, { $group: { _id: "$startupId", n: { $sum: 1 } } }]),
+    ]);
+    const byId = (rows) => new Map(rows.map((r) => [String(r._id), r]));
+    const owner = new Map(owners.map((u) => [String(u.startupId), u]));
+    const seats = new Map();
+    for (const r of seatRows) {
+      const k = String(r._id.s);
+      seats.set(k, { ...(seats.get(k) || {}), [r._id.st]: r.n });
+    }
+    const bal = byId(balRows), given = byId(givenRows), taken = byId(takenRows), wants = byId(wantRows);
+    return res.json(
+      startups.map((s) => {
+        const k = String(s._id);
+        return {
+          _id: s._id,
+          name: s.name,
+          domain: s.domain,
+          website: s.website,
+          logoUrl: s.logoUrl,
+          verified: s.verified,
+          status: s.status,
+          quality: s.quality,
+          plans: (s.plans || []).filter((p) => Number(p.monthlyPrice) > 0).map((p) => ({ name: p.name, monthlyPrice: p.monthlyPrice, currency: p.currency, manual: !!p.manual })),
+          reported: s.stats?.reported || 0,
+          owner: owner.get(k) ? { email: owner.get(k).email, role: owner.get(k).role } : null,
+          seats: seats.get(k) || {},
+          creditsCents: bal.get(k)?.c || 0,
+          claimsGiven: given.get(k)?.n || 0,
+          claimsMade: taken.get(k)?.n || 0,
+          wants: wants.get(k)?.n || 0,
+          joinedAt: s.createdAt,
+        };
+      })
+    );
+  } catch (err) {
+    console.error("[admin] startups error:", err);
+    return res.status(500).json({ error: "Failed to load startups" });
+  }
+});
+
+/** GET /api/admin/claims?state=: recent claims across the platform. */
+router.get("/claims", requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const q = ["active", "disputed", "done", "refunded"].includes(req.query.state) ? { state: req.query.state } : {};
+    const claims = await Claim.find(q).sort({ createdAt: -1 }).limit(300)
+      .populate("claimer", "name domain").populate("giver", "name domain").lean();
+    return res.json(
+      claims.map((c) => ({
+        _id: c._id,
+        claimer: c.claimer,
+        giver: c.giver,
+        plan: c.plan,
+        months: c.months,
+        valueCents: c.valueCents,
+        state: c.state,
+        report: c.report?.at ? c.report : null,
+        reportBy: c.reportBy,
+        cureBy: c.cureBy,
+        createdAt: c.createdAt,
+        settledAt: c.settledAt,
+      }))
+    );
+  } catch (err) {
+    return res.status(500).json({ error: "Failed to load claims" });
   }
 });
 

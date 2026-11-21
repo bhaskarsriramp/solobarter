@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowRight, Check, Clock, Coins, Heart, Layers, Loader2, Plus, ShieldCheck, Trash2, X } from "lucide-react";
+import { AlertTriangle, ArrowRight, Check, Clock, Coins, Heart, Layers, Loader2, Lock, Plus, ShieldCheck, X } from "lucide-react";
 import { Badge, SEAT_STATUS, Sheet, creditText, monthsText } from "../components/pool";
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
@@ -31,7 +31,9 @@ export default function Seats({ startup, pool, refreshPool }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [added, setAdded] = useState(0);
-  const [doneOpen, setDoneOpen] = useState(false); // "seats submitted" dialog
+  const [confirmOpen, setConfirmOpen] = useState(false); // review the seats before they're sent
+  const [cancelling, setCancelling] = useState(null); // a seat, or "all", waiting for confirmation
+  const [cancelBusy, setCancelBusy] = useState(false);
   const [manual, setManual] = useState({ name: "Pro", monthlyPrice: "", currency: "USD" });
   const [manualBusy, setManualBusy] = useState(false);
   const [manualError, setManualError] = useState("");
@@ -93,9 +95,14 @@ export default function Seats({ startup, pool, refreshPool }) {
   };
   const removeStaged = (id) => setStaged((cur) => cur.filter((s) => s.id !== id));
 
-  const submit = async (e) => {
+  const submit = (e) => {
     e.preventDefault();
     if (!staged.length) return;
+    setError("");
+    setConfirmOpen(true);
+  };
+
+  const send = async () => {
     setBusy(true);
     setError("");
     setAdded(0);
@@ -108,21 +115,30 @@ export default function Seats({ startup, pool, refreshPool }) {
       const d = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(d.error || "Couldn't add these seats.");
       setAdded(d.added);
-      setDoneOpen(true);
+      setConfirmOpen(false);
       setStaged([]);
       await load();
       refreshPool?.();
     } catch (err) {
       setError(err.message);
+      setConfirmOpen(false);
     } finally {
       setBusy(false);
     }
   };
 
-  const remove = async (id) => {
-    await fetch(`/api/pool/seats/${id}`, { method: "DELETE" });
-    await load();
-    refreshPool?.();
+  // Seats can't be edited once submitted, only cancelled (after a confirmation).
+  const cancelSeats = async () => {
+    setCancelBusy(true);
+    try {
+      if (cancelling === "all") await fetch("/api/pool/seats/cancel-all", { method: "POST" });
+      else await fetch(`/api/pool/seats/${cancelling._id}`, { method: "DELETE" });
+      await load();
+      refreshPool?.();
+    } finally {
+      setCancelBusy(false);
+      setCancelling(null);
+    }
   };
 
   if (loading) {
@@ -164,6 +180,11 @@ export default function Seats({ startup, pool, refreshPool }) {
             <span className="font-semibold text-neutral-950 tabular-nums">{counts[k] || 0}</span> {label}
           </span>
         ))}
+        {added > 0 && (
+          <span className="px-3 py-1.5 rounded-full border border-emerald-200 bg-emerald-50 text-emerald-800 inline-flex items-center gap-1.5">
+            <Check className="w-3.5 h-3.5" strokeWidth={2.5} /> {added} {added === 1 ? "seat" : "seats"} submitted. We'll email you once verified.
+          </span>
+        )}
         {me?.wantCount > 0 && (
           <span className="px-3 py-1.5 rounded-full border border-rose-200 bg-rose-50 text-rose-700 inline-flex items-center gap-1.5">
             <Heart className="w-3.5 h-3.5 fill-current" /> {me.wantCount} {me.wantCount === 1 ? "founder wants" : "founders want"} your seats
@@ -414,42 +435,115 @@ export default function Seats({ startup, pool, refreshPool }) {
                         View
                       </Link>
                     ) : (
-                      <button onClick={() => remove(s._id)} className="p-1.5 rounded-md text-neutral-400 hover:text-red-600 hover:bg-red-50" aria-label="Remove seat" title="Remove seat">
-                        <Trash2 className="w-4 h-4" />
+                      <button onClick={() => setCancelling(s)} className="text-xs font-medium text-neutral-500 hover:text-red-600 underline-offset-2 hover:underline">
+                        {s.status === "rejected" ? "Remove" : "Cancel"}
                       </button>
                     )}
                   </li>
                 ))}
               </ul>
             )}
+            {seats.some((s) => ["pending", "approved"].includes(s.status)) && (
+              <div className="mt-3 flex items-center justify-between gap-3 text-xs text-neutral-500">
+                <span className="inline-flex items-center gap-1.5">
+                  <Lock className="w-3.5 h-3.5" /> Submitted seats can't be edited, only cancelled.
+                </span>
+                <button onClick={() => setCancelling("all")} className="font-medium hover:text-red-600 hover:underline underline-offset-2">
+                  Cancel all seats
+                </button>
+              </div>
+            )}
           </section>
         </div>
       </div>
-      <Sheet open={doneOpen} onClose={() => setDoneOpen(false)} label="Seats submitted">
-        <div className="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
-          <Check className="w-5 h-5" strokeWidth={2.5} />
+      {/* Review before sending: read-only, explains manual checks and that seats can't be edited later. */}
+      <Sheet open={confirmOpen} onClose={() => !busy && setConfirmOpen(false)} label="Confirm your seats" wide>
+        <h2 className="text-xl font-semibold tracking-tight pr-8">Confirm your {staged.length === 1 ? "seat" : "seats"}</h2>
+        <p className="mt-1.5 text-sm text-neutral-500">Check everything below. Once submitted, seats can't be edited, only cancelled.</p>
+        <ul className="mt-5 rounded-xl border border-neutral-200 divide-y divide-neutral-100">
+          {staged.map((x) => (
+            <li key={x.id} className="flex items-center gap-3 px-3.5 py-2.5">
+              <code className="font-mono-geist text-sm truncate min-w-0 flex-1">{x.code}</code>
+              <span className="text-xs text-neutral-500 whitespace-nowrap">
+                {x.planName} · {monthsText(x.months)}
+              </span>
+              <span className="text-sm font-semibold tabular-nums w-14 text-right">{creditText(valueOf(x.planName, x.months))}</span>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-2.5 flex items-center justify-between text-sm">
+          <span className="text-neutral-500">{redeemUrl ? `Redeem at ${redeemUrl}` : "No redeem link"}</span>
+          <span className="font-semibold tabular-nums">You can earn {creditText(totalValue)}</span>
         </div>
-        <h2 className="mt-4 text-xl font-semibold tracking-tight">
-          {added} {added === 1 ? "seat" : "seats"} submitted
-        </h2>
-        <p className="mt-2 text-[15px] leading-relaxed text-neutral-600">
-          We'll verify {added === 1 ? "your code" : "each code"} by hand to confirm it gives the plan and length you chose. We never redeem or use
-          your codes ourselves.
-        </p>
-        <ul className="mt-5 space-y-3 text-sm text-neutral-700">
+        <ul className="mt-5 space-y-2.5 text-sm text-neutral-700">
           {[
-            [Clock, "Usually live within 4 hours. We'll email you as soon as they are."],
-            [Layers, "Once confirmed, your seats become visible to every founder on SoloSaaS."],
-            [Coins, "Then you can claim any tool with credits, even before anyone claims yours."],
+            [ShieldCheck, "We verify each code by hand, to confirm it gives the plan and length shown. We never redeem or use your codes ourselves."],
+            [Clock, "Verified seats become visible to founders, usually within 4 hours. We'll email you."],
+            [Lock, "After you submit, seats can't be edited. You can cancel any seat nobody has claimed."],
           ].map(([Icon, t]) => (
             <li key={t} className="flex gap-2.5">
               <Icon className="w-4 h-4 mt-0.5 shrink-0 text-neutral-500" /> {t}
             </li>
           ))}
         </ul>
-        <button onClick={() => setDoneOpen(false)} className="mt-6 w-full h-11 rounded-lg bg-neutral-950 text-white text-sm font-medium hover:bg-neutral-800">
-          Got it
-        </button>
+        <div className="mt-6 flex flex-col-reverse sm:flex-row gap-2">
+          <button onClick={() => setConfirmOpen(false)} disabled={busy} className="h-11 flex-1 rounded-lg border border-neutral-300 text-sm font-medium hover:border-neutral-950">
+            Back to edit
+          </button>
+          <button onClick={send} disabled={busy} className="h-11 flex-1 rounded-lg bg-neutral-950 text-white text-sm font-medium hover:bg-neutral-800 inline-flex items-center justify-center gap-2 disabled:opacity-60">
+            {busy && <Loader2 className="w-4 h-4 animate-spin" />} Confirm & submit
+          </button>
+        </div>
+      </Sheet>
+
+      {/* Cancelling a seat (or all of them) delists it; say what that means before doing it. */}
+      <Sheet open={!!cancelling} onClose={() => !cancelBusy && setCancelling(null)} label="Cancel seats">
+        {cancelling && (() => {
+          const all = cancelling === "all";
+          const liveNow = seats.filter((x) => x.status === "approved").length;
+          const lastLive = all ? liveNow > 0 : cancelling.status === "approved" && liveNow === 1;
+          const isRejected = !all && cancelling.status === "rejected";
+          return (
+            <>
+              <div className="w-11 h-11 rounded-xl bg-red-50 text-red-700 flex items-center justify-center">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <h2 className="mt-4 text-xl font-semibold tracking-tight">
+                {all ? "Cancel all your seats?" : isRejected ? "Remove this seat?" : "Cancel this seat?"}
+              </h2>
+              {!all && (
+                <p className="mt-2 font-mono-geist text-sm text-neutral-500">
+                  ••••{cancelling.hint} · {cancelling.plan?.name} · {monthsText(cancelling.months)}
+                </p>
+              )}
+              <ul className="mt-4 space-y-2.5 text-sm text-neutral-700">
+                {isRejected ? (
+                  <li>It wasn't accepted, so no founder can see it. It will be removed from your list.</li>
+                ) : (
+                  <>
+                    <li>{all ? "Every seat nobody has claimed" : "This seat"} will be delisted straight away. Founders won't see or claim {all ? "them" : "it"}.</li>
+                    {cancelling.status === "pending" && !all && <li>It hasn't been verified yet, so it simply won't be reviewed.</li>}
+                    {lastLive && (
+                      <li className="font-medium text-red-700">
+                        {startup?.name || "Your startup"} will have no live seats, so it won't be listed for other founders, and you won't be able to claim new tools until you add a new seat.
+                      </li>
+                    )}
+                    <li>Seats already claimed stay with the founders who claimed them.</li>
+                    <li>This can't be undone. To offer seats again, add new codes.</li>
+                  </>
+                )}
+              </ul>
+              <div className="mt-6 flex flex-col-reverse sm:flex-row gap-2">
+                <button onClick={() => setCancelling(null)} disabled={cancelBusy} className="h-11 flex-1 rounded-lg border border-neutral-300 text-sm font-medium hover:border-neutral-950">
+                  Keep {all ? "my seats" : "it"}
+                </button>
+                <button onClick={cancelSeats} disabled={cancelBusy} className="h-11 flex-1 rounded-lg bg-red-600 text-white text-sm font-medium hover:bg-red-700 inline-flex items-center justify-center gap-2 disabled:opacity-60">
+                  {cancelBusy && <Loader2 className="w-4 h-4 animate-spin" />} {all ? "Cancel all seats" : isRejected ? "Remove" : "Cancel seat"}
+                </button>
+              </div>
+            </>
+          );
+        })()}
       </Sheet>
     </div>
   );

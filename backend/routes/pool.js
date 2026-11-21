@@ -53,6 +53,7 @@ const seatView = (s) => ({
   rejectReason: s.rejectReason,
   claimId: s.claimId,
   createdAt: s.createdAt,
+  reviewedAt: s.reviewedAt,
 });
 
 /** GET /api/pool/me: balance, limits, enrollment and my plans (for the seat form). */
@@ -208,18 +209,40 @@ router.delete("/want/:startupId", async (req, res) => {
   }
 });
 
-/** DELETE /api/pool/seats/:id: take back a seat nobody has claimed. */
+/**
+ * Cancelling seats. Seats can't be edited once submitted; a founder can only cancel them.
+ * Cancelled seats leave the marketplace at once but are kept (status "withdrawn") so the
+ * admin can see the history. Claimed seats can't be cancelled: they must be honoured.
+ */
+const CANCELLABLE = ["pending", "approved", "rejected"];
+
+async function afterCancel(startupId) {
+  const e = await enrollment(startupId);
+  return { ok: true, live: e.approved, enrolled: e.enrolled };
+}
+
+/** DELETE /api/pool/seats/:id: cancel one seat nobody has claimed. */
 router.delete("/seats/:id", async (req, res) => {
   try {
     const seat = await Seat.findOneAndUpdate(
-      { _id: req.params.id, startupId: req.startup._id, status: { $in: ["pending", "approved", "rejected"] } },
-      { $set: { status: "withdrawn" } },
+      { _id: req.params.id, startupId: req.startup._id, status: { $in: CANCELLABLE } },
+      { $set: { status: "withdrawn", withdrawnAt: new Date() } },
       { new: true }
     );
-    if (!seat) return res.status(404).json({ error: "That seat can't be removed." });
-    return res.json({ ok: true });
+    if (!seat) return res.status(404).json({ error: "That seat can't be cancelled." });
+    return res.json(await afterCancel(req.startup._id));
   } catch (err) {
-    return res.status(500).json({ error: "Failed to remove seat" });
+    return res.status(500).json({ error: "Failed to cancel seat" });
+  }
+});
+
+/** POST /api/pool/seats/cancel-all: cancel every seat nobody has claimed (delists the startup's seats). */
+router.post("/seats/cancel-all", async (req, res) => {
+  try {
+    const r = await Seat.updateMany({ startupId: req.startup._id, status: { $in: CANCELLABLE } }, { $set: { status: "withdrawn", withdrawnAt: new Date() } });
+    return res.json({ ...(await afterCancel(req.startup._id)), cancelled: r.modifiedCount });
+  } catch (err) {
+    return res.status(500).json({ error: "Failed to cancel seats" });
   }
 });
 

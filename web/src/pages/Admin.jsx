@@ -14,7 +14,148 @@ function Stat({ label, value, hint }) {
 }
 
 /** Admin: review seat codes (check in the billing tool, don't redeem), watch pool health, fix balances. */
+const day = (d) => (d ? new Date(d).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—");
+const SEAT_KEYS = [
+  ["approved", "live", "text-emerald-700"],
+  ["pending", "review", "text-amber-700"],
+  ["claimed", "claimed", "text-brand-700"],
+  ["rejected", "rejected", "text-red-600"],
+  ["withdrawn", "cancelled", "text-neutral-400"],
+];
+
+/** Every startup: owner, verification, website score, seats by status, credits, claims, wants. */
+function StartupsTab() {
+  const [rows, setRows] = useState(null);
+  const [q, setQ] = useState("");
+  useEffect(() => {
+    fetch("/api/admin/startups").then((r) => r.json()).then((d) => setRows(Array.isArray(d) ? d : [])).catch(() => setRows([]));
+  }, []);
+  if (!rows) return <Loader2 className="mt-8 w-5 h-5 animate-spin text-neutral-400" />;
+  const shown = rows.filter((r) => !q || `${r.name} ${r.domain} ${r.owner?.email || ""}`.toLowerCase().includes(q.toLowerCase()));
+  return (
+    <section className="mt-8">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-xl font-semibold">Startups · {rows.length}</h2>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, domain or email" className="h-10 w-full sm:w-72 rounded-lg border border-neutral-300 px-3 text-sm" />
+      </div>
+      <div className="mt-4 overflow-x-auto rounded-2xl border border-neutral-200">
+        <table className="w-full text-sm">
+          <thead className="bg-neutral-50 text-left text-xs text-neutral-500">
+            <tr>
+              {["Startup", "Owner", "Site", "Plans", "Seats", "Credits", "Claims", "Wants", "Joined"].map((h) => (
+                <th key={h} className="px-3 py-2.5 font-medium whitespace-nowrap">{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-neutral-100">
+            {shown.map((r) => (
+              <tr key={r._id} className="align-top">
+                <td className="px-3 py-3">
+                  <div className="flex items-center gap-2.5">
+                    <StartupLogo name={r.name} src={r.logoUrl} size="w-8 h-8" />
+                    <div className="min-w-0">
+                      <div className="font-medium flex items-center gap-1.5">
+                        {r.name}
+                        {r.status !== "active" && <span className="text-[10px] px-1 rounded bg-red-50 text-red-700 border border-red-200">{r.status}</span>}
+                      </div>
+                      <a href={r.website || `https://${r.domain}`} target="_blank" rel="noreferrer" className="text-xs text-neutral-500 hover:underline">{r.domain}</a>
+                    </div>
+                  </div>
+                </td>
+                <td className="px-3 py-3 text-xs">
+                  <div className="text-neutral-700">{r.owner?.email || "—"}</div>
+                  <div className={r.verified ? "text-emerald-700" : "text-amber-700"}>{r.verified ? "Verified" : "Not verified"}{r.owner?.role === "admin" ? " · admin" : ""}</div>
+                </td>
+                <td className="px-3 py-3 text-xs whitespace-nowrap">
+                  {r.quality?.score != null ? (
+                    <span className={r.quality.level === "good" ? "text-emerald-700" : "text-amber-700"} title={(r.quality.flags || []).join(" · ")}>
+                      {r.quality.score}/100{r.quality.level === "thin" ? " · thin" : ""}
+                    </span>
+                  ) : (
+                    <span className="text-neutral-400">—</span>
+                  )}
+                  {r.reported > 0 && <div className="text-red-600">{r.reported} bad codes</div>}
+                </td>
+                <td className="px-3 py-3 text-xs text-neutral-700">
+                  {r.plans.length ? r.plans.map((p) => <div key={p.name}>{p.name} {p.currency === "USD" ? "$" : p.currency + " "}{p.monthlyPrice}/mo{p.manual ? " ✎" : ""}</div>) : <span className="text-neutral-400">none read</span>}
+                </td>
+                <td className="px-3 py-3 text-xs whitespace-nowrap">
+                  {SEAT_KEYS.filter(([k]) => r.seats[k]).map(([k, label, cls]) => (
+                    <div key={k} className={cls}>{r.seats[k]} {label}</div>
+                  ))}
+                  {!Object.keys(r.seats).length && <span className="text-neutral-400">none</span>}
+                </td>
+                <td className={`px-3 py-3 text-xs tabular-nums whitespace-nowrap ${r.creditsCents > 0 ? "text-emerald-700" : ""}`}>{creditText(r.creditsCents)}</td>
+                <td className="px-3 py-3 text-xs whitespace-nowrap">{r.claimsMade} made · {r.claimsGiven} given</td>
+                <td className="px-3 py-3 text-xs">{r.wants || "—"}</td>
+                <td className="px-3 py-3 text-xs text-neutral-500 whitespace-nowrap">{day(r.joinedAt)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-2 text-xs text-neutral-500">✎ = plan price typed in by the founder.</p>
+    </section>
+  );
+}
+
+const CLAIM_LABEL = { active: "Checking code", disputed: "Reported", done: "Done", refunded: "Refunded" };
+
+/** Recent claims across the platform. */
+function ClaimsTab() {
+  const [rows, setRows] = useState(null);
+  const [state, setState] = useState("");
+  useEffect(() => {
+    setRows(null);
+    fetch(`/api/admin/claims${state ? `?state=${state}` : ""}`).then((r) => r.json()).then((d) => setRows(Array.isArray(d) ? d : [])).catch(() => setRows([]));
+  }, [state]);
+  return (
+    <section className="mt-8">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-xl font-semibold">Claims</h2>
+        <div className="flex gap-1 rounded-lg bg-neutral-100 p-1 text-sm">
+          {[["", "All"], ["active", "Checking"], ["disputed", "Reported"], ["done", "Done"], ["refunded", "Refunded"]].map(([k, l]) => (
+            <button key={k} onClick={() => setState(k)} className={`px-3 h-8 rounded-md ${state === k ? "bg-white shadow-sm font-medium" : "text-neutral-600"}`}>{l}</button>
+          ))}
+        </div>
+      </div>
+      {!rows ? (
+        <Loader2 className="mt-8 w-5 h-5 animate-spin text-neutral-400" />
+      ) : !rows.length ? (
+        <div className="mt-4 rounded-2xl border border-dashed border-neutral-300 px-6 py-12 text-center text-sm text-neutral-500">No claims.</div>
+      ) : (
+        <div className="mt-4 overflow-x-auto rounded-2xl border border-neutral-200">
+          <table className="w-full text-sm">
+            <thead className="bg-neutral-50 text-left text-xs text-neutral-500">
+              <tr>{["Claimed by", "From", "Seat", "Credits", "Status", "Claimed", "Settled"].map((h) => <th key={h} className="px-3 py-2.5 font-medium whitespace-nowrap">{h}</th>)}</tr>
+            </thead>
+            <tbody className="divide-y divide-neutral-100">
+              {rows.map((c) => (
+                <tr key={c._id} className="align-top">
+                  <td className="px-3 py-3 text-xs"><div className="font-medium text-sm">{c.claimer?.name}</div>{c.claimer?.domain}</td>
+                  <td className="px-3 py-3 text-xs"><div className="font-medium text-sm">{c.giver?.name}</div>{c.giver?.domain}</td>
+                  <td className="px-3 py-3 text-xs whitespace-nowrap">{c.plan?.name} · {monthsText(c.months)}</td>
+                  <td className="px-3 py-3 text-xs tabular-nums">{creditText(c.valueCents)}</td>
+                  <td className="px-3 py-3 text-xs">
+                    <div className={c.state === "disputed" ? "text-amber-700 font-medium" : c.state === "refunded" ? "text-red-600" : c.state === "done" ? "text-emerald-700" : ""}>{CLAIM_LABEL[c.state]}</div>
+                    {c.report && <div className="text-neutral-500">{c.report.reason}{c.report.note ? `: ${c.report.note}` : ""}</div>}
+                    {c.state === "disputed" && <div className="text-neutral-500">Fix by {day(c.cureBy)}</div>}
+                    {c.state === "active" && <div className="text-neutral-500">Auto-completes {day(c.reportBy)}</div>}
+                  </td>
+                  <td className="px-3 py-3 text-xs text-neutral-500 whitespace-nowrap">{day(c.createdAt)}</td>
+                  <td className="px-3 py-3 text-xs text-neutral-500 whitespace-nowrap">{day(c.settledAt)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
 export default function Admin() {
+  const [tab, setTab] = useState("seats");
   const [stats, setStats] = useState(null);
   const [seats, setSeats] = useState([]);
   const [status, setStatus] = useState("pending");
@@ -96,13 +237,29 @@ export default function Admin() {
         </div>
       )}
 
-      <section className="mt-12">
+      <div className="mt-10 flex gap-1 border-b border-neutral-200 overflow-x-auto">
+        {[["seats", "Seat codes"], ["startups", "Startups"], ["claims", "Claims"], ["credits", "Adjust credits"]].map(([k, l]) => (
+          <button
+            key={k}
+            onClick={() => setTab(k)}
+            className={`h-11 px-4 -mb-px border-b-2 text-sm whitespace-nowrap transition ${tab === k ? "border-neutral-950 text-neutral-950 font-medium" : "border-transparent text-neutral-500 hover:text-neutral-950"}`}
+          >
+            {l}
+          </button>
+        ))}
+      </div>
+
+      {tab === "startups" && <StartupsTab />}
+      {tab === "claims" && <ClaimsTab />}
+
+      {tab === "seats" && (
+      <section className="mt-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-xl font-semibold">Seat codes</h2>
           <div className="flex gap-1 rounded-lg bg-neutral-100 p-1 text-sm">
-            {["pending", "approved", "rejected", "claimed"].map((s) => (
+            {["pending", "approved", "rejected", "claimed", "withdrawn"].map((s) => (
               <button key={s} onClick={() => setStatus(s)} className={`px-3 h-8 rounded-md capitalize ${status === s ? "bg-white shadow-sm font-medium" : "text-neutral-600"}`}>
-                {s}
+                {s === "withdrawn" ? "cancelled" : s}
               </button>
             ))}
           </div>
@@ -124,7 +281,7 @@ export default function Admin() {
         {msg && <p className="mt-3 text-sm text-neutral-700">{msg}</p>}
 
         {groups.length === 0 ? (
-          <div className="mt-4 rounded-2xl border border-dashed border-neutral-300 px-6 py-12 text-center text-sm text-neutral-500">Nothing {status}.</div>
+          <div className="mt-4 rounded-2xl border border-dashed border-neutral-300 px-6 py-12 text-center text-sm text-neutral-500">Nothing {status === "withdrawn" ? "cancelled" : status}.</div>
         ) : (
           <div className="mt-4 space-y-4">
             {groups.map(({ startup, seats: list }) => (
@@ -179,6 +336,11 @@ export default function Admin() {
                         </span>
                       )}
                       {s.rejectReason && <span className="text-xs text-red-600 hidden md:inline">{s.rejectReason}</span>}
+                      <span className="text-[11px] text-neutral-400 whitespace-nowrap hidden lg:inline">
+                        Submitted {day(s.createdAt)}
+                        {s.reviewedAt ? ` · reviewed ${day(s.reviewedAt)}` : ""}
+                        {s.withdrawnAt ? ` · cancelled ${day(s.withdrawnAt)}` : ""}
+                      </span>
                     </li>
                   ))}
                 </ul>
@@ -188,8 +350,10 @@ export default function Admin() {
           </div>
         )}
       </section>
+      )}
 
-      <section className="mt-12 max-w-xl">
+      {tab === "credits" && (
+      <section className="mt-8 max-w-xl">
         <h2 className="text-xl font-semibold">Adjust credits</h2>
         <p className="mt-1 text-sm text-neutral-500">For support only. Use a negative number to remove credits.</p>
         <form onSubmit={adjust} className="mt-4 grid sm:grid-cols-[1fr_120px] gap-2">
@@ -201,6 +365,7 @@ export default function Admin() {
           </button>
         </form>
       </section>
+      )}
     </div>
   );
 }

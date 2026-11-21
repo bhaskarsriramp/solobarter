@@ -115,7 +115,6 @@ const BAR = "block rounded-md bg-neutral-300/90 blur-[3px]";
  * length, features or price for these, so the blurred bars are placeholders, not hidden text.
  */
 function LockedCard({ p, bg, onUnlock }) {
-  const n = p.pool?.seatsLeft || 0;
   return (
     <article className={`h-full rounded-2xl border p-5 sm:p-6 flex flex-col transition ${CARD_BG[bg]}`}>
       <CardHead p={p} />
@@ -135,7 +134,7 @@ function LockedCard({ p, bg, onUnlock }) {
         </div>
         <div className="absolute inset-0 flex items-center justify-center">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-neutral-950 text-white text-xs font-medium px-3 py-1.5 shadow-lg">
-            <Lock className="w-3.5 h-3.5" /> {n > 0 ? `${n} ${n === 1 ? "seat" : "seats"} on offer` : "Seats coming soon"}
+            <Lock className="w-3.5 h-3.5" /> Unlock to see seats
           </span>
         </div>
       </div>
