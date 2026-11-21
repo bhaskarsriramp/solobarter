@@ -1,10 +1,60 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { LayoutGrid, Ticket, Layers, Coins, Shield, LogOut, CheckCircle, ChevronRight, ArrowRight } from "lucide-react";
+import { LayoutGrid, Ticket, Layers, Coins, Shield, LogOut, CheckCircle, ChevronRight, ArrowRight, User } from "lucide-react";
 import Logo from "./Logo";
 import SignInDialog from "./SignInDialog";
 import { StartupLogo } from "./trade";
 import { creditText } from "./pool";
+
+/** Profile button: opens a small card with the signed-in email and Sign out. Closes on outside click or Esc. */
+function ProfileMenu({ user, startup, onLogout }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e) => { if (!ref.current?.contains(e.target)) setOpen(false); };
+    const onKey = (e) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey); };
+  }, [open]);
+  const email = user?.email || "";
+  return (
+    <div ref={ref} className="relative">
+      <button
+        onClick={() => setOpen((o) => !o)}
+        aria-label="Your account"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        className={`w-9 h-9 rounded-full border flex items-center justify-center transition ${open ? "border-neutral-950 bg-neutral-50" : "border-neutral-200 hover:border-neutral-400"}`}
+      >
+        <User className="w-4 h-4" />
+      </button>
+      {open && (
+        <div role="menu" className="absolute right-0 top-full mt-2 w-64 rounded-xl border border-neutral-200 bg-white text-neutral-950 shadow-[0_16px_40px_-16px_rgba(0,0,0,0.25)] p-2 z-50">
+          <div className="flex items-center gap-3 px-2.5 py-2.5">
+            <span className="w-9 h-9 shrink-0 rounded-full bg-neutral-950 text-white flex items-center justify-center text-sm font-semibold">
+              {(email || "?").slice(0, 1).toUpperCase()}
+            </span>
+            <div className="min-w-0">
+              <div className="text-xs text-neutral-500">Signed in as</div>
+              <div className="text-sm font-medium truncate" title={email}>{email}</div>
+              {startup?.name && <div className="text-xs text-neutral-500 truncate">{startup.name}</div>}
+            </div>
+          </div>
+          <div className="my-1 h-px bg-neutral-100" />
+          <button
+            role="menuitem"
+            onClick={() => { setOpen(false); onLogout?.(); }}
+            className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-sm text-neutral-700 hover:bg-neutral-100 hover:text-neutral-950 transition"
+          >
+            <LogOut className="w-4 h-4" /> Sign out
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
 
 /** Three lines that turn into an X while the drawer is open. */
 function Burger({ open }) {
@@ -160,9 +210,7 @@ export default function Navbar({ user, startup, pool, onLogout, onLoginSuccess, 
                 ) : (
                   <span className="text-xs text-amber-600">Unverified</span>
                 )}
-                <button onClick={onLogout} title="Sign out" aria-label="Sign out" className={`p-1.5 transition ${quiet}`}>
-                  <LogOut className="w-4 h-4" />
-                </button>
+                <ProfileMenu user={user} startup={startup} onLogout={onLogout} />
               </div>
             </div>
           ) : (
@@ -220,6 +268,7 @@ export default function Navbar({ user, startup, pool, onLogout, onLoginSuccess, 
               <StartupLogo name={startup?.name} src={startup?.logoUrl} size="w-11 h-11" dark />
               <div className="min-w-0">
                 <div className="font-semibold truncate">{startup?.name || user.email}</div>
+                {startup?.name && <div className="text-xs text-neutral-500 truncate">{user.email}</div>}
                 <div className="text-xs truncate">
                   {startup?.verified ? (
                     <span className="inline-flex items-center gap-1 text-emerald-600">
