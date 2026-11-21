@@ -182,7 +182,7 @@ export function ClaimDialog({ partner, offer: chosen, pool, onClose }) {
         <StartupLogo name={partner.name} src={partner.logoUrl} size="w-11 h-11" />
         <div className="min-w-0">
           <h2 className="text-lg font-semibold tracking-tight truncate">Claim {partner.name}</h2>
-          <div className="text-xs text-neutral-500 truncate">{partner.domain}</div>
+          {partner.domain && <div className="text-xs text-neutral-500 truncate">{partner.domain}</div>}
         </div>
       </div>
 

@@ -8,6 +8,7 @@ import { swapPlans, durationsFor } from "../services/plans.js";
 import { enrollment, poolInfoFor } from "../services/credits.js";
 import Want from "../models/Want.js";
 import { hiddenStartupIds } from "../services/hidden.js";
+import { isSampleDomain } from "../services/samples.js";
 
 /**
  * Attach Credit Pool info to each card, shaped by who is looking.
@@ -86,8 +87,9 @@ function publicProfile(s) {
   return {
     _id: s._id,
     name: s.name,
-    domain: s.domain,
-    website: s.website || `https://${s.domain}`,
+    // Sample startups never show a website (their names are made up).
+    domain: isSampleDomain(s.domain) ? "" : s.domain,
+    website: isSampleDomain(s.domain) ? "" : s.website || `https://${s.domain}`,
     logoUrl: s.logoUrl,
     tagline: s.tagline,
     description: s.description,

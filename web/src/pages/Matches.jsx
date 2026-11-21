@@ -309,9 +309,11 @@ function MatchCard({ m, onClaim, onUnlock, onWant, canTrade, bg = "white" }) {
             <h3 className="font-semibold text-[17px] tracking-tight truncate">{p.name}</h3>
             {p.verified && <BadgeCheck className="w-4 h-4 shrink-0" aria-label="Verified founder" />}
           </div>
-          <a href={p.website} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-xs text-neutral-500 hover:text-neutral-950">
-            {p.domain} <ArrowUpRight className="w-3 h-3" />
-          </a>
+          {p.domain && (
+            <a href={p.website} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-xs text-neutral-500 hover:text-neutral-950">
+              {p.domain} <ArrowUpRight className="w-3 h-3" />
+            </a>
+          )}
         </div>
         {p.stats?.completed > 0 && <span className="text-[11px] font-medium text-purple-600 shrink-0 pt-1">{p.stats.completed} claims done</span>}
       </header>

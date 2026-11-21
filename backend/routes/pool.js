@@ -13,6 +13,7 @@ import { addCredit, claimFeeCents, creditBalance, enrollment, isPaused, offersFo
 import { CURE_HOURS, REPORT_HOURS, hoursFromNow, settleClaim } from "../services/claims.js";
 import { notifyCodeReplaced, notifyCodeReported, notifySeatClaimed } from "../services/poolEmails.js";
 import { isHiddenStartup } from "../services/hidden.js";
+import { hideSampleSite } from "../services/samples.js";
 import { notifySeatsSubmitted } from "../services/seatEmails.js";
 import Want from "../models/Want.js";
 import { notifyWanted } from "../services/poolEmails.js";
@@ -258,7 +259,7 @@ router.get("/offers/:startupId", async (req, res) => {
     const paused = isPaused(giverBalance);
     const list = paused ? [] : offers.get(String(giver._id))?.offers || [];
     return res.json({
-      giver: { _id: giver._id, name: giver.name, domain: giver.domain, logoUrl: giver.logoUrl, tagline: giver.tagline },
+      giver: hideSampleSite({ _id: giver._id, name: giver.name, domain: giver.domain, logoUrl: giver.logoUrl, tagline: giver.tagline }),
       paused,
       offers: list.map((o) => ({ ...o, feeCents: claimFeeCents(o.valueCents, req.startup), feeWaived: !config.paymentsEnabled })),
       me: summary,
@@ -363,7 +364,7 @@ router.post("/claim", async (req, res) => {
   }
 });
 
-const partnerView = (s) => (s ? { _id: s._id, name: s.name, domain: s.domain, logoUrl: s.logoUrl, tagline: s.tagline } : null);
+const partnerView = (s) => (s ? hideSampleSite({ _id: s._id, name: s.name, domain: s.domain, logoUrl: s.logoUrl, tagline: s.tagline }) : null);
 
 /** GET /api/pool/claims: claims I made and claims on my seats. */
 router.get("/claims", async (req, res) => {
@@ -434,8 +435,8 @@ router.get("/claims/:id", async (req, res) => {
       settledAt: claim.settledAt,
       history: claim.history,
       createdAt: claim.createdAt,
-      claimer: { ...partnerView(claimer), website: claimer?.website || "" },
-      giver: { ...partnerView(giver), website: giver?.website || "" },
+      claimer: hideSampleSite({ ...partnerView(claimer), domain: claimer?.domain, website: claimer?.website || "" }),
+      giver: hideSampleSite({ ...partnerView(giver), domain: giver?.domain, website: giver?.website || "" }),
       code: showCode && seat ? decryptCode(seat) : null,
       hint: role === "giver" ? seat?.hint || "" : undefined,
       redeemUrl: seat?.redeemUrl || "",
