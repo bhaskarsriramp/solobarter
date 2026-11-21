@@ -112,7 +112,7 @@ export default function ProfileDialog({ open, profile, onClose, onSubmit, submit
         <div className="flex items-center gap-2 min-w-0">
           <LogoMark className="w-6 h-6 shrink-0" />
           <span className="text-sm text-neutral-400 hidden sm:inline">/</span>
-          <span className="text-sm font-medium truncate">Your profile</span>
+          <span className="text-sm font-medium truncate">Your startup</span>
         </div>
         <button onClick={onClose} className="p-2 -mr-2 rounded-lg text-neutral-500 hover:text-neutral-950 hover:bg-neutral-100" aria-label="Close">
           <X className="w-5 h-5" />
@@ -279,14 +279,13 @@ export default function ProfileDialog({ open, profile, onClose, onSubmit, submit
       </div>
 
       {/* Footer action */}
-      <footer className="shrink-0 border-t border-neutral-200 bg-white gutter py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <p className="text-sm text-neutral-500">Looks right? Submit to claim {p.domain}.</p>
+      <footer className="shrink-0 border-t border-neutral-200 bg-white gutter py-4 flex flex-col sm:flex-row sm:items-center sm:justify-end gap-3">
         <button
           onClick={() => onSubmit({ offers, needs })}
           disabled={submitting}
           className="h-11 px-6 rounded-lg bg-brand-600 text-white text-sm font-medium hover:bg-brand-700 transition disabled:opacity-60 inline-flex items-center justify-center gap-2"
         >
-          Submit <ArrowRight className="w-4 h-4" />
+          Proceed <ArrowRight className="w-4 h-4" />
         </button>
       </footer>
     </div>

@@ -31,10 +31,8 @@ export default function Verify({ onLoginSuccess }) {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "This link didn't work.");
       onLoginSuccess?.(data.user, data.startup, data.walletBalance);
-      // New founders go straight to offering seats; anyone already in the pool goes to matches.
-      const p = data.pool;
-      const needsSeats = data.startup?.verified && p && !p.enrolled && !p.pending;
-      navigate(needsSeats ? "/seats?welcome=1" : "/matches", { replace: true });
+      // Straight to matches: seeing tools they could claim is what makes founders offer their own seats.
+      navigate("/matches", { replace: true });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -107,8 +105,8 @@ export default function Verify({ onLoginSuccess }) {
               className="mt-0.5 w-4 h-4 accent-neutral-950 cursor-pointer shrink-0"
             />
             <span className="text-sm text-neutral-600 leading-relaxed">
-              I understand swaps are agreements between founders. SoloSaaS checks who you are and reveals both codes together, but
-              isn't responsible if a product changes or shuts down.
+              I understand that seats are offered and claimed between founders. SoloSaaS verifies founders and checks codes, but
+              isn't responsible if a product changes or shuts down. Credits only buy tools here and can't be cashed out.
             </span>
           </label>
 

@@ -8,11 +8,15 @@ import { swapPlans, durationsFor } from "../services/plans.js";
 import { poolInfoFor } from "../services/credits.js";
 import { hiddenStartupIds } from "../services/hidden.js";
 
-/** Attach Credit Pool info (seats left, cheapest offer, paused) to each card's partner. */
+/**
+ * Attach Credit Pool info (seats left, cheapest offer, paused) to each card's partner, and
+ * keep only startups with at least one seat that can be claimed right now: a startup with no
+ * live seats (or paused at the credit ceiling) is no use to the founder browsing.
+ */
 async function withPool(cards) {
   const info = await poolInfoFor(cards.map((c) => c.partner._id));
   for (const c of cards) c.partner.pool = info.get(String(c.partner._id)) || { seatsLeft: 0, offers: [], fromCents: null, paused: false };
-  return cards;
+  return cards.filter((c) => c.partner.pool.seatsLeft > 0);
 }
 
 const router = express.Router();
