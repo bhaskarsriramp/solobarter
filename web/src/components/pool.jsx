@@ -36,7 +36,7 @@ export function Badge({ status, map }) {
  * It closes only from its X, its own buttons, or Esc: never from a click outside, so nobody
  * loses what they were doing by tapping the page behind it.
  */
-const SHEET_W = { md: "sm:max-w-md", lg: "sm:max-w-lg", xl: "sm:max-w-3xl lg:max-w-[1180px]" };
+const SHEET_W = { md: "sm:max-w-md", lg: "sm:max-w-lg", xl: "sm:max-w-3xl lg:max-w-[1075px]" };
 const SHEET_PAD = { xl: "p-6 sm:p-8 lg:px-11 lg:py-12" };
 
 export function Sheet({ open, onClose, label, children, wide = false, size }) {
