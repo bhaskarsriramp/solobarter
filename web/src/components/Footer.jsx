@@ -4,7 +4,7 @@ import Logo from "./Logo";
 import { LEGAL_LINKS, ORG } from "../pages/legal/company";
 
 const LINKS = [
-  { href: "/#how-it-works", label: "How it works" },
+  { href: "/#how", label: "How it works" },
   { href: "/#trust", label: "Trust" },
   { href: "/#faq", label: "FAQ" },
 ];

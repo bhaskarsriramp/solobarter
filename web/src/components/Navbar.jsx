@@ -106,15 +106,23 @@ export default function Navbar({ user, startup, pool, onLogout, onLoginSuccess, 
   const quiet = light ? "text-neutral-500 hover:text-neutral-950" : "text-slate-400 hover:text-slate-200";
   const at = (p) => location.pathname === p || location.pathname.startsWith(p + "/");
   const close = () => setMenuOpen(false);
+  // On the landing page the bar floats as a rounded pill.
+  const pill = location.pathname === "/";
 
   return (
     <>
       <nav
-        className={`sticky top-0 z-50 border-b backdrop-blur-md transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none ${shell} ${
-          hidden && !menuOpen ? "-translate-y-full" : "translate-y-0"
-        }`}
+        className={`sticky top-0 z-50 transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none ${
+          pill ? "px-4 pt-3" : `border-b backdrop-blur-md ${shell}`
+        } ${hidden && !menuOpen ? "-translate-y-[120%]" : "translate-y-0"}`}
       >
-        <div className="gutter h-16 flex items-center justify-between gap-6">
+        <div
+          className={
+            pill
+              ? "mx-auto max-w-[1200px] h-16 pl-5 pr-3 flex items-center justify-between gap-6 rounded-[20px] border border-neutral-200 bg-white/90 backdrop-blur-md text-neutral-950 shadow-[0_10px_30px_-18px_rgba(0,0,0,0.25)]"
+              : "gutter h-16 flex items-center justify-between gap-6"
+          }
+        >
           <Link to="/" aria-label="SoloSaaS home">
             <Logo markClassName="w-7 h-7" />
           </Link>
@@ -158,6 +166,14 @@ export default function Navbar({ user, startup, pool, onLogout, onLoginSuccess, 
               </div>
             </div>
           ) : (
+            <>
+            {pill && (
+              <div className="hidden lg:flex items-center gap-7 text-sm text-neutral-600">
+                {[["#how", "How it works"], ["#action", "See it"], ["#credits", "Credits"], ["#trust", "Trust"], ["#faq", "FAQ"]].map(([href, label]) => (
+                  <a key={href} href={href} className="hover:text-neutral-950 transition">{label}</a>
+                ))}
+              </div>
+            )}
             <div className="hidden md:flex items-center gap-2 text-sm">
               <button onClick={() => setSignInOpen(true)} className={`px-3 py-2 rounded-lg transition ${quiet}`}>
                 Sign in
@@ -166,6 +182,7 @@ export default function Navbar({ user, startup, pool, onLogout, onLoginSuccess, 
                 Get started
               </a>
             </div>
+            </>
           )}
 
           {/* Phone */}
@@ -184,7 +201,7 @@ export default function Navbar({ user, startup, pool, onLogout, onLoginSuccess, 
       {/* Drawer (phones): slides in from the right, under the navbar. Tap outside, the X, Esc or any link closes it. */}
       <div
         onClick={close}
-        className={`md:hidden fixed inset-x-0 top-16 bottom-0 z-40 bg-neutral-950/30 transition-opacity duration-300 ${menuOpen ? "opacity-100" : "opacity-0 pointer-events-none"}`}
+        className={`md:hidden fixed inset-x-0 ${pill ? "top-[84px]" : "top-16"} bottom-0 z-40 bg-neutral-950/30 transition-opacity duration-300 ${menuOpen ? "opacity-100" : "opacity-0 pointer-events-none"}`}
         aria-hidden="true"
       />
       <aside
@@ -193,7 +210,7 @@ export default function Navbar({ user, startup, pool, onLogout, onLoginSuccess, 
         aria-modal="true"
         aria-label="Menu"
         aria-hidden={!menuOpen}
-        className={`md:hidden fixed right-0 top-16 h-[calc(100dvh-4rem)] z-40 w-[min(86vw,360px)] bg-white text-neutral-950 border-l border-neutral-200 shadow-[-16px_0_40px_-20px_rgba(0,0,0,0.25)] flex flex-col transition-[transform,visibility] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+        className={`md:hidden fixed right-0 ${pill ? "top-[84px] h-[calc(100dvh-84px)] rounded-tl-2xl" : "top-16 h-[calc(100dvh-4rem)]"} z-40 w-[min(86vw,360px)] bg-white text-neutral-950 border-l border-neutral-200 shadow-[-16px_0_40px_-20px_rgba(0,0,0,0.25)] flex flex-col transition-[transform,visibility] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
           menuOpen ? "translate-x-0 visible" : "translate-x-full invisible"
         }`}
       >

@@ -4,22 +4,8 @@ import handshakeIcon from "../assets/handshake.svg";
 import "./landing.css";
 import ProfileDialog from "../components/ProfileDialog";
 import SignUpDialog from "../components/SignUpDialog";
-import {
-  ArrowRight,
-  ArrowLeftRight,
-  Video,
-  Radar,
-  BadgeCheck,
-  Check,
-  Clock,
-  Flag,
-  Loader2,
-  Lock,
-  Plus,
-  Coins,
-  MessageSquare,
-  Database,
-} from "lucide-react";
+import { ArrowRight, Check, Loader2, Plus } from "lucide-react";
+import { HeroVisual, HowItWorks, SeeInAction, CreditsSection, TrustSection, ProductPreview } from "./landingSections";
 
 /* ───────────────────────── helpers ───────────────────────── */
 
@@ -67,191 +53,6 @@ function Monogram({ name, src, size = "w-10 h-10", dark = false }) {
     >
       {(name || "?").slice(0, 1).toUpperCase()}
     </div>
-  );
-}
-
-/* ───────────────────────── hero visuals ───────────────────────── */
-
-// Example only: shows what offering and claiming look like before the visitor scans.
-function MatchPreview() {
-  return (
-    <figure className="deal">
-      <div className="deal-pair">
-        <div className="ticket ticket-give">
-          <span className="ticket-label">You offer</span>
-          <Video aria-hidden="true" />
-          <strong>Clipo Pro</strong>
-          <p>Launch video maker</p>
-          <div className="ticket-term">3 months per seat<span className="mt-1 block font-normal">Earn $87 credits</span></div>
-        </div>
-        <span className="deal-link" aria-hidden="true"><Coins /></span>
-        <div className="ticket ticket-get">
-          <span className="ticket-label">You claim</span>
-          <Radar aria-hidden="true" />
-          <strong>CiteCheck Pro</strong>
-          <p>AI search tracking</p>
-          <div className="ticket-term">2 months of access<span className="mt-1 block font-normal">$98 credits</span></div>
-        </div>
-      </div>
-    </figure>
-  );
-}
-
-/* ── How credits work: four wallets, one step at a time ── */
-
-const FLOW_WALLETS = [
-  { id: "clipo", name: "Clipo", what: "Video", icon: Video },
-  { id: "cite", name: "CiteCheck", what: "AI search", icon: Radar },
-  { id: "feed", name: "FeedPing", what: "Feedback", icon: MessageSquare },
-  { id: "supa", name: "SupaStack", what: "Database", icon: Database },
-];
-
-// Each step: the seat that moved (giver → claimer) and every wallet's balance after it.
-const FLOW_STEPS = [
-  { label: "Everyone starts at $0", seat: null, bal: { clipo: 0, cite: 0, feed: 0, supa: 0 } },
-  { label: "Clipo claims CiteCheck", seat: { from: "cite", to: "clipo", what: "CiteCheck · 2 months", value: 78 }, bal: { clipo: -78, cite: 78, feed: 0, supa: 0 } },
-  { label: "FeedPing claims Clipo", seat: { from: "clipo", to: "feed", what: "Clipo · 3 months", value: 87 }, bal: { clipo: 9, cite: 78, feed: -87, supa: 0 } },
-  { label: "CiteCheck claims SupaStack", seat: { from: "supa", to: "cite", what: "SupaStack · 3 months", value: 78 }, bal: { clipo: 9, cite: 0, feed: -87, supa: 78 } },
-];
-
-const signed = (n) => (n === 0 ? "$0" : `${n < 0 ? "−" : "+"}$${Math.abs(n)}`);
-
-function CreditFlow() {
-  const [step, setStep] = useState(0);
-  const [auto, setAuto] = useState(true);
-  const s = FLOW_STEPS[step];
-  const prev = FLOW_STEPS[Math.max(0, step - 1)].bal;
-
-  // Plays on its own until the visitor taps a step (and never for reduced-motion users).
-  useEffect(() => {
-    if (!auto || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-    const t = setTimeout(() => setStep((i) => (i + 1) % FLOW_STEPS.length), step === 0 ? 2200 : 3400);
-    return () => clearTimeout(t);
-  }, [step, auto]);
-
-  const pick = (i) => {
-    setAuto(false);
-    setStep(i);
-  };
-  const total = Object.values(s.bal).reduce((a, b) => a + b, 0);
-  const nameOf = (id) => FLOW_WALLETS.find((w) => w.id === id)?.name;
-
-  return (
-    <section id="credits" aria-labelledby="credits-title" className="gutter scroll-mt-16 py-16 sm:py-24">
-      <div className="mx-auto max-w-5xl">
-        <div className="text-center">
-          <Eyebrow>How credits work</Eyebrow>
-          <h2 id="credits-title" className="mt-4 text-3xl font-semibold tracking-[-0.035em] sm:text-5xl">
-            Value moves in a circle.
-          </h2>
-          <p className="mt-3 text-lg text-neutral-500">Nobody has to want your product back.</p>
-        </div>
-
-        {/* Steps */}
-        <ol className="mt-10 grid grid-cols-2 sm:grid-cols-4 gap-2" aria-label="Steps">
-          {FLOW_STEPS.map((x, i) => (
-            <li key={x.label}>
-              <button
-                onClick={() => pick(i)}
-                aria-current={i === step ? "step" : undefined}
-                className={`w-full h-full text-left rounded-xl border px-3.5 py-3 transition ${
-                  i === step ? "border-neutral-950 bg-neutral-950 text-white" : "border-neutral-200 bg-white text-neutral-600 hover:border-neutral-400"
-                }`}
-              >
-                <span className={`block font-mono text-xs ${i === step ? "text-neutral-400" : "text-neutral-400"}`}>0{i + 1}</span>
-                <span className="mt-1 block text-sm font-medium leading-snug">{x.label}</span>
-              </button>
-            </li>
-          ))}
-        </ol>
-
-        {/* What moved */}
-        <div className="mt-6 min-h-[56px] flex items-center justify-center">
-          {s.seat ? (
-            <div key={step} className="credit-move inline-flex flex-wrap items-center justify-center gap-2 sm:gap-3 text-sm">
-              <span className="px-3 py-1.5 rounded-full bg-[#fdfbf8] border border-[#f6eee3] font-medium">{s.seat.what} seat</span>
-              <ArrowRight className="w-4 h-4 text-neutral-400" aria-hidden="true" />
-              <span className="font-medium">{nameOf(s.seat.to)}</span>
-              <span className="hidden sm:inline text-neutral-300" aria-hidden="true">·</span>
-              <span className="px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-100 text-emerald-700 font-semibold tabular-nums">
-                ${s.seat.value} credits → {nameOf(s.seat.from)}
-              </span>
-            </div>
-          ) : (
-            <span className="text-sm text-neutral-500">Each founder offers seats of their own product.</span>
-          )}
-        </div>
-
-        {/* Wallets */}
-        <ul className="mt-4 grid grid-cols-2 lg:grid-cols-4 gap-3">
-          {FLOW_WALLETS.map(({ id, name, what, icon: Icon }) => {
-            const bal = s.bal[id];
-            const delta = bal - prev[id];
-            const role = s.seat?.to === id ? "claimed" : s.seat?.from === id ? "earned" : null;
-            return (
-              <li
-                key={id}
-                className={`relative rounded-2xl border p-4 sm:p-5 transition-colors duration-500 ${
-                  role === "earned" ? "border-emerald-300 bg-emerald-50/60" : role === "claimed" ? "border-neutral-950 bg-white" : "border-neutral-200 bg-white"
-                }`}
-              >
-                <div className="flex items-center gap-2.5">
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-neutral-100">
-                    <Icon className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block font-semibold text-[15px] leading-tight truncate">{name}</span>
-                    <span className="block text-xs text-neutral-500">{what}</span>
-                  </span>
-                </div>
-                <div className="mt-4 text-xs text-neutral-500">Credits</div>
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className={`text-3xl font-semibold tracking-tight tabular-nums transition-colors duration-500 ${bal > 0 ? "text-emerald-700" : "text-neutral-950"}`}>
-                    {signed(bal)}
-                  </span>
-                  {step > 0 && delta !== 0 && (
-                    <span
-                      key={`${id}-${step}`}
-                      className={`credit-delta px-2 py-0.5 rounded-full text-xs font-semibold tabular-nums ${delta > 0 ? "bg-emerald-600 text-white" : "bg-neutral-950 text-white"}`}
-                    >
-                      {signed(delta)}
-                    </span>
-                  )}
-                </div>
-                {role && <div className="mt-1 text-xs font-medium text-neutral-500">{role === "earned" ? "Earned" : "Claimed a tool"}</div>}
-              </li>
-            );
-          })}
-        </ul>
-
-        {/* Total + limits */}
-        <div className="mt-6 grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-          <div className="rounded-2xl bg-neutral-950 text-white px-5 py-4 flex items-center justify-between">
-            <span className="text-sm text-neutral-400">All wallets together</span>
-            <span className="text-2xl font-semibold tabular-nums">${total}</span>
-          </div>
-          <div className="rounded-2xl border border-neutral-200 px-5 py-4">
-            <div className="relative h-2 rounded-full bg-gradient-to-r from-neutral-300 via-neutral-100 to-emerald-300">
-              <span className="absolute top-1/2 -translate-y-1/2 w-px h-4 bg-neutral-400" style={{ left: "40%" }} aria-hidden="true" />
-            </div>
-            <div className="mt-2 grid grid-cols-3 text-xs">
-              <span>
-                <strong className="block text-neutral-950 tabular-nums">−$200</strong>
-                <span className="text-neutral-500">Claim before you earn</span>
-              </span>
-              <span className="text-center" style={{ marginLeft: "-6%" }}>
-                <strong className="block text-neutral-950">$0</strong>
-                <span className="text-neutral-500">Start</span>
-              </span>
-              <span className="text-right">
-                <strong className="block text-neutral-950 tabular-nums">+$300</strong>
-                <span className="text-neutral-500">Seats pause</span>
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
   );
 }
 
@@ -355,62 +156,6 @@ function ReadyCard({ result, onOpen }) {
 
 /* ───────────────────────── page ───────────────────────── */
 
-const BILLING_GUIDES = {
-  stripe: {
-    label: "Stripe",
-    steps: [
-      "Product catalog → Coupons → Create coupon.",
-      "Set the discount to 100% for the seat's length in months.",
-      "Generate a promotion code and limit it to 1 redemption.",
-      "Paste the code on your Seats page.",
-    ],
-  },
-  dodo: {
-    label: "Dodo Payments",
-    steps: [
-      "Create a percentage discount for the product you’re offering.",
-      "Set it to 100% for the seat's number of billing cycles.",
-      "Limit the discount code to one redemption.",
-      "Add the code and checkout link on your Seats page.",
-    ],
-  },
-  razorpay: {
-    label: "Razorpay",
-    steps: [
-      "In Subscriptions, create a subscription link for the plan you're offering.",
-      "Set billing to start after the seat's access period and leave the upfront amount empty.",
-      "Confirm the authorization and renewal terms with the other founder. Billing starts automatically unless the subscription is cancelled.",
-      "Add the link on your Seats page and grant access for the trial period.",
-    ],
-  },
-  paddle: {
-    label: "Paddle",
-    steps: [
-      "Discounts → New discount.",
-      "Choose a recurring 100% discount for the seat's length.",
-      "Set the usage limit to 1.",
-      "Paste the code on your Seats page.",
-    ],
-  },
-  coupon: {
-    label: "Coupon code",
-    steps: [
-      "Create a coupon for the paid plan you're offering.",
-      "Set the discount to 100% for the seat's length.",
-      "Limit the code to one redemption.",
-      "Paste the coupon code and its redemption link on your Seats page.",
-    ],
-  },
-  invite: {
-    label: "Invite link",
-    steps: [
-      "No coupon support? Create a sign-up or team invite link.",
-      "Make it grant the plan you're offering, for the seat's length.",
-      "Paste the link on your Seats page instead of a code.",
-    ],
-  },
-};
-
 const FAQS = [
   {
     q: "How do credits work?",
@@ -454,8 +199,6 @@ export default function Landing() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [signUpOpen, setSignUpOpen] = useState(false);
   const [saving, setSaving] = useState(false);
-
-  const [guide, setGuide] = useState("stripe");
 
   const pollRef = useRef(null);
   const visualRef = useRef(null);
@@ -563,128 +306,89 @@ export default function Landing() {
 
 
   return (
-    <div className="text-neutral-950 overflow-x-clip">
+    <div className="lp text-neutral-950 overflow-x-clip" style={{ fontFamily: "Geist, Inter, system-ui, sans-serif" }}>
       {/* ── Hero ── */}
-      <section className="gutter pt-14 sm:pt-20 pb-20 sm:pb-28 grid lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] gap-y-8 lg:gap-x-20 lg:gap-y-9 items-center">
-        <div>
-          <div className="inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full border border-neutral-200 text-[13px] text-neutral-600">
-            <span className="px-2 py-0.5 rounded-full bg-brand-600 text-white text-[11px] font-medium">New</span>
-            For SaaS founders
+      <section id="top" style={{ padding: "88px 0 72px" }} className="max-sm:!pt-12">
+        <div className="wrap hero">
+          <div>
+            <div style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "5px 12px 5px 6px", border: "1px solid #e5e5e5", borderRadius: 999, fontSize: 13, color: "#525252" }}>
+              <span className="bg-brand-600" style={{ padding: "3px 9px", borderRadius: 999, color: "#ffffff", fontSize: 11, fontWeight: 600 }}>New</span>
+              For SaaS founders
+            </div>
+            <h1 className="h1" style={{ margin: "26px 0 0", fontWeight: 600 }}>
+              Turn your Pro plan into the tools you{" "}
+              <span style={{ whiteSpace: "nowrap" }}>need<span className="shake" aria-hidden="true"><img src={handshakeIcon} alt="" /></span></span>
+            </h1>
+            <p style={{ margin: "22px 0 0", fontSize: 19, lineHeight: 1.6, color: "#525252", maxWidth: "30em" }}>
+              Offer a few seats of your paid plan. Earn credits when founders claim them, and spend credits on any tool listed here. Nobody has to want your product back.
+            </p>
+
+            <form id="start" onSubmit={handleScan} className="scroll-mt-28" style={{ marginTop: 32, maxWidth: 520 }}>
+              <div className="flex flex-col sm:flex-row gap-2 p-1.5 rounded-[14px] border border-neutral-300 bg-white focus-within:border-neutral-950 transition shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_32px_-18px_rgba(0,0,0,0.18)]">
+                <div className="flex-1 flex items-center min-w-0">
+                  <span className="pl-3 text-sm text-neutral-400 select-none font-mono-geist">https://</span>
+                  <input
+                    id="start-url"
+                    type="text"
+                    inputMode="url"
+                    autoComplete="url"
+                    placeholder="yourstartup.com"
+                    value={url}
+                    onChange={(e) => setUrl(e.target.value)}
+                    disabled={scanning}
+                    aria-label="Your startup's website"
+                    className="flex-1 min-w-0 h-11 pl-1 pr-3 bg-transparent text-[15px] placeholder-neutral-400 focus:outline-none"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={scanning}
+                  className="h-[46px] px-[18px] rounded-[10px] bg-brand-600 text-white text-[15px] font-medium hover:bg-brand-700 transition disabled:opacity-60 inline-flex items-center justify-center gap-2 shrink-0"
+                >
+                  {scanning ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" /> Reading
+                    </>
+                  ) : (
+                    <>
+                      List my startup <ArrowRight className="w-4 h-4" />
+                    </>
+                  )}
+                </button>
+              </div>
+              {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
+              <div style={{ marginTop: 18, display: "flex", flexWrap: "wrap", gap: 18, fontSize: 13, color: "#525252" }}>
+                {["Lifetime free to list", "Verified founders only"].map((t) => (
+                  <span key={t} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                    <Check className="w-[15px] h-[15px] text-emerald-700" strokeWidth={2.4} aria-hidden="true" />
+                    {t}
+                  </span>
+                ))}
+              </div>
+            </form>
           </div>
 
-          <h1 className="mt-7 text-[44px] sm:text-6xl xl:text-[76px] leading-[1.02] font-semibold tracking-[-0.045em]">
-            Turn your Pro plan into the tools you <span className="whitespace-nowrap">need<img src={handshakeIcon} alt="" className="ml-[16px] inline-block h-[0.9386em] w-[0.9386em] align-baseline translate-y-[calc(16%_+_9px)]" /></span>
-          </h1>
-
-          <p className="mt-6 text-lg sm:text-xl leading-relaxed text-neutral-500 max-w-[46ch]">
-            Paste your website and offer a few seats of your paid plan. Earn credits when founders claim them, and spend credits on any tool here.
-          </p>
-        </div>
-
-        <div ref={visualRef} className="relative scroll-mt-24 lg:col-start-2 lg:row-start-1 lg:row-span-2">
-          <div className="absolute -inset-6 sm:-inset-10 dot-field rounded-3xl [mask-image:radial-gradient(closest-side,black,transparent)]" aria-hidden="true" />
-          <div className="relative">
+          <div ref={visualRef} className="scroll-mt-24">
             {scanResult ? (
               <ReadyCard result={scanResult} onOpen={() => setProfileOpen(true)} />
             ) : scanning ? (
               <ScanProgress domain={domainOf(url)} steps={scanSteps} />
             ) : (
-              <MatchPreview />
+              <HeroVisual />
             )}
           </div>
         </div>
-
-        <form id="start" onSubmit={handleScan} className="w-full max-w-xl scroll-mt-28 lg:col-start-1 lg:row-start-2">
-          <div className="flex flex-col sm:flex-row gap-2 p-1.5 rounded-xl border border-neutral-300 bg-white focus-within:border-neutral-950 transition shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
-            <div className="flex-1 flex items-center min-w-0">
-              <span className="pl-3 text-sm text-neutral-400 select-none font-mono-geist">https://</span>
-              <input
-                id="start-url"
-                type="text"
-                inputMode="url"
-                autoComplete="url"
-                placeholder="yourstartup.com"
-                value={url}
-                onChange={(e) => setUrl(e.target.value)}
-                disabled={scanning}
-                aria-label="Your startup's website"
-                className="flex-1 min-w-0 h-11 pl-1 pr-3 bg-transparent text-[15px] placeholder-neutral-400 focus:outline-none"
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={scanning}
-              className="h-11 px-5 rounded-lg bg-brand-600 text-white text-sm font-medium hover:bg-brand-700 transition disabled:opacity-60 inline-flex items-center justify-center gap-2 shrink-0"
-            >
-              {scanning ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" /> Reading
-                </>
-              ) : (
-                <>
-                  List my startup <ArrowRight className="w-4 h-4" />
-                </>
-              )}
-            </button>
-          </div>
-          {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
-          <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-neutral-500">
-            {["Verified founders only", "No card needed"].map((t) => (
-              <span key={t} className="inline-flex items-center gap-1.5">
-                <Check className="w-3.5 h-3.5 text-neutral-950" strokeWidth={2.5} />
-                {t}
-              </span>
-            ))}
-          </div>
-        </form>
       </section>
 
+      <HowItWorks />
+      <SeeInAction />
+      <CreditsSection />
+      <TrustSection />
       <FounderVoices />
-
-      <section id="how-it-works" aria-labelledby="how-title" className="gutter scroll-mt-16 bg-neutral-950 py-16 text-white sm:py-24">
-        <div className="mx-auto max-w-7xl">
-          <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-20">
-            <header>
-              <p className="mb-5 flex items-center gap-2 text-sm font-medium text-indigo-200"><Lock size={16} aria-hidden="true" /> How it works</p>
-              <h2 id="how-title" className="text-5xl font-semibold leading-none tracking-tight sm:text-7xl">One code.<br /><em className="font-serif font-normal text-indigo-200">One seat.</em></h2>
-              <p className="mt-5 max-w-md text-lg leading-relaxed text-neutral-300">Each seat you offer is one coupon code or invite link for your paid plan. Create them in your billing tool, add them on your Seats page, and we check them before they go live.</p>
-            </header>
-            <div id="codes" className="scroll-mt-24 rounded-2xl border-t-4 border-indigo-400 bg-white p-6 text-neutral-950 sm:p-8">
-              <h3 className="text-2xl font-semibold tracking-tight">{guide === "razorpay" || guide === "invite" ? "Create your access link" : "Create your access code"}</h3>
-              <label htmlFor="billing-guide" className="mb-2 mt-5 block text-sm font-medium text-neutral-600">Your billing tool</label>
-              <select id="billing-guide" value={guide} onChange={event => setGuide(event.target.value)} className="w-full rounded-lg border border-neutral-300 bg-white p-3 focus-visible:outline-indigo-600">
-                {Object.entries(BILLING_GUIDES).map(([id, tool]) => <option key={id} value={id}>{tool.label}</option>)}
-              </select>
-              <ol className="mt-5 hidden list-decimal md:block space-y-3 pl-6 leading-relaxed text-neutral-700 marker:font-mono marker:text-indigo-700">
-                {BILLING_GUIDES[guide].steps.map(step => <li key={step} className="pl-1">{step}</li>)}
-              </ol>
-            </div>
-          </div>
-          <ul id="trust" aria-label="Credit Pool protections" tabIndex={0} className="protection-row scroll-mt-24">
-            {[
-              { icon: BadgeCheck, variant: "identity", title: "Work email verified", body: "Each founder verifies an email at their product’s domain before trading." },
-              { icon: Clock, variant: "term", title: "You set the length", body: "Offer 1 seat or many, from 1 to 12 months each. Each code gives exactly what you chose." },
-              { icon: Lock, variant: "reveal", title: "Checked before live", body: "We check every code before it can be claimed. Codes stay encrypted until a founder claims them." },
-              { icon: Flag, variant: "report", title: "48 hours to report", body: "Report a broken code within 48 hours. The founder has 24 hours to fix it, or your credits come back." },
-            ].map(({ icon: Icon, variant, title, body }) => (
-              <li key={variant} className={`protection-card protection-${variant}`}>
-                <div className="protection-art" aria-hidden="true">
-                  {variant === "identity" && <div className="domain-slip"><span>@startup.co</span><Icon size={25} /></div>}
-                  {variant === "reveal" && <div className="code-pair"><span>••••</span><Icon size={23} /><span>••••</span></div>}
-                  {variant === "term" && <div className="timer-dial"><span>3<small> mo</small></span></div>}
-                  {variant === "report" && <div className="report-ticket"><Icon size={22} /><span>48 hours</span></div>}
-                </div>
-                <div className="protection-copy"><h3>{title}</h3><p>{body}</p></div>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-
-      <CreditFlow />
+      <ProductPreview />
 
       {/* ── FAQ ── */}
-      <section id="faq" className="gutter py-24 sm:py-28 border-t border-neutral-200 scroll-mt-16">
+      <section id="faq" className="wrap py-24 sm:py-28 border-t border-neutral-200 scroll-mt-16">
         <div className="grid lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] gap-14 lg:gap-20 items-start">
           <SectionHead eyebrow="FAQ" title="Questions founders ask." />
           <div className="divide-y divide-neutral-200 border-y border-neutral-200">
@@ -702,7 +406,7 @@ export default function Landing() {
       </section>
 
       {/* ── Final CTA ── */}
-      <section className="gutter pb-24 sm:pb-28">
+      <section className="wrap pb-24 sm:pb-28">
         <div className="rounded-3xl bg-neutral-950 text-white px-7 py-16 sm:px-16 sm:py-20 flex flex-col lg:flex-row lg:items-end justify-between gap-10">
           <div>
             <h2 className="text-3xl sm:text-5xl font-semibold tracking-[-0.035em] leading-[1.05] max-w-[18ch]">
