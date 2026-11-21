@@ -43,6 +43,9 @@ async function withPool(cards, viewer, { comingSoon = false } = {}) {
       delete c.partner.planFeatures;
       delete c.partner.fromPrice;
       delete c.partner.planCount;
+      // No website either until they unlock: some listings are samples.
+      delete c.partner.domain;
+      delete c.partner.website;
       out.push(c);
       continue;
     }
