@@ -1,0 +1,290 @@
+import React, { useEffect, useMemo, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { ArrowRight, Check, Clock, Coins, Layers, Loader2, Trash2 } from "lucide-react";
+import { Badge, SEAT_STATUS, creditText, monthsText } from "../components/pool";
+
+const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
+
+function money(n, currency = "USD") {
+  try {
+    return new Intl.NumberFormat("en-US", { style: "currency", currency, maximumFractionDigits: n % 1 ? 2 : 0 }).format(n);
+  } catch {
+    return `$${n}`;
+  }
+}
+
+/** "Your seats": offer coupon codes for your own product, see their review status. */
+export default function Seats({ startup, pool, refreshPool }) {
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const welcome = params.get("welcome") === "1";
+
+  const [me, setMe] = useState(null);
+  const [seats, setSeats] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [planName, setPlanName] = useState("");
+  const [months, setMonths] = useState(3);
+  const [codes, setCodes] = useState("");
+  const [redeemUrl, setRedeemUrl] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [added, setAdded] = useState(0);
+
+  const load = async () => {
+    try {
+      const [m, s] = await Promise.all([fetch("/api/pool/me").then((r) => r.json()), fetch("/api/pool/seats").then((r) => r.json())]);
+      setMe(m);
+      setSeats(Array.isArray(s) ? s : []);
+      setPlanName((cur) => cur || m.plans?.[0]?.name || "");
+    } catch {
+      // keep last
+    } finally {
+      setLoading(false);
+    }
+  };
+  useEffect(() => {
+    load();
+  }, []);
+
+  const plan = me?.plans?.find((p) => p.name === planName);
+  const codeList = useMemo(() => [...new Set(codes.split(/\r?\n/).map((c) => c.trim()).filter(Boolean))], [codes]);
+  const seatValue = plan ? Math.round(plan.monthlyPrice * months * 100) : 0;
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    setAdded(0);
+    try {
+      const res = await fetch("/api/pool/seats", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ planName, months, codes: codeList, redeemUrl }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(d.error || "Couldn't add these seats.");
+      setAdded(d.added);
+      setCodes("");
+      await load();
+      refreshPool?.();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async (id) => {
+    await fetch(`/api/pool/seats/${id}`, { method: "DELETE" });
+    await load();
+    refreshPool?.();
+  };
+
+  if (loading) {
+    return (
+      <div className="gutter py-24 flex justify-center">
+        <Loader2 className="w-6 h-6 animate-spin text-neutral-400" />
+      </div>
+    );
+  }
+
+  const counts = seats.reduce((a, s) => ((a[s.status] = (a[s.status] || 0) + 1), a), {});
+  const verified = !!me?.verified;
+  const noPlans = !me?.plans?.length;
+
+  return (
+    <div className="gutter py-10 sm:py-14 text-neutral-950">
+      {welcome && (
+        <div className="mb-8 rounded-2xl bg-neutral-950 text-white px-5 py-5 sm:px-7 sm:py-6">
+          <div className="text-sm text-neutral-400">Welcome to SoloSaaS</div>
+          <div className="mt-1 text-xl sm:text-2xl font-semibold tracking-tight">One last step: offer a seat of {startup?.name || "your product"}</div>
+          <p className="mt-2 text-sm text-neutral-300 max-w-[60ch]">
+            A seat is a coupon code or invite link for your paid plan. Founders claim seats with credits, and you spend the credits you earn on any tool here.
+          </p>
+        </div>
+      )}
+
+      <h1 className="text-3xl sm:text-4xl font-semibold tracking-[-0.03em]">Your seats</h1>
+      <p className="mt-2 text-[15px] text-neutral-500 max-w-[62ch]">
+        Each seat is one code for your paid plan. When a founder claims one, you earn its value in credits to spend on any tool on SoloSaaS.
+      </p>
+
+      <div className="mt-6 flex flex-wrap gap-2 text-sm">
+        {[
+          ["approved", "Live"],
+          ["pending", "In review"],
+          ["claimed", "Claimed"],
+        ].map(([k, label]) => (
+          <span key={k} className="px-3 py-1.5 rounded-full border border-neutral-200 text-neutral-600">
+            <span className="font-semibold text-neutral-950 tabular-nums">{counts[k] || 0}</span> {label}
+          </span>
+        ))}
+        {pool?.paused && (
+          <span className="px-3 py-1.5 rounded-full border border-amber-200 bg-amber-50 text-amber-900">
+            Paused: your balance reached {creditText(pool.ceilingCents)}. Spend credits to un-pause.
+          </span>
+        )}
+      </div>
+
+      <div className="mt-8 grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-6 items-start">
+        {/* Add seats */}
+        <form onSubmit={submit} className="rounded-2xl border border-neutral-200 p-5 sm:p-7">
+          <h2 className="text-lg font-semibold">Add seats</h2>
+
+          {!verified ? (
+            <p className="mt-3 text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2.5">
+              Sign in with your email at @{startup?.domain} to offer seats.
+            </p>
+          ) : noPlans ? (
+            <p className="mt-3 text-sm text-neutral-600 bg-neutral-50 border border-neutral-200 rounded-lg px-3 py-2.5">
+              We couldn't read a paid plan on your website, so there's nothing to price seats with yet. Contact us and we'll add it.
+            </p>
+          ) : (
+            <>
+              <div className="mt-5 grid sm:grid-cols-2 gap-4">
+                <label className="block">
+                  <span className="text-sm font-medium">Plan</span>
+                  <select
+                    value={planName}
+                    onChange={(e) => setPlanName(e.target.value)}
+                    className="mt-1.5 w-full h-11 rounded-lg border border-neutral-300 bg-white px-3 text-sm focus:border-neutral-950 outline-none"
+                  >
+                    {me.plans.map((p) => (
+                      <option key={p.name} value={p.name}>
+                        {p.name} · {money(p.monthlyPrice, p.currency)}/mo
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="text-sm font-medium">Length of each seat</span>
+                  <select
+                    value={months}
+                    onChange={(e) => setMonths(Number(e.target.value))}
+                    className="mt-1.5 w-full h-11 rounded-lg border border-neutral-300 bg-white px-3 text-sm focus:border-neutral-950 outline-none"
+                  >
+                    {MONTHS.map((m) => (
+                      <option key={m} value={m}>
+                        {monthsText(m)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              <label className="block mt-4">
+                <span className="text-sm font-medium">Codes or invite links</span>
+                <span className="block text-xs text-neutral-500 mt-0.5">One per line. Each line becomes one seat. Each must give {monthsText(months)} of {planName || "the plan"}.</span>
+                <textarea
+                  value={codes}
+                  onChange={(e) => setCodes(e.target.value)}
+                  rows={5}
+                  placeholder={"LAUNCH-3M-7KQ2\nLAUNCH-3M-P9XD"}
+                  className="mt-1.5 w-full rounded-lg border border-neutral-300 bg-white px-3 py-2.5 text-sm font-mono-geist focus:border-neutral-950 outline-none resize-y"
+                />
+              </label>
+
+              <label className="block mt-4">
+                <span className="text-sm font-medium">Where to redeem</span>
+                <span className="text-xs text-neutral-500"> (optional)</span>
+                <input
+                  value={redeemUrl}
+                  onChange={(e) => setRedeemUrl(e.target.value)}
+                  placeholder={`${startup?.domain || "yourapp.com"}/redeem`}
+                  className="mt-1.5 w-full h-11 rounded-lg border border-neutral-300 bg-white px-3 text-sm focus:border-neutral-950 outline-none"
+                />
+              </label>
+
+              <div className="mt-5 rounded-xl bg-neutral-50 border border-neutral-200 px-4 py-3 flex items-center justify-between gap-4 text-sm">
+                <span className="text-neutral-600">
+                  {codeList.length || 0} {codeList.length === 1 ? "seat" : "seats"} × {creditText(seatValue)}
+                </span>
+                <span className="font-semibold tabular-nums">You can earn {creditText(seatValue * codeList.length)}</span>
+              </div>
+
+              {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
+              {added > 0 && (
+                <p className="mt-3 text-sm text-emerald-700 inline-flex items-center gap-1.5">
+                  <Check className="w-4 h-4" /> {added} {added === 1 ? "seat" : "seats"} sent for review. We'll email you when they're live.
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={busy || !codeList.length || !plan}
+                className="mt-5 w-full h-11 rounded-lg bg-neutral-950 text-white text-sm font-medium hover:bg-neutral-800 inline-flex items-center justify-center gap-2 disabled:bg-neutral-200 disabled:text-neutral-400 disabled:cursor-not-allowed"
+              >
+                {busy && <Loader2 className="w-4 h-4 animate-spin" />} Submit {codeList.length > 1 ? `${codeList.length} seats` : "seat"} for review
+              </button>
+              <p className="mt-3 text-xs text-neutral-500 leading-relaxed">
+                We check each code in your billing tool without redeeming it, usually within a day. Offer about as many seats as you'd like to spend on other tools.
+              </p>
+            </>
+          )}
+        </form>
+
+        {/* How it works + list */}
+        <div className="space-y-6">
+          <div className="rounded-2xl bg-[#f9f9f9] border border-neutral-100 p-5 sm:p-7">
+            <h2 className="text-lg font-semibold">How seats work</h2>
+            <ol className="mt-4 space-y-3.5 text-sm text-neutral-700">
+              {[
+                [Layers, "Add codes", "One code per seat, any length from 1 to 12 months."],
+                [Clock, "We review them", "Live seats show on your card for every founder."],
+                [Coins, "Earn credits", "When a founder confirms your code works (or after 48 hours), the seat's value lands in your credits."],
+                [ArrowRight, "Spend on any tool", `Claim other startups with your credits. You can start before you earn, down to ${creditText(pool?.floorCents ?? -20000)}.`],
+              ].map(([Icon, t, b]) => (
+                <li key={t} className="flex gap-3">
+                  <span className="w-7 h-7 rounded-lg bg-white border border-neutral-200 flex items-center justify-center shrink-0">
+                    <Icon className="w-3.5 h-3.5" />
+                  </span>
+                  <span>
+                    <span className="font-medium text-neutral-950">{t}.</span> {b}
+                  </span>
+                </li>
+              ))}
+            </ol>
+            {welcome && (
+              <button onClick={() => navigate("/matches")} className="mt-5 text-sm text-neutral-500 underline underline-offset-2 hover:text-neutral-950">
+                Skip for now and look around
+              </button>
+            )}
+          </div>
+
+          <section>
+            <h2 className="text-lg font-semibold">Your seats</h2>
+            {seats.length === 0 ? (
+              <div className="mt-3 rounded-2xl border border-dashed border-neutral-300 px-6 py-10 text-center text-sm text-neutral-500">No seats yet. Add your first code to get started.</div>
+            ) : (
+              <ul className="mt-3 rounded-2xl border border-neutral-200 divide-y divide-neutral-200">
+                {seats.map((s) => (
+                  <li key={s._id} className="flex items-center gap-3 px-4 py-3">
+                    <span className="font-mono-geist text-sm text-neutral-500 w-[72px] shrink-0">••••{s.hint}</span>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm font-medium truncate">
+                        {s.plan.name} · {monthsText(s.months)}
+                      </div>
+                      <div className="text-xs text-neutral-500 truncate">
+                        {creditText(s.valueCents)} credits{s.status === "rejected" && s.rejectReason ? ` · ${s.rejectReason}` : ""}
+                      </div>
+                    </div>
+                    <Badge status={s.status} map={SEAT_STATUS} />
+                    {s.status === "claimed" && s.claimId ? (
+                      <Link to={`/claims/${s.claimId}`} className="text-xs text-neutral-500 underline underline-offset-2 hover:text-neutral-950">
+                        View
+                      </Link>
+                    ) : (
+                      <button onClick={() => remove(s._id)} className="p-1.5 rounded-md text-neutral-400 hover:text-red-600 hover:bg-red-50" aria-label="Remove seat" title="Remove seat">
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}

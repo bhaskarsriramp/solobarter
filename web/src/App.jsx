@@ -7,8 +7,10 @@ import Verify from "./pages/Verify";
 import Matches from "./pages/Matches";
 import TradeRoom from "./pages/TradeRoom";
 import Wallet from "./pages/Wallet";
-import Trades from "./pages/Trades";
-import Propose from "./pages/Propose";
+import Seats from "./pages/Seats";
+import Claims from "./pages/Claims";
+import ClaimRoom from "./pages/ClaimRoom";
+import Admin from "./pages/Admin";
 
 // Old /trades links keep working.
 function OldTradeLink() {
@@ -21,6 +23,8 @@ export default function App() {
   const [startup, setStartup] = useState(null);
   const [walletBalance, setWalletBalance] = useState(0);
   const [authChecked, setAuthChecked] = useState(false);
+  // Credit Pool status (balance, limits, whether this founder can claim yet). Refreshed on every page change.
+  const [pool, setPool] = useState(null);
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -37,6 +41,17 @@ export default function App() {
       .catch(() => {})
       .finally(() => setAuthChecked(true));
   }, []);
+
+  const refreshPool = () =>
+    fetch("/api/pool/me")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setPool(d))
+      .catch(() => {});
+
+  useEffect(() => {
+    if (user && startup) refreshPool();
+    else setPool(null);
+  }, [user, startup?._id, location.pathname]);
 
   const handleLoginSuccess = (usr, strt, bal) => {
     setUser(usr);
@@ -76,6 +91,7 @@ export default function App() {
         user={user}
         startup={startup}
         walletBalance={walletBalance}
+        pool={pool}
         onLogout={handleLogout}
         onLoginSuccess={handleLoginSuccess}
         light={light}
@@ -85,16 +101,21 @@ export default function App() {
         <Routes>
           <Route path="/" element={publicOnly(<Landing />)} />
           <Route path="/account/verify" element={<Verify onLoginSuccess={handleLoginSuccess} />} />
-          <Route path="/matches" element={signedIn(<Matches user={user} startup={startup} />)} />
-          <Route path="/swap/:startupId" element={signedIn(<Propose startup={startup} />)} />
-          <Route path="/proposals" element={signedIn(<Trades startup={startup} />)} />
+          <Route path="/matches" element={signedIn(<Matches user={user} startup={startup} pool={pool} />)} />
+          <Route path="/seats" element={signedIn(<Seats startup={startup} pool={pool} refreshPool={refreshPool} />)} />
+          <Route path="/claims" element={signedIn(<Claims startup={startup} />)} />
+          <Route path="/claims/:id" element={signedIn(<ClaimRoom startup={startup} refreshPool={refreshPool} />)} />
+          <Route path="/admin" element={signedIn(user?.role === "admin" ? <Admin /> : <Navigate to="/matches" replace />)} />
+          {/* 1-to-1 swaps were replaced by the Credit Pool; old proposal links still open read-only. */}
+          <Route path="/swap/:startupId" element={<Navigate to="/matches" replace />} />
+          <Route path="/proposals" element={<Navigate to="/claims" replace />} />
           <Route path="/proposals/:id" element={signedIn(<TradeRoom user={user} startup={startup} />)} />
           <Route path="/trades" element={<OldTradeLink />} />
           <Route path="/trades/:id" element={<OldTradeLink />} />
           <Route
             path="/wallet"
             element={signedIn(
-              <Wallet user={user} startup={startup} walletBalance={walletBalance} setWalletBalance={setWalletBalance} />
+              <Wallet user={user} startup={startup} pool={pool} walletBalance={walletBalance} setWalletBalance={setWalletBalance} />
             )}
           />
           <Route path="*" element={<Navigate to="/" replace />} />

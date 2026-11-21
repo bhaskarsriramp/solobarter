@@ -1,0 +1,414 @@
+import crypto from "crypto";
+import express from "express";
+import config from "../config.js";
+import Claim from "../models/Claim.js";
+import CreditTxn from "../models/CreditTxn.js";
+import Seat from "../models/Seat.js";
+import Startup from "../models/Startup.js";
+import { requireAuth } from "./auth.js";
+import { encryptCode, decryptCode } from "../services/crypto.js";
+import { swapPlans } from "../services/plans.js";
+import { getWalletBalance, recordLedgerTxn } from "../services/fees.js";
+import { addCredit, claimFeeCents, creditBalance, enrollment, isPaused, offersFor, poolSummary, seatValueCents } from "../services/credits.js";
+import { CURE_HOURS, REPORT_HOURS, hoursFromNow, settleClaim } from "../services/claims.js";
+import { notifyCodeReplaced, notifyCodeReported, notifySeatClaimed } from "../services/poolEmails.js";
+
+const router = express.Router();
+
+export const MAX_MONTHS = 12;
+const MAX_CODES_PER_BATCH = 100;
+
+export const codeHash = (code) => crypto.createHmac("sha256", config.codeVaultKey).update(String(code).trim()).digest("hex");
+const cleanUrl = (u) => {
+  const s = String(u || "").trim();
+  if (!s) return "";
+  return /^https?:\/\//i.test(s) ? s.slice(0, 500) : `https://${s}`.slice(0, 500);
+};
+
+/** Every pool route needs the pool switched on and a startup on the account. */
+async function poolContext(req, res, next) {
+  if (!config.pool.enabled) return res.status(503).json({ error: "The Credit Pool is switched off." });
+  if (!req.user.startupId) return res.status(400).json({ error: "Add your startup first." });
+  const me = await Startup.findById(req.user.startupId);
+  if (!me) return res.status(404).json({ error: "Startup not found." });
+  if (me.status !== "active") return res.status(403).json({ error: "This startup is paused." });
+  req.startup = me;
+  next();
+}
+
+router.use(requireAuth, poolContext);
+
+const seatView = (s) => ({
+  _id: s._id,
+  plan: s.plan,
+  months: s.months,
+  valueCents: s.valueCents,
+  hint: s.hint,
+  redeemUrl: s.redeemUrl,
+  status: s.status,
+  rejectReason: s.rejectReason,
+  claimId: s.claimId,
+  createdAt: s.createdAt,
+});
+
+/** GET /api/pool/me: balance, limits, enrollment and my plans (for the seat form). */
+router.get("/me", async (req, res) => {
+  try {
+    const summary = await poolSummary(req.startup._id);
+    return res.json({ ...summary, verified: !!req.startup.verified, plans: swapPlans(req.startup), maxMonths: MAX_MONTHS });
+  } catch (err) {
+    console.error("[pool] /me error:", err);
+    return res.status(500).json({ error: "Failed to load your pool status" });
+  }
+});
+
+/** GET /api/pool/credits: credit ledger. */
+router.get("/credits", async (req, res) => {
+  try {
+    const ledger = await CreditTxn.find({ startupId: req.startup._id }).sort({ at: -1, _id: -1 }).limit(100).lean();
+    const summary = await poolSummary(req.startup._id);
+    return res.json({ ...summary, ledger });
+  } catch (err) {
+    return res.status(500).json({ error: "Failed to load credits" });
+  }
+});
+
+/** GET /api/pool/seats: my seats (codes are never sent back, only a hint). */
+router.get("/seats", async (req, res) => {
+  try {
+    const seats = await Seat.find({ startupId: req.startup._id, status: { $ne: "withdrawn" } }).sort({ createdAt: -1 }).lean();
+    return res.json(seats.map(seatView));
+  } catch (err) {
+    return res.status(500).json({ error: "Failed to load seats" });
+  }
+});
+
+/**
+ * POST /api/pool/seats: offer seats. Body { planName, months, codes: [..], redeemUrl }.
+ * One code = one seat. New seats wait for review before anyone can claim them.
+ */
+router.post("/seats", async (req, res) => {
+  try {
+    const me = req.startup;
+    if (!me.verified) return res.status(403).json({ error: "Verify your work email to offer seats." });
+
+    const plan = swapPlans(me).find((p) => p.name === req.body.planName);
+    if (!plan) return res.status(400).json({ error: "Pick one of your paid plans." });
+    const months = Number(req.body.months);
+    if (!Number.isInteger(months) || months < 1 || months > MAX_MONTHS) {
+      return res.status(400).json({ error: `Pick a length from 1 to ${MAX_MONTHS} months.` });
+    }
+
+    const raw = Array.isArray(req.body.codes) ? req.body.codes : String(req.body.codes || "").split(/\r?\n/);
+    const codes = [...new Set(raw.map((c) => String(c).trim()).filter(Boolean))];
+    if (!codes.length) return res.status(400).json({ error: "Add at least one code or invite link." });
+    if (codes.length > MAX_CODES_PER_BATCH) return res.status(400).json({ error: `Add up to ${MAX_CODES_PER_BATCH} codes at a time.` });
+    if (codes.some((c) => c.length > 500)) return res.status(400).json({ error: "One of the codes is too long." });
+
+    const hashes = codes.map(codeHash);
+    const dupes = await Seat.countDocuments({ startupId: me._id, codeHash: { $in: hashes }, status: { $ne: "withdrawn" } });
+    if (dupes) return res.status(409).json({ error: `${dupes} of these ${dupes === 1 ? "code is" : "codes are"} already in your seats.` });
+
+    const redeemUrl = cleanUrl(req.body.redeemUrl);
+    const valueCents = seatValueCents(plan.monthlyPrice, months);
+    const docs = codes.map((code, i) => ({
+      startupId: me._id,
+      plan: { name: plan.name, monthlyPrice: plan.monthlyPrice, currency: plan.currency },
+      months,
+      valueCents,
+      ...encryptCode(code),
+      codeHash: hashes[i],
+      hint: code.slice(-4),
+      redeemUrl,
+      status: "pending",
+    }));
+    const created = await Seat.insertMany(docs);
+    return res.json({ ok: true, added: created.length, seats: created.map(seatView) });
+  } catch (err) {
+    console.error("[pool] /seats error:", err);
+    return res.status(500).json({ error: "Failed to add seats" });
+  }
+});
+
+/** DELETE /api/pool/seats/:id: take back a seat nobody has claimed. */
+router.delete("/seats/:id", async (req, res) => {
+  try {
+    const seat = await Seat.findOneAndUpdate(
+      { _id: req.params.id, startupId: req.startup._id, status: { $in: ["pending", "approved", "rejected"] } },
+      { $set: { status: "withdrawn" } },
+      { new: true }
+    );
+    if (!seat) return res.status(404).json({ error: "That seat can't be removed." });
+    return res.json({ ok: true });
+  } catch (err) {
+    return res.status(500).json({ error: "Failed to remove seat" });
+  }
+});
+
+/** GET /api/pool/offers/:startupId: what can be claimed from a startup, plus what it would cost me. */
+router.get("/offers/:startupId", async (req, res) => {
+  try {
+    const giver = await Startup.findOne({ _id: req.params.startupId, status: "active" }).lean().catch(() => null);
+    if (!giver) return res.status(404).json({ error: "Startup not found." });
+    const [offers, giverBalance, summary] = await Promise.all([offersFor([giver._id]), creditBalance(giver._id), poolSummary(req.startup._id)]);
+    const paused = isPaused(giverBalance);
+    const list = paused ? [] : offers.get(String(giver._id))?.offers || [];
+    return res.json({
+      giver: { _id: giver._id, name: giver.name, domain: giver.domain, logoUrl: giver.logoUrl, tagline: giver.tagline },
+      paused,
+      offers: list.map((o) => ({ ...o, feeCents: claimFeeCents(o.valueCents, req.startup), feeWaived: !config.paymentsEnabled })),
+      me: summary,
+    });
+  } catch (err) {
+    return res.status(500).json({ error: "Failed to load offers" });
+  }
+});
+
+/**
+ * POST /api/pool/claim: claim one seat with credits. Body { giverId, planName, months }.
+ * The code is revealed straight away; the claimer has 48h to report a problem.
+ */
+router.post("/claim", async (req, res) => {
+  const me = req.startup;
+  let seat = null;
+  let claim = null;
+  try {
+    const { giverId, planName } = req.body;
+    const months = Number(req.body.months);
+    if (!me.verified) return res.status(403).json({ error: "Verify your work email to claim tools." });
+    if (String(giverId) === String(me._id)) return res.status(400).json({ error: "That's your own startup." });
+
+    const enroll = await enrollment(me._id);
+    if (!enroll.enrolled) {
+      return res.status(403).json({
+        error: enroll.pending ? "Your seats are being reviewed. You can claim as soon as one is approved." : "Offer at least one seat of your product before claiming.",
+        code: "not_enrolled",
+      });
+    }
+
+    const giver = await Startup.findOne({ _id: giverId, status: "active" }).catch(() => null);
+    if (!giver) return res.status(404).json({ error: "Startup not found." });
+    if (isPaused(await creditBalance(giver._id))) return res.status(409).json({ error: `${giver.name} isn't taking claims right now.` });
+
+    const open = await Claim.findOne({ claimer: me._id, giver: giver._id, state: { $in: ["active", "disputed"] } }).select("_id").lean();
+    if (open) return res.status(409).json({ error: `You already have an open claim with ${giver.name}.`, claimId: open._id });
+
+    // Peek at the price first so the floor check happens before a seat is taken.
+    const sample = await Seat.findOne({ startupId: giver._id, status: "approved", "plan.name": planName, months }).select("valueCents").lean();
+    if (!sample) return res.status(409).json({ error: "That seat was just claimed. Pick another." });
+    const balance = await creditBalance(me._id);
+    if (balance - sample.valueCents < config.pool.floorCents) {
+      return res.status(402).json({
+        error: `This would take you below ${(config.pool.floorCents / 100).toFixed(0)} credits. Earn credits when founders claim your seats, then try again.`,
+        code: "below_floor",
+      });
+    }
+
+    // Cash fee (claimer only). Until payments are connected the fee is waived.
+    const feeCents = claimFeeCents(sample.valueCents, me);
+    const feeWaived = feeCents === 0 || !config.paymentsEnabled;
+    if (!feeWaived && (await getWalletBalance(me._id)) < feeCents) {
+      return res.status(402).json({ error: `Add at least $${(feeCents / 100).toFixed(2)} to your wallet for the fee.`, code: "fee" });
+    }
+
+    // Take one seat atomically so two founders can never get the same code.
+    seat = await Seat.findOneAndUpdate(
+      { startupId: giver._id, status: "approved", "plan.name": planName, months },
+      { $set: { status: "claimed" } },
+      { new: true, sort: { createdAt: 1 } }
+    );
+    if (!seat) return res.status(409).json({ error: "That seat was just claimed. Pick another." });
+
+    const now = new Date();
+    claim = await Claim.create({
+      claimer: me._id,
+      giver: giver._id,
+      seat: seat._id,
+      plan: seat.plan,
+      months: seat.months,
+      valueCents: seat.valueCents,
+      feeCents,
+      feeWaived,
+      state: "active",
+      reportBy: hoursFromNow(REPORT_HOURS),
+      history: [{ state: "active", at: now, by: me.name }],
+    });
+    seat.claimId = claim._id;
+    await seat.save();
+    await addCredit({ startupId: me._id, type: "hold", amount: -seat.valueCents, claimId: claim._id, description: `On hold: ${seat.months} mo ${giver.name} ${seat.plan.name}` });
+
+    // Two claims at the same moment could both pass the floor check; undo this one if so.
+    if ((await creditBalance(me._id)) < config.pool.floorCents) {
+      await addCredit({ startupId: me._id, type: "release", amount: seat.valueCents, claimId: claim._id, description: "Claim undone (over limit)" });
+      await Claim.deleteOne({ _id: claim._id });
+      await Seat.updateOne({ _id: seat._id }, { $set: { status: "approved", claimId: null } });
+      return res.status(402).json({ error: "You've reached your credit limit.", code: "below_floor" });
+    }
+
+    if (!feeWaived) {
+      await recordLedgerTxn({ startupId: me._id, type: "fee_capture", amount: -feeCents, description: `Claim fee: ${giver.name}` });
+    }
+
+    notifySeatClaimed(claim, me, giver);
+    return res.json({ ok: true, claimId: claim._id });
+  } catch (err) {
+    console.error("[pool] /claim error:", err);
+    // Put the seat back if the claim didn't get created.
+    if (seat && !claim) await Seat.updateOne({ _id: seat._id, status: "claimed" }, { $set: { status: "approved", claimId: null } }).catch(() => {});
+    return res.status(500).json({ error: "Failed to claim this seat" });
+  }
+});
+
+const partnerView = (s) => (s ? { _id: s._id, name: s.name, domain: s.domain, logoUrl: s.logoUrl, tagline: s.tagline } : null);
+
+/** GET /api/pool/claims: claims I made and claims on my seats. */
+router.get("/claims", async (req, res) => {
+  try {
+    const myId = String(req.startup._id);
+    const claims = await Claim.find({ $or: [{ claimer: myId }, { giver: myId }] })
+      .populate("claimer", "name domain logoUrl tagline")
+      .populate("giver", "name domain logoUrl tagline")
+      .sort({ updatedAt: -1 })
+      .limit(200)
+      .lean();
+    return res.json(
+      claims.map((c) => ({
+        _id: c._id,
+        role: String(c.claimer?._id) === myId ? "claimer" : "giver",
+        claimer: partnerView(c.claimer),
+        giver: partnerView(c.giver),
+        plan: c.plan,
+        months: c.months,
+        valueCents: c.valueCents,
+        state: c.state,
+        reportBy: c.reportBy,
+        cureBy: c.cureBy,
+        createdAt: c.createdAt,
+        updatedAt: c.updatedAt,
+      }))
+    );
+  } catch (err) {
+    return res.status(500).json({ error: "Failed to load claims" });
+  }
+});
+
+async function loadClaim(req, res) {
+  const claim = await Claim.findById(req.params.id).catch(() => null);
+  const myId = String(req.startup._id);
+  if (!claim || ![String(claim.claimer), String(claim.giver)].includes(myId)) {
+    res.status(404).json({ error: "Claim not found." });
+    return null;
+  }
+  return { claim, role: String(claim.claimer) === myId ? "claimer" : "giver" };
+}
+
+/** GET /api/pool/claims/:id: the claim; the claimer also gets the code. */
+router.get("/claims/:id", async (req, res) => {
+  try {
+    const found = await loadClaim(req, res);
+    if (!found) return;
+    const { claim, role } = found;
+    const [seat, claimer, giver] = await Promise.all([
+      Seat.findById(claim.seat).lean(),
+      Startup.findById(claim.claimer).select("name domain logoUrl tagline website").lean(),
+      Startup.findById(claim.giver).select("name domain logoUrl tagline website").lean(),
+    ]);
+    const showCode = role === "claimer" && ["active", "disputed", "done"].includes(claim.state);
+    return res.json({
+      _id: claim._id,
+      role,
+      state: claim.state,
+      plan: claim.plan,
+      months: claim.months,
+      valueCents: claim.valueCents,
+      feeCents: claim.feeCents,
+      feeWaived: claim.feeWaived,
+      reportBy: claim.reportBy,
+      cureBy: claim.cureBy,
+      report: claim.report,
+      replacedAt: claim.replacedAt,
+      settledAt: claim.settledAt,
+      history: claim.history,
+      createdAt: claim.createdAt,
+      claimer: { ...partnerView(claimer), website: claimer?.website || "" },
+      giver: { ...partnerView(giver), website: giver?.website || "" },
+      code: showCode && seat ? decryptCode(seat) : null,
+      hint: role === "giver" ? seat?.hint || "" : undefined,
+      redeemUrl: seat?.redeemUrl || "",
+    });
+  } catch (err) {
+    console.error("[pool] /claims/:id error:", err);
+    return res.status(500).json({ error: "Failed to load claim" });
+  }
+});
+
+/** POST /api/pool/claims/:id/works: the claimer confirms the code works → settle now. */
+router.post("/claims/:id/works", async (req, res) => {
+  try {
+    const found = await loadClaim(req, res);
+    if (!found) return;
+    if (found.role !== "claimer") return res.status(403).json({ error: "Only the founder who claimed can confirm." });
+    const done = await settleClaim(found.claim._id, req.startup.name);
+    if (!done) return res.status(400).json({ error: "This claim is already closed." });
+    return res.json({ ok: true, state: done.state });
+  } catch (err) {
+    console.error("[pool] /works error:", err);
+    return res.status(500).json({ error: "Failed to confirm" });
+  }
+});
+
+/** POST /api/pool/claims/:id/report: the code didn't work. The giver gets 24h to send a new one. */
+router.post("/claims/:id/report", async (req, res) => {
+  try {
+    const found = await loadClaim(req, res);
+    if (!found) return;
+    const { claim, role } = found;
+    if (role !== "claimer") return res.status(403).json({ error: "Only the founder who claimed can report." });
+    if (claim.state !== "active") return res.status(400).json({ error: "This claim can't be reported now." });
+    if (claim.reportBy && claim.reportBy < new Date()) return res.status(400).json({ error: "The 48-hour window to report has closed." });
+
+    claim.state = "disputed";
+    claim.report = { reason: String(req.body.reason || "Code didn't work").slice(0, 120), note: String(req.body.note || "").slice(0, 500), at: new Date() };
+    claim.cureBy = hoursFromNow(CURE_HOURS);
+    claim.history.push({ state: "disputed", at: new Date(), by: req.startup.name });
+    await claim.save();
+
+    const giver = await Startup.findById(claim.giver).lean();
+    notifyCodeReported(claim, req.startup, giver);
+    return res.json({ ok: true, state: claim.state });
+  } catch (err) {
+    return res.status(500).json({ error: "Failed to report" });
+  }
+});
+
+/** POST /api/pool/claims/:id/replace: the giver sends a working code during a dispute. */
+router.post("/claims/:id/replace", async (req, res) => {
+  try {
+    const found = await loadClaim(req, res);
+    if (!found) return;
+    const { claim, role } = found;
+    if (role !== "giver") return res.status(403).json({ error: "Only the startup that gave the seat can send a new code." });
+    if (claim.state !== "disputed") return res.status(400).json({ error: "This claim doesn't need a new code." });
+    const code = String(req.body.code || "").trim();
+    if (!code || code.length > 500) return res.status(400).json({ error: "Paste the new code or invite link." });
+
+    const update = { ...encryptCode(code), codeHash: codeHash(code), hint: code.slice(-4) };
+    if (req.body.redeemUrl !== undefined) update.redeemUrl = cleanUrl(req.body.redeemUrl);
+    await Seat.updateOne({ _id: claim.seat }, { $set: update });
+
+    claim.state = "active";
+    claim.replacedAt = new Date();
+    claim.cureBy = null;
+    claim.reportBy = hoursFromNow(REPORT_HOURS);
+    claim.history.push({ state: "code_replaced", at: new Date(), by: req.startup.name });
+    await claim.save();
+
+    const claimer = await Startup.findById(claim.claimer).lean();
+    notifyCodeReplaced(claim, claimer, req.startup);
+    return res.json({ ok: true, state: claim.state });
+  } catch (err) {
+    return res.status(500).json({ error: "Failed to send the new code" });
+  }
+});
+
+export default router;

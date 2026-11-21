@@ -54,6 +54,14 @@ const config = {
   jwtSecret,
   codeVaultKey,
 
+  // Credit Pool: founders earn credits when their seats are claimed and spend them on any tool.
+  // Balances may dip to the floor (so a new founder can claim first) and seats pause at the ceiling.
+  pool: {
+    enabled: optional("POOL_ENABLED", "on") === "on",
+    floorCents: Number(optional("POOL_FLOOR", "-200")) * 100,
+    ceilingCents: Number(optional("POOL_CEILING", "300")) * 100,
+  },
+
   vertex: {
     project: optional("VERTEX_PROJECT", optional("GOOGLE_CLOUD_PROJECT")),
     // Current Gemini models are served from the "global" location.

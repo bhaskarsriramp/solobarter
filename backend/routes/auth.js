@@ -18,6 +18,7 @@ import { sendEmail } from "../services/mail.js";
 import { magicLinkEmail } from "../services/mailTemplates.js";
 import { getWalletBalance } from "../services/fees.js";
 import { rescoreStartupMatches } from "../services/match.js";
+import { poolSummary } from "../services/credits.js";
 
 const router = express.Router();
 
@@ -202,6 +203,7 @@ router.post("/finish", async (req, res) => {
     });
 
     const balance = startup ? await getWalletBalance(startup._id) : 0;
+    const pool = startup ? await poolSummary(startup._id) : null;
 
     return res.json({
       ok: true,
@@ -214,6 +216,7 @@ router.post("/finish", async (req, res) => {
       },
       startup,
       walletBalance: balance,
+      pool,
     });
   } catch (err) {
     console.error("[auth] /finish error:", err);
@@ -252,6 +255,7 @@ router.post("/login", async (req, res) => {
 
     const startup = user.startupId ? await Startup.findById(user.startupId) : null;
     const balance = startup ? await getWalletBalance(startup._id) : 0;
+    const pool = startup ? await poolSummary(startup._id) : null;
 
     return res.json({
       ok: true,
@@ -264,6 +268,7 @@ router.post("/login", async (req, res) => {
       },
       startup,
       walletBalance: balance,
+      pool,
     });
   } catch (err) {
     console.error("[auth] /login error:", err);
@@ -280,6 +285,7 @@ router.get("/me", requireAuth, async (req, res) => {
       ? await Startup.findById(req.user.startupId)
       : null;
     const balance = startup ? await getWalletBalance(startup._id) : 0;
+    const pool = startup ? await poolSummary(startup._id) : null;
 
     return res.json({
       user: {
@@ -290,6 +296,7 @@ router.get("/me", requireAuth, async (req, res) => {
       },
       startup,
       walletBalance: balance,
+      pool,
     });
   } catch (err) {
     return res.status(500).json({ error: "Failed to fetch user state" });

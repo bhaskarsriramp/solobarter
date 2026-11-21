@@ -31,7 +31,10 @@ export default function Verify({ onLoginSuccess }) {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "This link didn't work.");
       onLoginSuccess?.(data.user, data.startup, data.walletBalance);
-      navigate("/matches", { replace: true });
+      // New founders go straight to offering seats; anyone already in the pool goes to matches.
+      const p = data.pool;
+      const needsSeats = data.startup?.verified && p && !p.enrolled && !p.pending;
+      navigate(needsSeats ? "/seats?welcome=1" : "/matches", { replace: true });
     } catch (err) {
       setError(err.message);
     } finally {

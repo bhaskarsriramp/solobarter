@@ -5,6 +5,14 @@ import Trade from "../models/Trade.js";
 import { requireAuth } from "./auth.js";
 import { rescoreStartupMatches } from "../services/match.js";
 import { swapPlans, durationsFor } from "../services/plans.js";
+import { poolInfoFor } from "../services/credits.js";
+
+/** Attach Credit Pool info (seats left, cheapest offer, paused) to each card's partner. */
+async function withPool(cards) {
+  const info = await poolInfoFor(cards.map((c) => c.partner._id));
+  for (const c of cards) c.partner.pool = info.get(String(c.partner._id)) || { seatsLeft: 0, offers: [], fromCents: null, paused: false };
+  return cards;
+}
 
 const router = express.Router();
 
@@ -127,7 +135,7 @@ router.get("/", requireAuth, async (req, res) => {
         };
       });
 
-    return res.json(cards);
+    return res.json(await withPool(cards));
   } catch (err) {
     console.error("[matches] / error:", err);
     return res.status(500).json({ error: "Failed to load matches" });
@@ -162,7 +170,7 @@ router.get("/discover", requireAuth, async (req, res) => {
       .limit(300)
       .lean();
 
-    const cards = list.map((s) => discoverCard(me, s));
+    const cards = await withPool(list.map((s) => discoverCard(me, s)));
     return res.json({ recent: cards.slice(0, 24), all: [...cards].sort((a, b) => a.partner.name.localeCompare(b.partner.name)) });
   } catch (err) {
     console.error("[matches] /discover error:", err);

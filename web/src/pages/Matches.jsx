@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, BadgeCheck, ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowDownLeft, ArrowRight, ArrowUpRight, BadgeCheck, ChevronLeft, ChevronRight, Ticket } from "lucide-react";
 import { StartupLogo } from "../components/trade";
+import { ClaimDialog, creditText } from "../components/pool";
 
 function fmtMonthly(p) {
   if (!p?.monthly) return null;
@@ -53,11 +54,13 @@ const CARD_BG = {
   white: "bg-white border-neutral-200 hover:border-neutral-300",
 };
 
-function MatchCard({ m, onPropose, canTrade, bg = "white" }) {
+function MatchCard({ m, onClaim, canTrade, bg = "white" }) {
   const p = m.partner;
   const giveYou = m.theyGiveYou?.length ? m.theyGiveYou : null;
   const giveThem = m.youGiveThem?.length ? m.youGiveThem : null;
   const from = fmtMonthly(p.fromPrice);
+  const pool = p.pool;
+  const seatsLeft = pool?.seatsLeft || 0;
 
   return (
     <article className={`h-full rounded-2xl border p-5 sm:p-6 flex flex-col transition ${CARD_BG[bg]}`}>
@@ -72,7 +75,7 @@ function MatchCard({ m, onPropose, canTrade, bg = "white" }) {
             {p.domain} <ArrowUpRight className="w-3 h-3" />
           </a>
         </div>
-        {p.stats?.completed > 0 && <span className="text-[11px] font-medium text-purple-600 shrink-0 pt-1">{p.stats.completed} swaps done</span>}
+        {p.stats?.completed > 0 && <span className="text-[11px] font-medium text-purple-600 shrink-0 pt-1">{p.stats.completed} claims done</span>}
       </header>
 
       {p.tagline && <p className="mt-4 text-[15px] leading-relaxed text-neutral-600 line-clamp-2">{p.tagline}</p>}
@@ -84,23 +87,32 @@ function MatchCard({ m, onPropose, canTrade, bg = "white" }) {
 
       <div className="flex-1" />
       <footer className="mt-6 pt-5 border-t border-neutral-100 flex items-center gap-3">
-        <div className="mr-auto min-w-0 text-sm">
-          {from ? (
+        <div className="mr-auto min-w-0">
+          {seatsLeft > 0 ? (
             <>
-              <span className="text-neutral-500">Plans from </span>
-              <span className="font-medium tabular-nums">{from}/mo</span>
+              <div className="text-sm">
+                <span className="text-neutral-500">From </span>
+                <span className="font-semibold tabular-nums">{creditText(pool.fromCents)}</span>
+                <span className="text-neutral-500"> credits</span>
+              </div>
+              <div className="mt-0.5 text-xs text-emerald-700">
+                {seatsLeft} {seatsLeft === 1 ? "seat" : "seats"} left
+              </div>
             </>
           ) : (
-            <span className="text-neutral-400">Pricing not listed</span>
+            <>
+              <div className="text-sm text-neutral-400">{pool?.paused ? "Not taking claims" : "No seats yet"}</div>
+              {from && <div className="mt-0.5 text-xs text-neutral-400 tabular-nums">Plans from {from}/mo</div>}
+            </>
           )}
         </div>
         <button
-          onClick={() => onPropose(m)}
-          disabled={!canTrade}
-          title={canTrade ? undefined : "Verify your work email to propose swaps"}
+          onClick={() => onClaim(p)}
+          disabled={!canTrade || seatsLeft === 0}
+          title={!canTrade ? "Verify your work email to claim tools" : seatsLeft === 0 ? "No seats to claim yet" : undefined}
           className="h-10 px-4 rounded-lg bg-neutral-950 text-white text-sm font-medium hover:bg-neutral-800 transition inline-flex items-center gap-1.5 shrink-0 disabled:bg-neutral-200 disabled:text-neutral-400 disabled:cursor-not-allowed"
         >
-          <ArrowLeftRight className="w-4 h-4" /> Propose swap
+          <Ticket className="w-4 h-4" /> Claim now
         </button>
       </footer>
     </article>
@@ -322,7 +334,7 @@ function BrowseAll({ items, renderCard, cols }) {
 
 /* ───────────── page ───────────── */
 
-export default function Matches({ startup }) {
+export default function Matches({ startup, pool }) {
   const navigate = useNavigate();
   const cols = useCols();
   const [matches, setMatches] = useState([]);
@@ -330,6 +342,7 @@ export default function Matches({ startup }) {
   const [discover, setDiscover] = useState({ recent: [], all: [] });
   const [discoverLoading, setDiscoverLoading] = useState(true);
   const [filter, setFilter] = useState("All");
+  const [claiming, setClaiming] = useState(null); // startup whose "Claim now" was clicked
 
   useEffect(() => {
     let alive = true;
@@ -357,7 +370,7 @@ export default function Matches({ startup }) {
   const canTrade = !!startup?.verified;
 
   const card = (bg) => (m) => (
-    <MatchCard key={m.matchId} m={m} bg={bg} canTrade={canTrade} onPropose={() => navigate(`/swap/${m.partner._id}`)} />
+    <MatchCard key={m.matchId} m={m} bg={bg} canTrade={canTrade} onClaim={setClaiming} />
   );
 
   if (!loading && !startup) {
@@ -379,7 +392,22 @@ export default function Matches({ startup }) {
     <>
       {startup && !startup.verified && (
         <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          Sign up with your email at @{startup.domain} to propose and accept swaps.
+          Sign up with your email at @{startup.domain} to offer seats and claim tools.
+        </div>
+      )}
+      {startup?.verified && pool && !pool.enrolled && (
+        <div className="mt-6 rounded-xl border border-brand-100 bg-brand-50 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
+          <p className="text-sm text-brand-900">
+            {pool.pending > 0
+              ? "Your seats are in review. You can claim tools as soon as one is approved."
+              : `Offer at least one seat of ${startup.name} to start claiming tools with credits.`}
+          </p>
+          <button
+            onClick={() => navigate("/seats")}
+            className="h-9 px-3.5 rounded-lg bg-neutral-950 text-white text-sm font-medium hover:bg-neutral-800 inline-flex items-center gap-1.5 shrink-0 self-start sm:self-auto"
+          >
+            {pool.pending > 0 ? "View my seats" : "Offer my seats"} <ArrowRight className="w-4 h-4" />
+          </button>
         </div>
       )}
       {!loading && filters.length > 2 && (
@@ -439,6 +467,8 @@ export default function Matches({ startup }) {
       )}
 
       {!discoverLoading && discover.all.length > 0 && <BrowseAll items={discover.all} renderCard={card("white")} cols={cols} />}
+
+      <ClaimDialog partner={claiming} pool={pool} onClose={() => setClaiming(null)} />
     </div>
   );
 }

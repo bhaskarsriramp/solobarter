@@ -11,6 +11,7 @@ import matchRoutes from "./routes/matches.js";
 import tradeRoutes from "./routes/trades.js";
 import walletRoutes from "./routes/wallet.js";
 import adminRoutes from "./routes/admin.js";
+import poolRoutes from "./routes/pool.js";
 
 const app = express();
 
@@ -50,6 +51,7 @@ app.use("/api/matches", matchRoutes);
 app.use("/api/trades", tradeRoutes);
 app.use("/api/wallet", walletRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api/pool", poolRoutes);
 
 // Database Connection
 mongoose

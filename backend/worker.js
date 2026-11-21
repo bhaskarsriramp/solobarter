@@ -5,6 +5,8 @@ import mongoose from "mongoose";
 import Trade from "./models/Trade.js";
 import Startup from "./models/Startup.js";
 import Ban from "./models/Ban.js";
+import Claim from "./models/Claim.js";
+import { settleClaim, refundClaim } from "./services/claims.js";
 
 
 async function checkDeadlines() {
@@ -85,6 +87,23 @@ async function checkDeadlines() {
   }
 }
 
+/**
+ * Credit Pool deadlines:
+ *  - active claims past the 48h report window settle (the claimer pays, the giver earns)
+ *  - disputed claims past the 24h fix window are refunded to the claimer
+ */
+async function checkClaims() {
+  const now = new Date();
+  const toSettle = await Claim.find({ state: "active", reportBy: { $lt: now } }).select("_id").lean();
+  for (const c of toSettle) {
+    if (await settleClaim(c._id)) console.log(`[worker] Settled claim ${c._id}`);
+  }
+  const toRefund = await Claim.find({ state: "disputed", cureBy: { $lt: now } }).select("_id").lean();
+  for (const c of toRefund) {
+    if (await refundClaim(c._id)) console.log(`[worker] Refunded claim ${c._id} (code never fixed)`);
+  }
+}
+
 // Connect and schedule jobs
 mongoose.connect(config.mongoUri).then(() => {
   console.log("[worker] Background worker connected to MongoDB");
@@ -92,8 +111,10 @@ mongoose.connect(config.mongoUri).then(() => {
   // Every 5 minutes: trade deadlines & state transitions
   cron.schedule("*/5 * * * *", () => {
     checkDeadlines().catch(console.error);
+    checkClaims().catch(console.error);
   });
 
   // Run on startup
   checkDeadlines().catch(console.error);
+  checkClaims().catch(console.error);
 });

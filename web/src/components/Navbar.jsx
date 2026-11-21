@@ -1,11 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { ArrowLeftRight, Wallet, LogOut, CheckCircle, ChevronRight, ArrowRight } from "lucide-react";
+import { Ticket, Layers, Coins, Shield, LogOut, CheckCircle, ChevronRight, ArrowRight } from "lucide-react";
 import Logo from "./Logo";
 import SignInDialog from "./SignInDialog";
 import { StartupLogo } from "./trade";
-
-const money = (cents) => `$${((cents || 0) / 100).toFixed(2)}`;
+import { creditText } from "./pool";
 
 /** Three lines that turn into an X while the drawer is open. */
 function Burger({ open }) {
@@ -36,7 +35,7 @@ function DrawerItem({ to, icon: Icon, label, right, active, onClick }) {
   );
 }
 
-export default function Navbar({ user, startup, walletBalance, onLogout, onLoginSuccess, light = false }) {
+export default function Navbar({ user, startup, pool, onLogout, onLoginSuccess, light = false }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [signInOpen, setSignInOpen] = useState(false);
@@ -122,12 +121,25 @@ export default function Navbar({ user, startup, walletBalance, onLogout, onLogin
 
           {user ? (
             <div className="hidden md:flex items-center gap-3 text-sm">
-              <Link to="/proposals" className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition hover:bg-neutral-100 ${at("/proposals") ? "bg-neutral-100" : ""}`}>
-                <ArrowLeftRight className="w-4 h-4" /> Proposals
+              {user.role === "admin" && (
+                <Link to="/admin" className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition hover:bg-neutral-100 ${at("/admin") ? "bg-neutral-100" : ""}`}>
+                  <Shield className="w-4 h-4" /> Admin
+                </Link>
+              )}
+              <Link to="/seats" className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition hover:bg-neutral-100 ${at("/seats") ? "bg-neutral-100" : ""}`}>
+                <Layers className="w-4 h-4" /> Your seats
               </Link>
-              <Link to="/wallet" className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-200 transition hover:bg-neutral-50 ${at("/wallet") ? "bg-neutral-50" : ""}`}>
-                <Wallet className="w-4 h-4" />
-                <span className="font-mono-geist">{money(walletBalance)}</span>
+              <Link to="/claims" className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition hover:bg-neutral-100 ${at("/claims") ? "bg-neutral-100" : ""}`}>
+                <Ticket className="w-4 h-4" /> Claims
+              </Link>
+              <Link
+                to="/wallet"
+                title="Your credits"
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-200 transition hover:bg-neutral-50 ${at("/wallet") ? "bg-neutral-50" : ""}`}
+              >
+                <Coins className="w-4 h-4" />
+                <span className="font-mono-geist">{creditText(pool?.balanceCents)}</span>
+                <span className="text-neutral-500">credits</span>
               </Link>
               <div className="flex items-center gap-2 pl-2 border-l border-neutral-200">
                 {startup?.verified ? (
@@ -200,15 +212,17 @@ export default function Navbar({ user, startup, walletBalance, onLogout, onLogin
               </div>
             </div>
             <div className="flex-1 overflow-y-auto p-3 space-y-1">
-              <DrawerItem to="/proposals" icon={ArrowLeftRight} label="Proposals" active={at("/proposals")} onClick={close} />
+              <DrawerItem to="/seats" icon={Layers} label="Your seats" active={at("/seats")} onClick={close} />
+              <DrawerItem to="/claims" icon={Ticket} label="Claims" active={at("/claims")} onClick={close} />
               <DrawerItem
                 to="/wallet"
-                icon={Wallet}
-                label="Wallet"
+                icon={Coins}
+                label="Credits"
                 active={at("/wallet")}
                 onClick={close}
-                right={<span className="font-mono-geist text-sm text-neutral-500">{money(walletBalance)}</span>}
+                right={<span className="font-mono-geist text-sm text-neutral-500">{creditText(pool?.balanceCents)}</span>}
               />
+              {user.role === "admin" && <DrawerItem to="/admin" icon={Shield} label="Admin" active={at("/admin")} onClick={close} />}
             </div>
             <div className="p-4 border-t border-neutral-100 pb-[max(1rem,env(safe-area-inset-bottom))]">
               <button

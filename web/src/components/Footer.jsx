@@ -21,7 +21,7 @@ export default function Footer({ light = false }) {
         <div className="max-w-sm">
           <Logo className={strong} markClassName="w-6 h-6" />
           <p className="mt-3 leading-relaxed">
-            Trade paid plans with another SaaS founder. Each of you chooses a tool your business can use.
+            Offer seats of your SaaS, earn credits, and claim the tools your business needs.
           </p>
         </div>
 

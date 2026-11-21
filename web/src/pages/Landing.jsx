@@ -16,6 +16,10 @@ import {
   Loader2,
   Lock,
   Plus,
+  Coins,
+  Layers,
+  Ticket,
+  ShieldCheck,
 } from "lucide-react";
 
 /* ───────────────────────── helpers ───────────────────────── */
@@ -75,22 +79,76 @@ function MatchPreview() {
     <figure className="deal">
       <div className="deal-pair">
         <div className="ticket ticket-give">
-          <span className="ticket-label">You give</span>
+          <span className="ticket-label">You offer</span>
           <Video aria-hidden="true" />
           <strong>Clipo Pro</strong>
           <p>Launch video maker</p>
-          <div className="ticket-term">3 months of access<span className="mt-1 block font-normal">$87 value</span></div>
+          <div className="ticket-term">3 months per seat<span className="mt-1 block font-normal">Earn $87 credits</span></div>
         </div>
-        <span className="deal-link" aria-hidden="true"><ArrowLeftRight /></span>
+        <span className="deal-link" aria-hidden="true"><Coins /></span>
         <div className="ticket ticket-get">
-          <span className="ticket-label">You get</span>
+          <span className="ticket-label">You claim</span>
           <Radar aria-hidden="true" />
           <strong>CiteCheck Pro</strong>
           <p>AI search tracking</p>
-          <div className="ticket-term">4 months of access<span className="mt-1 block font-normal">$196 value</span></div>
+          <div className="ticket-term">2 months of access<span className="mt-1 block font-normal">$98 credits</span></div>
         </div>
       </div>
     </figure>
+  );
+}
+
+/** The Credit Pool explained: three steps and one worked example. */
+function CreditPool() {
+  const steps = [
+    { icon: Layers, title: "Offer seats", body: "Add a few coupon codes for your paid plan, 1 to 12 months each. We check every code before it goes live." },
+    { icon: Coins, title: "Earn credits", body: "When a founder claims one of your seats, its value lands in your credits. Three months of a $29 plan earns $87." },
+    { icon: Ticket, title: "Claim any tool", body: "Spend credits on any startup here, even one that will never use your product. Start before you earn, down to −$200." },
+  ];
+  const flow = [
+    { who: "Clipo claims CiteCheck", delta: "Clipo −$78", tone: "text-neutral-950" },
+    { who: "FeedPing claims Clipo", delta: "Clipo +$87", tone: "text-emerald-700" },
+    { who: "CiteCheck spends its $78 on SupaStack", delta: "Everyone got a tool", tone: "text-brand-700" },
+  ];
+  return (
+    <section id="credits" aria-labelledby="credits-title" className="gutter scroll-mt-16 border-t border-neutral-200 py-16 sm:py-24">
+      <div className="max-w-3xl">
+        <Eyebrow>The Credit Pool</Eyebrow>
+        <h2 id="credits-title" className="mt-4 text-3xl font-semibold tracking-[-0.035em] sm:text-5xl">No match needed.</h2>
+        <p className="mt-4 text-lg leading-relaxed text-neutral-500">
+          You don't have to find a founder who wants your product. Credits carry the value around the whole community, so you can claim the tool you need today.
+        </p>
+      </div>
+      <ol className="mt-12 grid gap-4 md:grid-cols-3">
+        {steps.map(({ icon: Icon, title, body }, i) => (
+          <li key={title} className="rounded-2xl border border-[#f6eee3] bg-[#fdfbf8] p-6">
+            <div className="flex items-center justify-between">
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-neutral-950 text-white"><Icon className="h-5 w-5" aria-hidden="true" /></span>
+              <span className="font-mono text-sm text-neutral-400">0{i + 1}</span>
+            </div>
+            <h3 className="mt-5 text-xl font-semibold tracking-tight">{title}</h3>
+            <p className="mt-2 leading-relaxed text-neutral-600">{body}</p>
+          </li>
+        ))}
+      </ol>
+      <div className="mt-6 rounded-2xl border border-neutral-100 bg-[#f9f9f9] p-6 sm:p-8">
+        <div className="text-sm font-medium text-neutral-500">How it plays out</div>
+        <ol className="mt-4 grid gap-3 md:grid-cols-3">
+          {flow.map((f, i) => (
+            <li key={f.who} className="flex items-start gap-3 rounded-xl border border-neutral-200 bg-white p-4">
+              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-neutral-100 text-sm font-semibold">{i + 1}</span>
+              <span>
+                <span className="block font-medium">{f.who}</span>
+                <span className={`mt-0.5 block text-sm font-semibold tabular-nums ${f.tone}`}>{f.delta}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+        <p className="mt-5 text-sm leading-relaxed text-neutral-500">
+          Nobody needed a two-way match. All balances always add up to $0, credits can't be cashed out, and seats pause at +$300 so nobody piles up credits they can't use.
+        </p>
+      </div>
+    </section>
   );
 }
 
@@ -199,73 +257,85 @@ const BILLING_GUIDES = {
     label: "Stripe",
     steps: [
       "Product catalog → Coupons → Create coupon.",
-      "Set the discount to 100% for the number of months you agreed.",
+      "Set the discount to 100% for the seat's length in months.",
       "Generate a promotion code and limit it to 1 redemption.",
-      "Paste the code in your Trade Room.",
+      "Paste the code on your Seats page.",
     ],
   },
   dodo: {
     label: "Dodo Payments",
     steps: [
       "Create a percentage discount for the product you’re offering.",
-      "Set it to 100% for the agreed number of billing cycles.",
+      "Set it to 100% for the seat's number of billing cycles.",
       "Limit the discount code to one redemption.",
-      "Share the code and checkout link in your Trade Room.",
+      "Add the code and checkout link on your Seats page.",
     ],
   },
   razorpay: {
     label: "Razorpay",
     steps: [
-      "In Subscriptions, create a subscription link for the agreed plan.",
-      "Set billing to start after the trade period and leave the upfront amount empty.",
+      "In Subscriptions, create a subscription link for the plan you're offering.",
+      "Set billing to start after the seat's access period and leave the upfront amount empty.",
       "Confirm the authorization and renewal terms with the other founder. Billing starts automatically unless the subscription is cancelled.",
-      "Share the link in your Trade Room and grant access for the trial period.",
+      "Add the link on your Seats page and grant access for the trial period.",
     ],
   },
   paddle: {
     label: "Paddle",
     steps: [
       "Discounts → New discount.",
-      "Choose a recurring 100% discount for the agreed term.",
+      "Choose a recurring 100% discount for the seat's length.",
       "Set the usage limit to 1.",
-      "Paste the code in your Trade Room.",
+      "Paste the code on your Seats page.",
     ],
   },
   coupon: {
     label: "Coupon code",
     steps: [
-      "Create a coupon for the paid plan you agreed to trade.",
-      "Set the discount to 100% for the agreed access period.",
+      "Create a coupon for the paid plan you're offering.",
+      "Set the discount to 100% for the seat's length.",
       "Limit the code to one redemption.",
-      "Paste the coupon code and its redemption link in your Trade Room.",
+      "Paste the coupon code and its redemption link on your Seats page.",
     ],
   },
   invite: {
     label: "Invite link",
     steps: [
       "No coupon support? Create a sign-up or team invite link.",
-      "Make it grant the plan you agreed, for the agreed length.",
-      "Paste the link in your Trade Room instead of a code.",
+      "Make it grant the plan you're offering, for the seat's length.",
+      "Paste the link on your Seats page instead of a code.",
     ],
   },
 };
 
 const FAQS = [
   {
-    q: "What if the code I receive doesn't work?",
-    a: "You have 48 hours after the reveal to report it. The other startup is paused and gets 24 hours to send a working code. If they don't, their domain is banned and your fee comes back to you.",
+    q: "How do credits work?",
+    a: "Offer seats of your own product (coupon codes or invite links). When a founder claims one, you earn its value in credits, for example $87 for 3 months of a $29 plan. Spend credits on any other tool here. Nobody has to want your product back.",
+  },
+  {
+    q: "Can I claim before anyone claims my seats?",
+    a: "Yes. Once one of your seats is approved, your balance can go down to −$200, so you can claim right away. You earn it back as founders claim your seats.",
+  },
+  {
+    q: "What if the code I claim doesn't work?",
+    a: "You see the code straight away and have 48 hours to report it. The founder gets 24 hours to send a working one. If they don't, your credits come back and their seat is removed.",
+  },
+  {
+    q: "What if nobody claims my seats, or I find nothing to spend on?",
+    a: "Your seats stay live and new startups join every week. Your seats pause once your balance reaches +$300, so you never pile up more credits than you can use.",
+  },
+  {
+    q: "Can I cash out credits? What does it cost?",
+    a: "Credits only buy tools on SoloSaaS; they can't be turned into cash. Offering seats is free. The founder who claims pays a small fee (10% of the value, $3 to $19), and claims are free while we're starting out.",
   },
   {
     q: "Why do I need an email at my startup's domain?",
-    a: "It proves you run the product you're offering. Anyone can open an X account; only the founder has the company inbox. You can sign up with Gmail and look around, but trading needs your work email.",
+    a: "It proves you run the product you're offering. Anyone can open an X account; only the founder has the company inbox. You can sign up with Gmail and look around, but offering seats and claiming needs your work email.",
   },
   {
     q: "What do I have to write?",
-    a: "Almost nothing. We read your website for what you do, who it's for, your pricing and your stack. You confirm it with a few taps. Per trade you paste one code and one link.",
-  },
-  {
-    q: "What happens when the trade ends?",
-    a: "The codes are one-time. When they run out you can keep using the other product as a paying customer, or propose another trade if you both still use each other.",
+    a: "Almost nothing. We read your website for what you do, who it's for, your pricing and your stack. You confirm it with a few taps, then paste one code per seat.",
   },
 ];
 
@@ -396,7 +466,7 @@ export default function Landing() {
         <div>
           <div className="inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full border border-neutral-200 text-[13px] text-neutral-600">
             <span className="px-2 py-0.5 rounded-full bg-brand-600 text-white text-[11px] font-medium">New</span>
-            Pick the plans you trade
+            The Credit Pool is live
           </div>
 
           <h1 className="mt-7 text-[44px] sm:text-6xl xl:text-[76px] leading-[1.02] font-semibold tracking-[-0.045em]">
@@ -404,7 +474,7 @@ export default function Landing() {
           </h1>
 
           <p className="mt-6 text-lg sm:text-xl leading-relaxed text-neutral-500 max-w-[46ch]">
-            Paste your website. We find startups that need your product and make one you need, then trade 1 to 12 months of your paid plans.
+            Paste your website and offer a few seats of your paid plan. Earn credits when founders claim them, and spend credits on any tool here. No matching needed.
           </p>
         </div>
 
@@ -466,6 +536,8 @@ export default function Landing() {
         </form>
       </section>
 
+      <CreditPool />
+
       <FounderVoices />
 
       <section id="how-it-works" aria-labelledby="how-title" className="gutter scroll-mt-16 bg-neutral-950 py-16 text-white sm:py-24">
@@ -473,8 +545,8 @@ export default function Landing() {
           <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-20">
             <header>
               <p className="mb-5 flex items-center gap-2 text-sm font-medium text-indigo-200"><Lock size={16} aria-hidden="true" /> How it works</p>
-              <h2 id="how-title" className="text-5xl font-semibold leading-none tracking-tight sm:text-7xl">Two codes.<br /><em className="font-serif font-normal text-indigo-200">One reveal.</em></h2>
-              <p className="mt-5 max-w-md text-lg leading-relaxed text-neutral-300">Find a founder, pick your plans, and agree on how long to trade. Once you both accept, each of you adds a code or invite link to your Trade Room.</p>
+              <h2 id="how-title" className="text-5xl font-semibold leading-none tracking-tight sm:text-7xl">One code.<br /><em className="font-serif font-normal text-indigo-200">One seat.</em></h2>
+              <p className="mt-5 max-w-md text-lg leading-relaxed text-neutral-300">Each seat you offer is one coupon code or invite link for your paid plan. Create them in your billing tool, add them on your Seats page, and we check them before they go live.</p>
             </header>
             <div id="codes" className="scroll-mt-24 rounded-2xl border-t-4 border-indigo-400 bg-white p-6 text-neutral-950 sm:p-8">
               <h3 className="text-2xl font-semibold tracking-tight">{guide === "razorpay" || guide === "invite" ? "Create your access link" : "Create your access code"}</h3>
@@ -487,12 +559,12 @@ export default function Landing() {
               </ol>
             </div>
           </div>
-          <ul id="trust" aria-label="Trade protections" tabIndex={0} className="protection-row scroll-mt-24">
+          <ul id="trust" aria-label="Credit Pool protections" tabIndex={0} className="protection-row scroll-mt-24">
             {[
               { icon: BadgeCheck, variant: "identity", title: "Work email verified", body: "Each founder verifies an email at their product’s domain before trading." },
-              { icon: Clock, variant: "term", title: "Choose your access period", body: "Offer 3 months of your Pro plan, or choose a term from 1 to 12 months. Both founders agree before the trade begins." },
-              { icon: Lock, variant: "reveal", title: "Revealed together", body: "Both codes stay private until both founders submit. Then you can open yours." },
-              { icon: Flag, variant: "report", title: "48 hours to report", body: "Report a broken code within 48 hours. The other founder has 24 hours to fix it before your fee is refunded." },
+              { icon: Clock, variant: "term", title: "You set the length", body: "Offer 1 seat or many, from 1 to 12 months each. Each code gives exactly what you chose." },
+              { icon: Lock, variant: "reveal", title: "Checked before live", body: "We check every code before it can be claimed. Codes stay encrypted until a founder claims them." },
+              { icon: Flag, variant: "report", title: "48 hours to report", body: "Report a broken code within 48 hours. The founder has 24 hours to fix it, or your credits come back." },
             ].map(({ icon: Icon, variant, title, body }) => (
               <li key={variant} className={`protection-card protection-${variant}`}>
                 <div className="protection-art" aria-hidden="true">
@@ -531,9 +603,9 @@ export default function Landing() {
         <div className="rounded-3xl bg-neutral-950 text-white px-7 py-16 sm:px-16 sm:py-20 flex flex-col lg:flex-row lg:items-end justify-between gap-10">
           <div>
             <h2 className="text-3xl sm:text-5xl font-semibold tracking-[-0.035em] leading-[1.05] max-w-[18ch]">
-              Stop paying for tools you could trade for.
+              Stop paying for tools you could earn.
             </h2>
-            <p className="mt-4 text-neutral-400 text-lg">Paste your URL and see your matches in under a minute.</p>
+            <p className="mt-4 text-neutral-400 text-lg">Paste your URL, offer a seat, and claim your first tool today.</p>
           </div>
           <button
             onClick={focusStart}
