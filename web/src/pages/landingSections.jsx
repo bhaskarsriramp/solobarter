@@ -487,9 +487,7 @@ export function ProductPreview() {
 <div style={{ marginTop: "12px", display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "13px" }}><span style={{ color: "#737373" }}>Offer a seat to see it</span><span style={{ padding: "7px 12px", borderRadius: "8px", background: "#0a0a0a", color: "#ffffff" }}>Unlock</span></div>
 </div>
 </div>
-<div style={{ marginTop: "30px", fontSize: "20px", fontWeight: "600", letterSpacing: "-0.02em" }}>Recently added</div>
-<div style={{ fontSize: "14px", color: "#737373" }}>New seats from founders this week.</div>
-<div className="g3" style={{ marginTop: "16px" }}>
+<div className="g3" style={{ marginTop: "20px" }}>
 <div style={{ background: "#fdfbf8", border: "1px solid #f1e6d8", borderRadius: "16px", padding: "18px" }}>
 <div style={{ fontWeight: "600" }}>Mailcraft</div><div style={{ fontSize: "12px", color: "#737373" }}>mailcraft.io</div>
 <div style={{ marginTop: "12px", background: "#ffffff", border: "1px solid #ececec", borderRadius: "12px", padding: "12px", fontSize: "13px" }}><div style={{ fontSize: "11px", color: "#737373" }}>You get</div><b>Starter plan · 6 months</b><div style={{ marginTop: "6px", color: "#525252" }}>10k emails a month · automations</div></div>
