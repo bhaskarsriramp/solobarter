@@ -28,7 +28,8 @@
 @keyframes founder-scroll { to { transform:translateX(-50%); } }
 @media (max-width: 900px) {
   .founder-posts { display:none; }
-  .voices-mobile { display:grid; gap:.85rem; margin:2rem auto 0; }
+  /* Full bleed: the lanes run edge to edge instead of being clipped by the section gutter. */
+  .voices-mobile { display:grid; gap:.85rem; margin:2rem calc(50% - 50vw) 0; }
   .voices-lane { overflow:hidden; }
   .voices-track,.voices-group { display:flex; width:max-content; }
   .voices-track { animation:founder-scroll 42s linear infinite; }
