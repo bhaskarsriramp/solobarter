@@ -282,17 +282,12 @@ export default function Landing() {
   const [signUpOpen, setSignUpOpen] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const [featured, setFeatured] = useState([]);
   const [guide, setGuide] = useState("stripe");
 
   const pollRef = useRef(null);
   const visualRef = useRef(null);
 
   useEffect(() => {
-    fetch("/api/startups/featured")
-      .then((res) => (res.ok ? res.json() : []))
-      .then((data) => Array.isArray(data) && setFeatured(data))
-      .catch(() => {});
     return () => clearInterval(pollRef.current);
   }, []);
 
@@ -512,42 +507,6 @@ export default function Landing() {
           </ul>
         </div>
       </section>
-
-      {/* ── Live startups ── */}
-      {featured.length > 0 && (
-        <section className="gutter pb-24 sm:pb-28">
-          <div className="flex items-end justify-between gap-6">
-            <div>
-              <Eyebrow>On SoloSaaS</Eyebrow>
-              <h3 className="mt-2 text-2xl font-semibold tracking-tight">Startups ready to trade</h3>
-            </div>
-            <button onClick={focusStart} className="text-sm font-medium inline-flex items-center gap-1 hover:gap-2 transition-all">
-              Add yours <ArrowRight className="w-4 h-4" />
-            </button>
-          </div>
-          <div className="mt-8 grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {featured.slice(0, 8).map((s) => (
-              <div key={s._id} className="rounded-2xl border border-neutral-200 p-5 hover:border-neutral-400 transition flex flex-col">
-                <div className="flex items-center gap-3">
-                  <Monogram name={s.name} src={s.logoUrl} />
-                  <div className="min-w-0">
-                    <div className="font-semibold truncate flex items-center gap-1.5">
-                      {s.name}
-                      {s.verified && <BadgeCheck className="w-4 h-4 text-neutral-950 shrink-0" />}
-                    </div>
-                    <div className="text-xs text-neutral-500 truncate">{(s.offers || [])[0]}</div>
-                  </div>
-                </div>
-                <p className="mt-3 text-sm text-neutral-500 line-clamp-2">{s.tagline}</p>
-                <div className="mt-auto pt-4 flex items-center justify-between text-xs text-neutral-500">
-                  {s.proPrice?.monthly ? <span className="font-mono-geist text-neutral-950">${s.proPrice.monthly}/mo</span> : <span />}
-                  <span>{s.stats?.completed || 0} trades</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
 
       {/* ── FAQ ── */}
       <section id="faq" className="gutter py-24 sm:py-28 border-t border-neutral-200 scroll-mt-16">
