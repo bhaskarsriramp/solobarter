@@ -256,12 +256,12 @@ function CreditFlow() {
 }
 
 const samplePosts = [
-  { name: "Mira Shah", handle: "mirabuilds", initials: "MS", color: "bg-orange-100", text: "I needed a demo video for Thursday. The founder behind a video tool needed analytics for her launch. We had a reason to try each other’s products that same afternoon." },
-  { name: "Owen Park", handle: "owenmakes", initials: "OP", color: "bg-sky-100", text: "My favorite part was skipping the listing form. Pasted my URL, checked the plan details, and picked the kind of tool I actually needed." },
-  { name: "Nia Cole", handle: "niaships", initials: "NC", color: "bg-violet-100", text: "Traded a month of my feedback widget for a month of email reporting. Found my first broken welcome email on day one." },
-  { name: "Dev Rao", handle: "devatwork", initials: "DR", color: "bg-amber-100", text: "Both codes appeared together. Tiny detail, but it took the awkward ‘you go first’ conversation out of our first trade." },
-  { name: "Lena Moss", handle: "lenamakes", initials: "LM", color: "bg-rose-100", text: "The founder using my scheduler sent a screenshot of the exact step that confused her. I fixed the label before lunch. That was worth the trade on its own." },
-  { name: "Sam Vale", handle: "samships", initials: "SV", color: "bg-indigo-100", text: "I offered our help desk for a month and got a changelog tool in return. Finally sent customers a release note the same day we shipped." },
+  { name: "Mira Shah", handle: "mirabuilds", initials: "MS", color: "bg-orange-100", text: "I needed a demo video for Thursday. Claimed a video tool with credits the same afternoon, and the founder never had to want my product back." },
+  { name: "Owen Park", handle: "owenmakes", initials: "OP", color: "bg-sky-100", text: "My favorite part was skipping the listing form. Pasted my URL, added three seats of our Pro plan, and claimed an analytics tool before anyone had claimed mine." },
+  { name: "Nia Cole", handle: "niaships", initials: "NC", color: "bg-violet-100", text: "Two founders claimed my feedback widget, and I spent the credits on email reporting. Found my first broken welcome email on day one." },
+  { name: "Dev Rao", handle: "devatwork", initials: "DR", color: "bg-amber-100", text: "The code showed up the second I claimed. Tiny detail, but no waiting on another founder to reply made it feel like buying, not bargaining." },
+  { name: "Lena Moss", handle: "lenamakes", initials: "LM", color: "bg-rose-100", text: "A founder who claimed my scheduler sent a screenshot of the exact step that confused her. I fixed the label before lunch. That seat paid for itself." },
+  { name: "Sam Vale", handle: "samships", initials: "SV", color: "bg-indigo-100", text: "I offered a few help desk seats and spent the credits on a changelog tool. Finally sent customers a release note the same day we shipped." },
 ];
 
 function FounderPost({ post }) {
