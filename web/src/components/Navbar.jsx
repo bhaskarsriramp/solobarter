@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Ticket, Layers, Coins, Shield, LogOut, CheckCircle, ChevronRight, ArrowRight } from "lucide-react";
+import { LayoutGrid, Ticket, Layers, Coins, Shield, LogOut, CheckCircle, ChevronRight, ArrowRight } from "lucide-react";
 import Logo from "./Logo";
 import SignInDialog from "./SignInDialog";
 import { StartupLogo } from "./trade";
@@ -126,6 +126,9 @@ export default function Navbar({ user, startup, pool, onLogout, onLoginSuccess, 
                   <Shield className="w-4 h-4" /> Admin
                 </Link>
               )}
+              <Link to="/matches" className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition hover:bg-neutral-100 ${at("/matches") ? "bg-neutral-100" : ""}`}>
+                <LayoutGrid className="w-4 h-4" /> Matches
+              </Link>
               <Link to="/seats" className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition hover:bg-neutral-100 ${at("/seats") ? "bg-neutral-100" : ""}`}>
                 <Layers className="w-4 h-4" /> Your seats
               </Link>
@@ -212,6 +215,7 @@ export default function Navbar({ user, startup, pool, onLogout, onLoginSuccess, 
               </div>
             </div>
             <div className="flex-1 overflow-y-auto p-3 space-y-1">
+              <DrawerItem to="/matches" icon={LayoutGrid} label="Matches" active={at("/matches")} onClick={close} />
               <DrawerItem to="/seats" icon={Layers} label="Your seats" active={at("/seats")} onClick={close} />
               <DrawerItem to="/claims" icon={Ticket} label="Claims" active={at("/claims")} onClick={close} />
               <DrawerItem
