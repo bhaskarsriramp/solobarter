@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, BadgeCheck } from "lucide-react";
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, BadgeCheck, ChevronLeft, ChevronRight } from "lucide-react";
 import { StartupLogo } from "../components/trade";
 
 function fmtMonthly(p) {
@@ -46,14 +46,21 @@ function FitRow({ icon: Icon, label, items, tone }) {
   );
 }
 
-function MatchCard({ m, onPropose, canTrade }) {
+// Card backgrounds per section: Matches = light biscuit, Recently added = faint grey, Browse all = white.
+const CARD_BG = {
+  biscuit: "bg-[#fdfbf8] border-[#f6eee3] hover:border-[#eadcc8]",
+  grey: "bg-[#f9f9f9] border-neutral-100 hover:border-neutral-200",
+  white: "bg-white border-neutral-200 hover:border-neutral-300",
+};
+
+function MatchCard({ m, onPropose, canTrade, bg = "white" }) {
   const p = m.partner;
   const giveYou = m.theyGiveYou?.length ? m.theyGiveYou : null;
   const giveThem = m.youGiveThem?.length ? m.youGiveThem : null;
   const from = fmtMonthly(p.fromPrice);
 
   return (
-    <article className="rounded-2xl border border-neutral-200 bg-white p-5 sm:p-6 flex flex-col hover:border-neutral-300 transition">
+    <article className={`h-full rounded-2xl border p-5 sm:p-6 flex flex-col transition ${CARD_BG[bg]}`}>
       <header className="flex items-start gap-3.5">
         <StartupLogo name={p.name} src={p.logoUrl} size="w-11 h-11" />
         <div className="min-w-0 flex-1">
@@ -100,9 +107,9 @@ function MatchCard({ m, onPropose, canTrade }) {
   );
 }
 
-function SkeletonCard() {
+function SkeletonCard({ bg = "white" }) {
   return (
-    <div className="rounded-2xl border border-neutral-200 p-6 animate-pulse">
+    <div className={`rounded-2xl border p-6 animate-pulse ${CARD_BG[bg]}`}>
       <div className="flex gap-3.5">
         <div className="w-11 h-11 rounded-xl bg-neutral-100" />
         <div className="flex-1 space-y-2 pt-1">
@@ -112,18 +119,216 @@ function SkeletonCard() {
       </div>
       <div className="mt-5 h-3 w-5/6 rounded bg-neutral-100" />
       <div className="mt-6 space-y-3">
-        <div className="h-6 w-2/3 rounded bg-neutral-50" />
-        <div className="h-6 w-1/2 rounded bg-neutral-50" />
+        <div className="h-6 w-2/3 rounded bg-neutral-100/70" />
+        <div className="h-6 w-1/2 rounded bg-neutral-100/70" />
       </div>
-      <div className="mt-6 h-10 rounded-lg bg-neutral-50" />
+      <div className="mt-6 h-10 rounded-lg bg-neutral-100/70" />
     </div>
   );
 }
 
+/* ───────────── layout helpers ───────────── */
+
+const MOBILE_STEP = 7; // phones: cards stack, "Load more" adds 7 at a time
+const ROWS = 2; // desktop carousels: 2 rows per slide
+
+/** Columns for the current width: 1 on phones (stacked list), 2 on tablets, 3 on desktop. */
+function useCols() {
+  const get = () => {
+    if (typeof window === "undefined") return 3;
+    if (window.matchMedia("(min-width: 1280px)").matches) return 3;
+    if (window.matchMedia("(min-width: 768px)").matches) return 2;
+    return 1;
+  };
+  const [cols, setCols] = useState(get);
+  useEffect(() => {
+    const on = () => setCols(get());
+    window.addEventListener("resize", on);
+    return () => window.removeEventListener("resize", on);
+  }, []);
+  return cols;
+}
+
+const GRID_COLS = { 2: "grid-cols-2", 3: "grid-cols-3" };
+
+function chunk(arr, n) {
+  const out = [];
+  for (let i = 0; i < arr.length; i += n) out.push(arr.slice(i, i + n));
+  return out;
+}
+
+function ArrowButton({ dir, disabled, onClick }) {
+  const Icon = dir === "prev" ? ChevronLeft : ChevronRight;
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={dir === "prev" ? "Previous" : "Next"}
+      className="w-11 h-11 rounded-full flex items-center justify-center transition bg-neutral-950 text-white hover:bg-neutral-800 disabled:bg-neutral-300 disabled:cursor-default"
+    >
+      <Icon className="w-5 h-5" />
+    </button>
+  );
+}
+
+function SectionHeader({ as: H = "h2", title, subtitle, right }) {
+  return (
+    <div className="flex items-end justify-between gap-6">
+      <div className="min-w-0">
+        <H className="text-2xl sm:text-3xl font-semibold tracking-[-0.03em]">{title}</H>
+        {subtitle && <p className="mt-2 text-[15px] text-neutral-500 max-w-[70ch]">{subtitle}</p>}
+      </div>
+      {right && <div className="shrink-0">{right}</div>}
+    </div>
+  );
+}
+
+function LoadMore({ onClick }) {
+  return (
+    <div className="mt-5 flex justify-center">
+      <button
+        onClick={onClick}
+        className="h-11 px-6 rounded-lg border border-neutral-300 bg-white text-sm font-medium hover:border-neutral-950 transition"
+      >
+        Load more
+      </button>
+    </div>
+  );
+}
+
+/** Phones: a top-to-bottom list that grows by `step` cards per "Load more". */
+function StackedList({ items, renderCard, step = MOBILE_STEP, resetKey }) {
+  const [count, setCount] = useState(step);
+  useEffect(() => setCount(step), [resetKey, step]);
+  return (
+    <>
+      <div className="space-y-4">{items.slice(0, count).map(renderCard)}</div>
+      {count < items.length && <LoadMore onClick={() => setCount((c) => c + step)} />}
+    </>
+  );
+}
+
+/**
+ * A titled section whose cards slide in pages of 2 rows (arrows in the header) on
+ * tablet/desktop, and stack with "Load more" on phones.
+ */
+function CarouselSection({ as, title, subtitle, items, renderCard, cols, loading, bg, top, empty, resetKey }) {
+  const perPage = cols * ROWS;
+  const pages = useMemo(() => chunk(items, perPage), [items, perPage]);
+  const [page, setPage] = useState(0);
+  useEffect(() => setPage(0), [resetKey, perPage]);
+  const last = Math.max(0, pages.length - 1);
+  const mobile = cols === 1;
+  const showArrows = !mobile && !loading && pages.length > 1;
+
+  return (
+    <section>
+      <SectionHeader
+        as={as}
+        title={title}
+        subtitle={subtitle}
+        right={
+          showArrows && (
+            <div className="flex gap-2.5">
+              <ArrowButton dir="prev" disabled={page === 0} onClick={() => setPage((p) => Math.max(0, p - 1))} />
+              <ArrowButton dir="next" disabled={page === last} onClick={() => setPage((p) => Math.min(last, p + 1))} />
+            </div>
+          )
+        }
+      />
+      {top}
+      <div className="mt-6">
+        {loading ? (
+          <div className={mobile ? "space-y-4" : `grid ${GRID_COLS[cols]} gap-4`}>
+            {Array.from({ length: mobile ? 2 : cols }).map((_, i) => (
+              <SkeletonCard key={i} bg={bg} />
+            ))}
+          </div>
+        ) : items.length === 0 ? (
+          empty
+        ) : mobile ? (
+          <StackedList items={items} renderCard={renderCard} resetKey={resetKey} />
+        ) : (
+          <>
+            <div className="overflow-hidden">
+              <div className="flex transition-transform duration-500 ease-out" style={{ transform: `translateX(-${page * 100}%)` }}>
+                {pages.map((group, i) => (
+                  <div key={i} className={`w-full shrink-0 grid ${GRID_COLS[cols]} gap-4 content-start`} aria-hidden={i !== page}>
+                    {group.map(renderCard)}
+                  </div>
+                ))}
+              </div>
+            </div>
+            {pages.length > 1 && (
+              <div className="mt-6 flex justify-center gap-1.5">
+                {pages.map((_, i) => (
+                  <button
+                    key={i}
+                    onClick={() => setPage(i)}
+                    aria-label={`Page ${i + 1}`}
+                    className={`h-1.5 rounded-full transition-all ${i === page ? "w-7 bg-neutral-950" : "w-1.5 bg-neutral-300 hover:bg-neutral-400"}`}
+                  />
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** Browse all: category tabs over a plain grid. Phones stack with "Load more"; wider screens add rows. */
+function BrowseAll({ items, renderCard, cols }) {
+  const [cat, setCat] = useState("All");
+  const cats = useMemo(() => {
+    const counts = {};
+    for (const m of items) {
+      const c = (m.partner.category || "").trim();
+      if (c) counts[c] = (counts[c] || 0) + 1;
+    }
+    return ["All", ...Object.keys(counts).sort((a, b) => counts[b] - counts[a] || a.localeCompare(b))];
+  }, [items]);
+  const shown = cat === "All" ? items : items.filter((m) => (m.partner.category || "").trim() === cat);
+  const step = cols === 1 ? MOBILE_STEP : cols * 3;
+  const [count, setCount] = useState(step);
+  useEffect(() => setCount(step), [cat, step]);
+
+  return (
+    <section>
+      <SectionHeader title="Browse all" subtitle="Every startup on SoloSaaS, by category." />
+      {cats.length > 2 && (
+        <div className="mt-6 -mx-4 px-4 sm:mx-0 sm:px-0 flex gap-2 overflow-x-auto sm:flex-wrap pb-1">
+          {cats.map((c) => (
+            <button
+              key={c}
+              onClick={() => setCat(c)}
+              className={`h-10 px-4 rounded-lg text-sm font-medium whitespace-nowrap transition ${
+                cat === c ? "bg-neutral-950 text-white" : "bg-neutral-100 text-neutral-800 hover:bg-neutral-200"
+              }`}
+            >
+              {c}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="mt-6">
+        <div className={cols === 1 ? "space-y-4" : `grid ${GRID_COLS[cols]} gap-4`}>{shown.slice(0, count).map(renderCard)}</div>
+        {count < shown.length && <LoadMore onClick={() => setCount((c) => c + step)} />}
+      </div>
+    </section>
+  );
+}
+
+/* ───────────── page ───────────── */
+
 export default function Matches({ startup }) {
   const navigate = useNavigate();
+  const cols = useCols();
   const [matches, setMatches] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [discover, setDiscover] = useState({ recent: [], all: [] });
+  const [discoverLoading, setDiscoverLoading] = useState(true);
   const [filter, setFilter] = useState("All");
 
   useEffect(() => {
@@ -133,6 +338,11 @@ export default function Matches({ startup }) {
       .then((d) => alive && Array.isArray(d) && setMatches(d))
       .catch(() => {})
       .finally(() => alive && setLoading(false));
+    fetch("/api/matches/discover")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => alive && d && setDiscover({ recent: d.recent || [], all: d.all || [] }))
+      .catch(() => {})
+      .finally(() => alive && setDiscoverLoading(false));
     return () => {
       alive = false;
     };
@@ -142,25 +352,38 @@ export default function Matches({ startup }) {
 
   // Best match first (the score is used for order only, never shown).
   const sorted = useMemo(() => [...matches].sort((a, b) => (b.score || 0) - (a.score || 0)), [matches]);
-  const shown = filter === "All" ? sorted : sorted.filter((m) => (m.partner.offers || []).includes(filter));
+  const shown = useMemo(() => (filter === "All" ? sorted : sorted.filter((m) => (m.partner.offers || []).includes(filter))), [sorted, filter]);
   const filters = ["All", ...myNeeds.filter((n) => matches.some((m) => (m.partner.offers || []).includes(n)))];
   const canTrade = !!startup?.verified;
 
-  return (
-    <div className="gutter py-10 sm:py-14 text-neutral-950">
-      <h1 className="text-3xl sm:text-4xl font-semibold tracking-[-0.03em]">Matches</h1>
-      <p className="mt-2 text-[15px] text-neutral-500 max-w-[60ch]">
-        Startups whose product helps {startup?.name || "you"}, and who could use yours. Best fits first.
-      </p>
+  const card = (bg) => (m) => (
+    <MatchCard key={m.matchId} m={m} bg={bg} canTrade={canTrade} onPropose={() => navigate(`/swap/${m.partner._id}`)} />
+  );
 
+  if (!loading && !startup) {
+    return (
+      <div className="gutter py-10 sm:py-14 text-neutral-950">
+        <SectionHeader as="h1" title="Matches" subtitle="Startups whose product helps you, and who could use yours. Best fits first." />
+        <div className="mt-8 rounded-2xl border border-dashed border-neutral-300 px-6 py-16 text-center">
+          <h2 className="text-lg font-semibold">Add your startup first</h2>
+          <p className="mt-1.5 text-sm text-neutral-500">Paste your website and we'll build your profile.</p>
+          <button onClick={() => navigate("/#start")} className="mt-5 h-11 px-5 rounded-lg bg-brand-600 text-white text-sm font-medium hover:bg-brand-700">
+            Add my startup
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const matchesTop = (
+    <>
       {startup && !startup.verified && (
-        <div className="mt-8 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           Sign up with your email at @{startup.domain} to propose and accept swaps.
         </div>
       )}
-
       {!loading && filters.length > 2 && (
-        <div className="mt-8 -mx-4 px-4 sm:mx-0 sm:px-0 flex gap-2 overflow-x-auto pb-1">
+        <div className="mt-6 -mx-4 px-4 sm:mx-0 sm:px-0 flex gap-2 overflow-x-auto pb-1">
           {filters.map((f) => (
             <button
               key={f}
@@ -174,40 +397,48 @@ export default function Matches({ startup }) {
           ))}
         </div>
       )}
+      {!loading && shown.length > 0 && (
+        <p className="mt-5 -mb-2 text-sm text-neutral-500">
+          {shown.length} {shown.length === 1 ? "startup" : "startups"}
+        </p>
+      )}
+    </>
+  );
 
-      <div className={filters.length > 2 ? "mt-5" : "mt-8"}>
-        {loading ? (
-          <div className="grid md:grid-cols-2 2xl:grid-cols-3 gap-4">
-            <SkeletonCard />
-            <SkeletonCard />
-            <SkeletonCard />
-          </div>
-        ) : !startup ? (
-          <div className="rounded-2xl border border-dashed border-neutral-300 px-6 py-16 text-center">
-            <h2 className="text-lg font-semibold">Add your startup first</h2>
-            <p className="mt-1.5 text-sm text-neutral-500">Paste your website and we'll build your profile.</p>
-            <button onClick={() => navigate("/#start")} className="mt-5 h-11 px-5 rounded-lg bg-brand-600 text-white text-sm font-medium hover:bg-brand-700">
-              Add my startup
-            </button>
-          </div>
-        ) : shown.length === 0 ? (
+  return (
+    <div className="gutter py-10 sm:py-14 text-neutral-950 space-y-16 sm:space-y-20">
+      <CarouselSection
+        as="h1"
+        title="Matches"
+        subtitle={`Startups whose product helps ${startup?.name || "you"}, and who could use yours. Best fits first.`}
+        items={shown}
+        renderCard={card("biscuit")}
+        cols={cols}
+        loading={loading}
+        bg="biscuit"
+        top={matchesTop}
+        resetKey={filter}
+        empty={
           <div className="rounded-2xl border border-dashed border-neutral-300 px-6 py-16 text-center">
             <h2 className="text-lg font-semibold">No matches yet</h2>
             <p className="mt-1.5 text-sm text-neutral-500 max-w-md mx-auto">New startups join every day. We'll email you when one needs what you make.</p>
           </div>
-        ) : (
-          <>
-            <p className="mb-4 text-sm text-neutral-500">
-              {shown.length} {shown.length === 1 ? "startup" : "startups"}
-            </p>
-            <div className="grid md:grid-cols-2 2xl:grid-cols-3 gap-4">
-              {shown.map((m) => (
-                <MatchCard key={m.matchId} m={m} canTrade={canTrade} onPropose={() => navigate(`/swap/${m.partner._id}`)} />
-              ))}
-            </div>
-          </>
-        )}
-      </div>
+        }
+      />
+
+      {(discoverLoading || discover.recent.length > 0) && (
+        <CarouselSection
+          title="Recently added"
+          subtitle="The newest startups to join SoloSaaS."
+          items={discover.recent}
+          renderCard={card("grey")}
+          cols={cols}
+          loading={discoverLoading}
+          bg="grey"
+        />
+      )}
+
+      {!discoverLoading && discover.all.length > 0 && <BrowseAll items={discover.all} renderCard={card("white")} cols={cols} />}
     </div>
   );
 }

@@ -134,6 +134,42 @@ router.get("/", requireAuth, async (req, res) => {
   }
 });
 
+/** Card shape shared by Recently added / Browse all (same as a match card, minus the match). */
+function discoverCard(me, s) {
+  const plans = swapPlans(s);
+  return {
+    matchId: `s-${s._id}`,
+    ...fit(me, s),
+    partner: {
+      ...publicProfile(s),
+      planCount: plans.length,
+      fromPrice: plans[0] ? { monthly: plans[0].monthlyPrice, currency: plans[0].currency } : null,
+    },
+  };
+}
+
+/**
+ * GET /api/matches/discover: newest startups and the full directory (for category browsing)
+ */
+router.get("/discover", requireAuth, async (req, res) => {
+  try {
+    const myId = req.user.startupId;
+    const me = myId ? await Startup.findById(myId).lean() : null;
+    if (!me) return res.json({ recent: [], all: [] });
+
+    const list = await Startup.find({ status: "active", _id: { $ne: me._id } })
+      .sort({ createdAt: -1 })
+      .limit(300)
+      .lean();
+
+    const cards = list.map((s) => discoverCard(me, s));
+    return res.json({ recent: cards.slice(0, 24), all: [...cards].sort((a, b) => a.partner.name.localeCompare(b.partner.name)) });
+  } catch (err) {
+    console.error("[matches] /discover error:", err);
+    return res.status(500).json({ error: "Failed to load startups" });
+  }
+});
+
 /**
  * POST /api/matches/:id/dismiss: Hide match
  */
