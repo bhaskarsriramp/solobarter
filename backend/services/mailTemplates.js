@@ -8,7 +8,7 @@ const wrap = (inner) => `<!doctype html>
     <tr><td align="center">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border:1px solid #e5e5e5;border-radius:16px;">
         <tr><td style="padding:32px 32px 28px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0a0a0a;">
-          <div style="font-size:17px;font-weight:600;letter-spacing:-0.01em;">SoloSaaS</div>
+          <div style="font-size:17px;font-weight:600;letter-spacing:-0.01em;"><img src="https://solosaas.co/logo-64.png" width="22" height="22" alt="" style="display:inline-block;vertical-align:-5px;margin-right:6px;border:0;">SoloSaaS</div>
           ${inner}
         </td></tr>
       </table>

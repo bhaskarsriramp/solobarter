@@ -45,7 +45,7 @@ export function poolEmail({ eyebrow, heading, paragraphs = [], facts = [], butto
   <tr><td align="center" style="padding:32px 12px;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
       <tr><td bgcolor="#ffffff" class="px" style="background:#ffffff;border:1px solid #e5e5e5;border-radius:16px;padding:32px;">
-        <div style="font-family:${FONT};font-size:16px;font-weight:700;letter-spacing:-0.01em;color:#0a0a0a;">SoloSaaS</div>
+        <div style="font-family:${FONT};font-size:16px;font-weight:700;letter-spacing:-0.01em;color:#0a0a0a;"><img src="https://solosaas.co/logo-64.png" width="22" height="22" alt="" style="display:inline-block;vertical-align:-5px;margin-right:6px;border:0;">SoloSaaS</div>
         <div style="margin-top:28px;font-family:${FONT};font-size:13px;font-weight:600;color:${BLUE};">${esc(eyebrow)}</div>
         <h1 class="h1" style="margin:6px 0 0;font-family:${FONT};font-size:24px;line-height:1.25;font-weight:700;letter-spacing:-0.02em;color:#0a0a0a;">${noAutoLink(heading)}</h1>
         ${paragraphs.map((p) => `<p style="margin:12px 0 0;font-family:${FONT};font-size:15px;line-height:1.55;color:#525252;">${noAutoLink(p)}</p>`).join("")}
