@@ -1,5 +1,7 @@
 import React from "react";
+import { Link } from "react-router-dom";
 import Logo from "./Logo";
+import { LEGAL_LINKS, ORG } from "../pages/legal/company";
 
 const LINKS = [
   { href: "/#how-it-works", label: "How it works" },
@@ -26,19 +28,27 @@ export default function Footer({ light = false }) {
         </div>
 
         <div className="grid grid-cols-2 gap-x-16 gap-y-3">
-          {LINKS.map((l) => (
-            <a key={l.href} href={l.href} className={`transition ${link}`}>
-              {l.label}
-            </a>
-          ))}
-          <a href="https://solosaas.co" target="_blank" rel="noreferrer" className={`transition ${link}`}>
-            SoloSaaS
-          </a>
+          <div className="flex flex-col gap-3">
+            <span className={`text-xs font-semibold uppercase tracking-wider ${strong}`}>Product</span>
+            {LINKS.map((l) => (
+              <a key={l.href} href={l.href} className={`transition ${link}`}>
+                {l.label}
+              </a>
+            ))}
+          </div>
+          <div className="flex flex-col gap-3">
+            <span className={`text-xs font-semibold uppercase tracking-wider ${strong}`}>Company</span>
+            {LEGAL_LINKS.map((l) => (
+              <Link key={l.to} to={l.to} className={`transition ${link}`}>
+                {l.label}
+              </Link>
+            ))}
+          </div>
         </div>
       </div>
 
       <div className={`mt-12 pt-6 border-t ${rule} flex flex-col sm:flex-row justify-between gap-2 text-xs`}>
-        <span>&copy; {new Date().getFullYear()} SoloSaaS</span>
+        <span>&copy; {new Date().getFullYear()} {ORG}. SoloSaaS is a product of {ORG}.</span>
         <span>Made for early-stage SaaS founders</span>
       </div>
     </footer>

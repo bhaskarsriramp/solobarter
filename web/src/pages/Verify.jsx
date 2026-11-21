@@ -105,8 +105,16 @@ export default function Verify({ onLoginSuccess }) {
               className="mt-0.5 w-4 h-4 accent-neutral-950 cursor-pointer shrink-0"
             />
             <span className="text-sm text-neutral-600 leading-relaxed">
-              I understand that seats are offered and claimed between founders. SoloSaaS verifies founders and checks codes, but
-              isn't responsible if a product changes or shuts down. Credits only buy tools here and can't be cashed out.
+              I agree to the{" "}
+              <Link to="/terms" target="_blank" className="font-medium text-neutral-950 underline underline-offset-2">
+                Terms
+              </Link>{" "}
+              and{" "}
+              <Link to="/privacy" target="_blank" className="font-medium text-neutral-950 underline underline-offset-2">
+                Privacy Policy
+              </Link>
+              . Seats are offered and claimed between founders; SoloSaaS verifies founders and checks codes, but isn't responsible if a product
+              changes or shuts down. Credits only buy tools here and can't be cashed out.
             </span>
           </label>
 

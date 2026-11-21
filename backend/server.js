@@ -11,7 +11,8 @@ import matchRoutes from "./routes/matches.js";
 import tradeRoutes from "./routes/trades.js";
 import walletRoutes from "./routes/wallet.js";
 import adminRoutes from "./routes/admin.js";
-import poolRoutes from "./routes/pool.js";
+import poolRoutes, { MAX_MONTHS } from "./routes/pool.js";
+import { REPORT_HOURS, CURE_HOURS } from "./services/claims.js";
 
 const app = express();
 
@@ -51,6 +52,19 @@ app.use("/api/matches", matchRoutes);
 app.use("/api/trades", tradeRoutes);
 app.use("/api/wallet", walletRoutes);
 app.use("/api/admin", adminRoutes);
+// Public: the Credit Pool rules as configured, so the Terms page always states what the server enforces.
+app.get("/api/pool/rules", (req, res) => {
+  res.json({
+    enabled: config.pool.enabled,
+    floor: config.pool.floorCents / 100,
+    ceiling: config.pool.ceilingCents / 100,
+    reportHours: REPORT_HOURS,
+    cureHours: CURE_HOURS,
+    minMonths: 1,
+    maxMonths: MAX_MONTHS,
+    feesEnabled: config.paymentsEnabled,
+  });
+});
 app.use("/api/pool", poolRoutes);
 
 // Database Connection

@@ -11,6 +11,13 @@ import Seats from "./pages/Seats";
 import Claims from "./pages/Claims";
 import ClaimRoom from "./pages/ClaimRoom";
 import Admin from "./pages/Admin";
+import Privacy from "./pages/legal/Privacy";
+import Terms from "./pages/legal/Terms";
+import Refunds from "./pages/legal/Refunds";
+import Delivery from "./pages/legal/Delivery";
+import Team from "./pages/legal/Team";
+import Contact from "./pages/legal/Contact";
+import { LEGAL_LINKS } from "./pages/legal/company";
 
 // Old /trades links keep working.
 function OldTradeLink() {
@@ -83,7 +90,8 @@ export default function App() {
   const publicOnly = (el) => (!authChecked ? null : user ? <Navigate to="/matches" replace /> : el);
   const signedIn = (el) => (!authChecked ? null : user ? el : <Navigate to="/" replace />);
 
-  const showFooter = location.pathname === "/";
+  // Landing page and the public policy pages carry the footer.
+  const showFooter = location.pathname === "/" || LEGAL_LINKS.some((l) => l.to === location.pathname);
 
   return (
     <div className={`flex flex-col min-h-screen ${light ? "bg-white text-neutral-950" : "bg-slate-950 text-slate-100"}`}>
@@ -118,6 +126,13 @@ export default function App() {
               <Wallet user={user} startup={startup} pool={pool} walletBalance={walletBalance} setWalletBalance={setWalletBalance} />
             )}
           />
+          {/* Policy pages: public, readable without an account. */}
+          <Route path="/privacy" element={<Privacy />} />
+          <Route path="/terms" element={<Terms />} />
+          <Route path="/refunds" element={<Refunds />} />
+          <Route path="/shipping" element={<Delivery />} />
+          <Route path="/team" element={<Team />} />
+          <Route path="/contact" element={<Contact />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
