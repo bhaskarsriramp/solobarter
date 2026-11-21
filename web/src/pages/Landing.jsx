@@ -327,7 +327,7 @@ const FAQS = [
   },
   {
     q: "Can I cash out credits? What does it cost?",
-    a: "Credits only buy tools on SoloSaaS; they can't be turned into cash. Offering seats is free. The founder who claims pays a small fee (10% of the value, $3 to $19), and claims are free while we're starting out.",
+    a: "Credits only buy tools on SoloSaaS; they can't be turned into cash. Offering seats and claiming tools are both free right now.",
   },
   {
     q: "Why do I need an email at my startup's domain?",

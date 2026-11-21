@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowRight, Check, Clock, Coins, Layers, Loader2, Trash2 } from "lucide-react";
+import { ArrowRight, Check, Clock, Coins, Layers, Loader2, Plus, Trash2, X } from "lucide-react";
 import { Badge, SEAT_STATUS, creditText, monthsText } from "../components/pool";
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
@@ -24,7 +24,9 @@ export default function Seats({ startup, pool, refreshPool }) {
   const [loading, setLoading] = useState(true);
   const [planName, setPlanName] = useState("");
   const [months, setMonths] = useState(3);
-  const [codes, setCodes] = useState("");
+  const [code, setCode] = useState(""); // the code being typed
+  const [staged, setStaged] = useState([]); // seats added to the list, not yet submitted: { id, planName, months, code }
+  const [rowError, setRowError] = useState("");
   const [redeemUrl, setRedeemUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -47,12 +49,27 @@ export default function Seats({ startup, pool, refreshPool }) {
   }, []);
 
   const plan = me?.plans?.find((p) => p.name === planName);
-  // One code per line, or several separated by commas.
-  const codeList = useMemo(() => [...new Set(codes.split(/[\r\n,]+/).map((c) => c.trim()).filter(Boolean))], [codes]);
-  const seatValue = plan ? Math.round(plan.monthlyPrice * months * 100) : 0;
+  const valueOf = (name, m) => {
+    const p = me?.plans?.find((x) => x.name === name);
+    return p ? Math.round(p.monthlyPrice * m * 100) : 0;
+  };
+  const totalValue = useMemo(() => staged.reduce((a, s) => a + valueOf(s.planName, s.months), 0), [staged, me]);
+
+  /** Put the typed code in the list with the chosen plan and length; keep plan/length for the next one. */
+  const addSeat = () => {
+    const c = code.trim();
+    setRowError("");
+    if (!c || !plan) return;
+    if (staged.some((s) => s.code === c)) return setRowError("That code is already in the list.");
+    setStaged((cur) => [...cur, { id: `${Date.now()}-${cur.length}`, planName, months, code: c }]);
+    setCode("");
+    setAdded(0);
+  };
+  const removeStaged = (id) => setStaged((cur) => cur.filter((s) => s.id !== id));
 
   const submit = async (e) => {
     e.preventDefault();
+    if (!staged.length) return;
     setBusy(true);
     setError("");
     setAdded(0);
@@ -60,12 +77,12 @@ export default function Seats({ startup, pool, refreshPool }) {
       const res = await fetch("/api/pool/seats", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ planName, months, codes: codeList, redeemUrl }),
+        body: JSON.stringify({ seats: staged.map(({ planName: p, months: m, code: c }) => ({ planName: p, months: m, code: c })), redeemUrl }),
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(d.error || "Couldn't add these seats.");
       setAdded(d.added);
-      setCodes("");
+      setStaged([]);
       await load();
       refreshPool?.();
     } catch (err) {
@@ -127,7 +144,7 @@ export default function Seats({ startup, pool, refreshPool }) {
         )}
       </div>
 
-      <div className="mt-8 grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-6 items-start">
+      <div className="mt-8 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-6 items-start">
         {/* Add seats */}
         <form onSubmit={submit} className="rounded-2xl border border-neutral-200 p-5 sm:p-7">
           <h2 className="text-lg font-semibold">Add seats</h2>
@@ -158,7 +175,7 @@ export default function Seats({ startup, pool, refreshPool }) {
                   </select>
                 </label>
                 <label className="block">
-                  <span className="text-sm font-medium">Length of each seat</span>
+                  <span className="text-sm font-medium">Length</span>
                   <select
                     value={months}
                     onChange={(e) => setMonths(Number(e.target.value))}
@@ -174,16 +191,60 @@ export default function Seats({ startup, pool, refreshPool }) {
               </div>
 
               <label className="block mt-4">
-                <span className="text-sm font-medium">Codes or invite links</span>
-                <span className="block text-xs text-neutral-500 mt-0.5">One per line, or separated by commas. Each code becomes one seat and must give {monthsText(months)} of {planName || "the plan"}.</span>
-                <textarea
-                  value={codes}
-                  onChange={(e) => setCodes(e.target.value)}
-                  rows={5}
-                  placeholder={"LAUNCH-3M-7KQ2\nLAUNCH-3M-P9XD"}
-                  className="mt-1.5 w-full rounded-lg border border-neutral-300 bg-white px-3 py-2.5 text-sm font-mono-geist focus:border-neutral-950 outline-none resize-y"
-                />
+                <span className="text-sm font-medium">Code or invite link</span>
+                <span className="block text-xs text-neutral-500 mt-0.5">One code per seat. It must give {monthsText(months)} of {planName || "the plan"}.</span>
+                <div className="mt-1.5 flex gap-2">
+                  <input
+                    value={code}
+                    onChange={(e) => {
+                      setCode(e.target.value);
+                      setRowError("");
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        addSeat();
+                      }
+                    }}
+                    placeholder="LAUNCH-3M-7KQ2"
+                    className="min-w-0 flex-1 h-11 rounded-lg border border-neutral-300 bg-white px-3 text-sm font-mono-geist focus:border-neutral-950 outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={addSeat}
+                    disabled={!code.trim() || !plan}
+                    className="h-11 px-4 rounded-lg border border-neutral-950 bg-white text-sm font-medium hover:bg-neutral-50 inline-flex items-center gap-1.5 shrink-0 disabled:border-neutral-200 disabled:text-neutral-400 disabled:cursor-not-allowed"
+                  >
+                    <Plus className="w-4 h-4" /> Add
+                  </button>
+                </div>
+                {rowError && <span className="mt-1.5 block text-xs text-red-600">{rowError}</span>}
               </label>
+
+              {staged.length > 0 && (
+                <div className="mt-4">
+                  <div className="text-xs font-medium text-neutral-500">Ready to submit</div>
+                  <ul className="mt-1.5 rounded-xl border border-neutral-200 divide-y divide-neutral-100">
+                    {staged.map((x) => (
+                      <li key={x.id} className="flex items-center gap-3 px-3 py-2.5">
+                        <code className="font-mono-geist text-sm truncate min-w-0 flex-1">{x.code}</code>
+                        <span className="text-xs text-neutral-500 whitespace-nowrap">
+                          {x.planName} · {monthsText(x.months)}
+                        </span>
+                        <span className="text-xs font-semibold tabular-nums whitespace-nowrap w-12 text-right">{creditText(valueOf(x.planName, x.months))}</span>
+                        <button
+                          type="button"
+                          onClick={() => removeStaged(x.id)}
+                          className="p-1 rounded-md text-neutral-400 hover:text-red-600 hover:bg-red-50"
+                          aria-label={`Remove ${x.code}`}
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
               <label className="block mt-4">
                 <span className="text-sm font-medium">Where to redeem</span>
@@ -198,9 +259,9 @@ export default function Seats({ startup, pool, refreshPool }) {
 
               <div className="mt-5 rounded-xl bg-neutral-50 border border-neutral-200 px-4 py-3 flex items-center justify-between gap-4 text-sm">
                 <span className="text-neutral-600">
-                  {codeList.length || 0} {codeList.length === 1 ? "seat" : "seats"} × {creditText(seatValue)}
+                  {staged.length} {staged.length === 1 ? "seat" : "seats"}
                 </span>
-                <span className="font-semibold tabular-nums">You can earn {creditText(seatValue * codeList.length)}</span>
+                <span className="font-semibold tabular-nums">You can earn {creditText(totalValue)}</span>
               </div>
 
               {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
@@ -212,10 +273,10 @@ export default function Seats({ startup, pool, refreshPool }) {
 
               <button
                 type="submit"
-                disabled={busy || !codeList.length || !plan}
+                disabled={busy || !staged.length}
                 className="mt-5 w-full h-11 rounded-lg bg-neutral-950 text-white text-sm font-medium hover:bg-neutral-800 inline-flex items-center justify-center gap-2 disabled:bg-neutral-200 disabled:text-neutral-400 disabled:cursor-not-allowed"
               >
-                {busy && <Loader2 className="w-4 h-4 animate-spin" />} {codeList.length > 1 ? "Submit seats for review" : "Submit seat for review"}
+                {busy && <Loader2 className="w-4 h-4 animate-spin" />} {staged.length > 1 ? "Submit seats for review" : "Submit seat for review"}
               </button>
               <p className="mt-3 text-xs text-neutral-500 leading-relaxed">
                 We check each code in your billing tool without redeeming it, usually within a day. Offer about as many seats as you'd like to spend on other tools.

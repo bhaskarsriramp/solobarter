@@ -211,9 +211,7 @@ export function ClaimDialog({ partner, pool, onClose }) {
             <div className="mt-6 rounded-xl border border-neutral-200 px-4 divide-y divide-neutral-100">
               <Row label="You get" value={`${offer.planName} · ${monthsText(offer.months)}`} />
               <Row label="Cost" value={`${creditText(offer.valueCents)} credits`} strong />
-              <Row label="Your balance" value={`${creditText(balance)} → ${creditText(after)}`} />
-              <Row label="SoloSaaS fee" value={offer.feeWaived || offer.feeCents === 0 ? "Free for now" : `$${(offer.feeCents / 100).toFixed(2)}`} muted />
-            </div>
+              <Row label="Your balance" value={`${creditText(balance)} → ${creditText(after)}`} />            </div>
           )}
 
           {overLimit ? (

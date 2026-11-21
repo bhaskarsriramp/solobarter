@@ -103,7 +103,7 @@ export default function Wallet({ setWalletBalance }) {
       <h1 className="text-3xl sm:text-4xl font-semibold tracking-[-0.03em]">Credits</h1>
       <p className="mt-2 text-[15px] text-neutral-500 max-w-[60ch]">Earn credits when founders claim your seats. Spend them on any tool on SoloSaaS. Credits can't be cashed out.</p>
 
-      <div className="mt-10 grid md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-5">
+      <div className="mt-10 max-w-3xl">
         {/* Credits */}
         <section className="rounded-2xl border border-neutral-200 p-6 sm:p-7">
           <div className="text-sm text-neutral-500">Credit balance</div>
@@ -122,42 +122,6 @@ export default function Wallet({ setWalletBalance }) {
           <Link to="/matches" className="mt-6 inline-flex h-11 px-5 items-center rounded-lg bg-neutral-950 text-white text-sm font-medium hover:bg-neutral-800">
             Find tools to claim
           </Link>
-        </section>
-
-        {/* Fees + Founding pass */}
-        <section className="rounded-2xl bg-neutral-950 text-white p-6 sm:p-7 flex flex-col">
-          <div className="text-sm text-neutral-400">Claim fees</div>
-          <p className="mt-2 text-sm text-neutral-300">
-            SoloSaaS charges the founder who claims 10% of the seat's value ($3 min, $19 max). Giving seats is always free.
-            {!payments && <strong className="block mt-2 text-white">Fees are switched off for now: every claim is free.</strong>}
-          </p>
-          <div className="mt-5 pt-5 border-t border-neutral-800">
-            <div className="text-sm text-neutral-400">Founding Pass</div>
-            {pass ? (
-              <div className="mt-2 text-lg font-semibold inline-flex items-center gap-2">
-                <Check className="w-4 h-4" /> No claim fees
-              </div>
-            ) : (
-              <>
-                <div className="mt-2 flex items-baseline gap-2">
-                  <span className="text-3xl font-semibold tracking-tight">$69</span>
-                  <span className="text-neutral-400">once</span>
-                </div>
-                <p className="mt-1 text-sm text-neutral-300">No claim fees for a year.</p>
-              </>
-            )}
-          </div>
-          <div className="flex-1" />
-          {!pass && (
-            <button
-              onClick={() => post("founding-pass", null, "pass")}
-              disabled={!payments || !!busy}
-              className="mt-6 h-11 rounded-lg bg-white text-neutral-950 text-sm font-medium hover:bg-neutral-200 disabled:bg-neutral-800 disabled:text-neutral-500 disabled:cursor-not-allowed"
-            >
-              {payments ? "Get the Founding Pass" : "Opens soon"}
-            </button>
-          )}
-          {payments && <div className="mt-3 text-xs text-neutral-400">Cash balance for fees: {dollars(cash?.balance)}</div>}
         </section>
       </div>
 
@@ -193,25 +157,6 @@ export default function Wallet({ setWalletBalance }) {
         )}
       </section>
 
-      {cash?.ledger?.length > 0 && (
-        <section className="mt-10">
-          <h2 className="text-lg font-semibold">Fee history</h2>
-          <ul className="mt-4 rounded-2xl border border-neutral-200 divide-y divide-neutral-200">
-            {cash.ledger.map((t) => (
-              <li key={t._id} className="flex items-center justify-between gap-4 px-4 sm:px-5 py-3.5">
-                <div className="min-w-0">
-                  <div className="text-sm font-medium truncate">{CASH_LABEL[t.type] || t.description || t.type}</div>
-                  <div className="text-xs text-neutral-500">{day(t.at)}</div>
-                </div>
-                <div className={`font-mono-geist text-sm ${t.amount > 0 ? "text-emerald-700" : "text-neutral-950"}`}>
-                  {t.amount > 0 ? "+" : "−"}
-                  {dollars(Math.abs(t.amount))}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
     </div>
   );
 }

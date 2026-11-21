@@ -85,42 +85,51 @@ router.get("/seats", async (req, res) => {
 });
 
 /**
- * POST /api/pool/seats: offer seats. Body { planName, months, codes: [..], redeemUrl }.
- * One code = one seat. New seats wait for review before anyone can claim them.
+ * POST /api/pool/seats: offer seats. Each seat is one code with its own plan and length:
+ *   { seats: [{ planName, months, code }], redeemUrl }
+ * (The older { planName, months, codes } shape is still accepted.)
+ * New seats wait for review before anyone can claim them.
  */
 router.post("/seats", async (req, res) => {
   try {
     const me = req.startup;
     if (!me.verified) return res.status(403).json({ error: "Verify your work email to offer seats." });
 
-    const plan = swapPlans(me).find((p) => p.name === req.body.planName);
-    if (!plan) return res.status(400).json({ error: "Pick one of your paid plans." });
-    const months = Number(req.body.months);
-    if (!Number.isInteger(months) || months < 1 || months > MAX_MONTHS) {
-      return res.status(400).json({ error: `Pick a length from 1 to ${MAX_MONTHS} months.` });
+    const items = Array.isArray(req.body.seats)
+      ? req.body.seats.map((x) => ({ planName: x?.planName, months: Number(x?.months), code: String(x?.code || "").trim() }))
+      : (Array.isArray(req.body.codes) ? req.body.codes : [req.body.codes || ""])
+          .flatMap((c) => String(c).split(/[\r\n,]+/))
+          .map((c) => c.trim())
+          .filter((c, i, all) => all.indexOf(c) === i) // older shape: repeated codes are just dropped
+          .map((c) => ({ planName: req.body.planName, months: Number(req.body.months), code: c }));
+    const seats = items.filter((x) => x.code);
+    if (!seats.length) return res.status(400).json({ error: "Add at least one code or invite link." });
+    if (seats.length > MAX_CODES_PER_BATCH) return res.status(400).json({ error: `Add up to ${MAX_CODES_PER_BATCH} seats at a time.` });
+
+    const plans = swapPlans(me);
+    for (const x of seats) {
+      x.plan = plans.find((p) => p.name === x.planName);
+      if (!x.plan) return res.status(400).json({ error: "Pick one of your paid plans for each seat." });
+      if (!Number.isInteger(x.months) || x.months < 1 || x.months > MAX_MONTHS) {
+        return res.status(400).json({ error: `Pick a length from 1 to ${MAX_MONTHS} months for each seat.` });
+      }
+      if (x.code.length > 500) return res.status(400).json({ error: "One of the codes is too long." });
     }
 
-    // Codes may come one per line or comma-separated (or as an array of either).
-    const raw = (Array.isArray(req.body.codes) ? req.body.codes : [req.body.codes || ""]).flatMap((c) => String(c).split(/[\r\n,]+/));
-    const codes = [...new Set(raw.map((c) => c.trim()).filter(Boolean))];
-    if (!codes.length) return res.status(400).json({ error: "Add at least one code or invite link." });
-    if (codes.length > MAX_CODES_PER_BATCH) return res.status(400).json({ error: `Add up to ${MAX_CODES_PER_BATCH} codes at a time.` });
-    if (codes.some((c) => c.length > 500)) return res.status(400).json({ error: "One of the codes is too long." });
-
-    const hashes = codes.map(codeHash);
+    const hashes = seats.map((x) => codeHash(x.code));
+    if (new Set(hashes).size !== hashes.length) return res.status(400).json({ error: "The same code is in the list twice." });
     const dupes = await Seat.countDocuments({ startupId: me._id, codeHash: { $in: hashes }, status: { $ne: "withdrawn" } });
     if (dupes) return res.status(409).json({ error: `${dupes} of these ${dupes === 1 ? "code is" : "codes are"} already in your seats.` });
 
     const redeemUrl = cleanUrl(req.body.redeemUrl);
-    const valueCents = seatValueCents(plan.monthlyPrice, months);
-    const docs = codes.map((code, i) => ({
+    const docs = seats.map((x, i) => ({
       startupId: me._id,
-      plan: { name: plan.name, monthlyPrice: plan.monthlyPrice, currency: plan.currency },
-      months,
-      valueCents,
-      ...encryptCode(code),
+      plan: { name: x.plan.name, monthlyPrice: x.plan.monthlyPrice, currency: x.plan.currency },
+      months: x.months,
+      valueCents: seatValueCents(x.plan.monthlyPrice, x.months),
+      ...encryptCode(x.code),
       codeHash: hashes[i],
-      hint: code.slice(-4),
+      hint: x.code.slice(-4),
       redeemUrl,
       status: "pending",
     }));
