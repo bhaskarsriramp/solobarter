@@ -10,6 +10,8 @@
  */
 import config from "../config.js";
 import User from "../models/User.js";
+import Seat from "../models/Seat.js";
+import Startup from "../models/Startup.js";
 import { sendEmail } from "./mail.js";
 
 const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
@@ -258,6 +260,69 @@ export function seatsAdminAlert({ startupName, domain, founderEmail, seats, qual
   };
 }
 
+/* ── 4. Founder: welcome, right after they set their password ── */
+
+// Shown until enough startups have live seats to list real categories.
+export const DEFAULT_TOOL_KINDS = ["Database", "Hosting", "SEO", "AI visibility", "Analytics", "Email marketing", "Demo video", "Customer support", "Forms", "Monitoring"];
+
+function chips(items) {
+  return `<div style="margin-top:12px;font-size:0;line-height:0;">${items
+    .map(
+      (t) =>
+        `<span style="display:inline-block;margin:0 6px 8px 0;padding:6px 11px;border:1px solid #e6e5ff;border-radius:999px;background:#f2f2ff;font-family:${FONT};font-size:13px;line-height:1.2;font-weight:500;color:#1511d9;">${esc(t)}</span>`
+    )
+    .join("")}</div>`;
+}
+
+export function welcomeEmail({ startupName, toolKinds = DEFAULT_TOOL_KINDS, liveTools = 0, floorDollars = 200, hasPlan = true }) {
+  const subject = `Welcome to SoloSaaS, ${startupName}`;
+  const heading = `You're in. Welcome to SoloSaaS!`;
+  const kinds = (toolKinds.length ? toolKinds : DEFAULT_TOOL_KINDS).slice(0, 10);
+  const body = [
+    para(
+      `SoloSaaS is where SaaS founders offer seats of their own product and claim the tools they need with <strong style="color:#0a0a0a;">credits</strong>. Nobody has to want ${noAutoLink(startupName)} back for you to get a tool.`
+    ),
+    `<div style="margin-top:24px;font-family:${FONT};font-size:13px;font-weight:600;color:#0a0a0a;">${liveTools > 0 ? `Tools founders are offering right now` : `The kinds of tools founders offer`}</div>`,
+    chips(kinds),
+    `<div style="margin-top:20px;font-family:${FONT};font-size:13px;font-weight:600;color:#0a0a0a;">Get your first tool in three steps</div>`,
+    steps([
+      ["Offer a seat of " + startupName, hasPlan ? "A coupon code or invite link for your paid plan, 1 to 12 months. One seat is enough to start." : "Add your plan price, then a coupon code or invite link for 1 to 12 months. One seat is enough to start."],
+      ["We verify it by hand", "We never redeem or use your code. It's usually live within 4 hours, and we'll email you."],
+      ["Claim any tool with credits", `Start claiming right away: your balance can go ${money(floorDollars * 100)} below zero. You earn credits back each time a founder claims your seat.`],
+    ]),
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:22px;"><tr><td style="padding:14px 16px;border:1px solid #f6eee3;border-radius:12px;background:#fdfbf8;font-family:${FONT};font-size:14px;line-height:1.55;color:#525252;">
+      <strong style="color:#0a0a0a;">Why seats?</strong> Every seat you offer puts ${noAutoLink(startupName)} in front of founders who are your likely customers, and every claim earns you credits for the tools you need.
+    </td></tr></table>`,
+  ].join("");
+  const text = [
+    heading,
+    "",
+    `SoloSaaS is where SaaS founders offer seats of their own product and claim the tools they need with credits. Nobody has to want ${startupName} back for you to get a tool.`,
+    "",
+    `${liveTools > 0 ? "Tools founders are offering right now" : "The kinds of tools founders offer"}: ${kinds.join(", ")}.`,
+    "",
+    "Get your first tool in three steps:",
+    `1. Offer a seat of ${startupName}: a coupon code or invite link for your paid plan, 1 to 12 months.`,
+    "2. We verify it by hand. We never redeem or use your code. Usually live within 4 hours.",
+    `3. Claim any tool with credits. You can start right away: your balance can go ${money(floorDollars * 100)} below zero.`,
+    "",
+    `Offer your first seat: ${config.appUrl}/seats`,
+  ].join("\n");
+  return {
+    subject,
+    text,
+    html: layout({
+      preheader: `Offer one seat of ${startupName} and start claiming tools like ${kinds.slice(0, 3).join(", ")}.`,
+      eyebrow: "Welcome",
+      heading,
+      body,
+      button: { label: "Offer my first seat", link: `${config.appUrl}/seats` },
+      footnote: "Questions or ideas? Just reply to this email; it comes straight to the founder.",
+      to: startupName,
+    }),
+  };
+}
+
 /* ── sending ── */
 
 const quiet = (p) => p.catch((e) => console.error("[seat-mail]", e.message));
@@ -274,6 +339,34 @@ export function notifySeatsSubmitted({ startup, seats, manualPlan, pendingTotal 
       }
       const a = seatsAdminAlert({ startupName: startup.name, domain: startup.domain, founderEmail, seats, quality: startup.quality, manualPlan, pendingTotal });
       await sendEmail({ to: config.adminAlertEmail, ...a, template: "seats_admin_alert", ref: String(startup._id), sender: "confirmation" });
+    })()
+  );
+}
+
+/**
+ * Welcome email, once, when a founder finishes sign-up. The tool tags come from what
+ * startups with live seats actually make, once there are a few; until then a default list.
+ */
+export function notifyWelcome({ user, startup }) {
+  return quiet(
+    (async () => {
+      if (!user?.email || !startup) return;
+      const live = await Seat.distinct("startupId", { status: "approved", startupId: { $ne: startup._id } });
+      let kinds = [];
+      if (live.length >= 3) {
+        const rows = await Startup.find({ _id: { $in: live } }).select("offers").lean();
+        const count = {};
+        for (const r of rows) for (const o of r.offers || []) count[o] = (count[o] || 0) + 1;
+        kinds = Object.keys(count).sort((a, b) => count[b] - count[a]);
+      }
+      const m = welcomeEmail({
+        startupName: startup.name,
+        toolKinds: kinds.length >= 4 ? kinds : DEFAULT_TOOL_KINDS,
+        liveTools: kinds.length >= 4 ? live.length : 0,
+        floorDollars: Math.abs(config.pool.floorCents / 100),
+        hasPlan: (startup.plans || []).some((p) => Number(p.monthlyPrice) > 0) || Number(startup.proPrice?.monthly) > 0,
+      });
+      await sendEmail({ to: user.email, ...m, template: "welcome", ref: String(startup._id), sender: "confirmation" });
     })()
   );
 }

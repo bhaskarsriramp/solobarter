@@ -19,6 +19,7 @@ import { magicLinkEmail } from "../services/mailTemplates.js";
 import { getWalletBalance } from "../services/fees.js";
 import { rescoreStartupMatches } from "../services/match.js";
 import { poolSummary } from "../services/credits.js";
+import { notifyWelcome } from "../services/seatEmails.js";
 
 const router = express.Router();
 
@@ -187,6 +188,9 @@ router.post("/finish", async (req, res) => {
 
         // Rescore startup matches in background
         rescoreStartupMatches(startup._id).catch(console.error);
+
+        // Welcome email (from confirmation@): what SoloSaaS is, tools on offer, and how to offer a first seat.
+        notifyWelcome({ user, startup });
       }
     }
 
