@@ -573,7 +573,7 @@ export default function Landing() {
           </div>
 
           <h1 className="mt-7 text-[44px] sm:text-6xl xl:text-[76px] leading-[1.02] font-semibold tracking-[-0.045em]">
-            Trade your Pro plan for the tools you <span className="whitespace-nowrap">need<img src={handshakeIcon} alt="" className="ml-[16px] inline-block h-[0.9386em] w-[0.9386em] align-baseline translate-y-[calc(16%_+_9px)]" /></span>
+            Turn your Pro plan into the tools you <span className="whitespace-nowrap">need<img src={handshakeIcon} alt="" className="ml-[16px] inline-block h-[0.9386em] w-[0.9386em] align-baseline translate-y-[calc(16%_+_9px)]" /></span>
           </h1>
 
           <p className="mt-6 text-lg sm:text-xl leading-relaxed text-neutral-500 max-w-[46ch]">
