@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
+import handshakeIcon from "../assets/handshake.svg";
 import "./landing.css";
 import ProfileDialog from "../components/ProfileDialog";
 import SignUpDialog from "../components/SignUpDialog";
@@ -78,7 +79,7 @@ function MatchPreview() {
           <Video aria-hidden="true" />
           <strong>Clipo Pro</strong>
           <p>Launch video maker</p>
-          <div className="ticket-term">3 months of access</div>
+          <div className="ticket-term">3 months of access<span className="mt-1 block font-normal">$87 value</span></div>
         </div>
         <span className="deal-link" aria-hidden="true"><ArrowLeftRight /></span>
         <div className="ticket ticket-get">
@@ -86,7 +87,7 @@ function MatchPreview() {
           <Radar aria-hidden="true" />
           <strong>CiteCheck Pro</strong>
           <p>AI search tracking</p>
-          <div className="ticket-term">4 months of access</div>
+          <div className="ticket-term">4 months of access<span className="mt-1 block font-normal">$196 value</span></div>
         </div>
       </div>
     </figure>
@@ -404,7 +405,7 @@ export default function Landing() {
           </div>
 
           <h1 className="mt-7 text-[44px] sm:text-6xl xl:text-[76px] leading-[1.02] font-semibold tracking-[-0.045em]">
-            Trade your Pro plan for the tools you need.
+            Trade your Pro plan for the tools you <span className="whitespace-nowrap">need<img src={handshakeIcon} alt="" className="ml-[16px] inline-block h-[0.9386em] w-[0.9386em] align-baseline translate-y-[calc(16%_+_9px)]" /></span>
           </h1>
 
           <p className="mt-6 text-lg sm:text-xl leading-relaxed text-neutral-500 max-w-[46ch]">
