@@ -11,11 +11,7 @@ export const ORG = "Betafounder Enterprises";
 export const BRAND = "SoloSaaS";
 export const SITE = "solosaas.co";
 export const SUPPORT_EMAIL = "hi@solosaas.co";
-export const ADDRESS_LINES = [
-  "Plot no - 20, 2nd Floor, 302,",
-  "Behind Lucid Hospital, Kukatpally,",
-  "Hyderabad, Telangana 500072, India.",
-];
+export const ADDRESS_LINES = ["Hyderabad, Telangana, India"];
 
 /** One date for the whole set, so the pages cannot disagree about their age. */
 export const LAST_UPDATED = "21 November 2026";
