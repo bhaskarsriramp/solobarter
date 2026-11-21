@@ -320,10 +320,13 @@ export async function readSite(domain, onStep = () => {}) {
   // Gate 1: the site must be live and a real page before we spend a TinyFish call on it.
   await onStep("Checking your website is live");
   const live = await checkLive(domain);
-  if (!live.ok) throw new Error(live.message);
+  // A timeout or connection failure may just be our network; let TinyFish's browser try
+  // (it refuses below if it can't open the site either). Anything definite stops here.
+  if (!live.ok && !live.unsure) throw new Error(live.message);
+  if (live.unsure) console.warn(`[siteReader] ${domain}: live check unsure (${live.reason}), trying TinyFish`);
 
   await onStep("Opening your website");
-  const raw = live.html ? { html: live.html, finalUrl: live.finalUrl } : await fetchRawHtml(`https://${domain}`);
+  const raw = live.html ? { html: live.html, finalUrl: live.finalUrl } : live.unsure ? { html: "", finalUrl: `https://${domain}` } : await fetchRawHtml(`https://${domain}`);
   const home = raw.finalUrl && raw.finalUrl.startsWith("http") ? raw.finalUrl : `https://${domain}`;
   const siteHost = hostOf(home) || domain; // where the site actually lives after redirects
   let homeMap = await fetchPages([home], { format: "markdown", links: true, images: true });

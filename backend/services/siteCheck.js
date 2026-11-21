@@ -115,7 +115,9 @@ export async function checkLive(domain) {
         : r.error === "timeout"
           ? "That website took too long to answer. Make sure it's online and try again."
           : "We couldn't reach that website. Make sure it's online and try again.";
-    return { ok: false, reason: r.error, message };
+    // A missing domain is definite. Timeouts and connection errors might be our network, so
+    // the caller gets a second opinion (TinyFish's real browser) before refusing.
+    return { ok: false, unsure: r.error !== "ENOTFOUND", reason: r.error, message };
   }
 
   const finalHost = hostOf(r.finalUrl);
