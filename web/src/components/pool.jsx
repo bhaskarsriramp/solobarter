@@ -36,8 +36,8 @@ export function Badge({ status, map }) {
  * It closes only from its X, its own buttons, or Esc: never from a click outside, so nobody
  * loses what they were doing by tapping the page behind it.
  */
-const SHEET_W = { md: "sm:max-w-md", lg: "sm:max-w-lg", xl: "sm:max-w-3xl lg:max-w-[1060px]" };
-const SHEET_PAD = { xl: "p-6 sm:p-8 lg:p-10" };
+const SHEET_W = { md: "sm:max-w-md", lg: "sm:max-w-lg", xl: "sm:max-w-3xl lg:max-w-[1180px]" };
+const SHEET_PAD = { xl: "p-6 sm:p-8 lg:px-11 lg:py-12" };
 
 export function Sheet({ open, onClose, label, children, wide = false, size }) {
   useEffect(() => {
@@ -69,9 +69,9 @@ export function Sheet({ open, onClose, label, children, wide = false, size }) {
 
 function Row({ label, value, strong, muted }) {
   return (
-    <div className="flex items-center justify-between gap-4 py-3">
-      <span className="text-[15px] text-neutral-500">{label}</span>
-      <span className={`text-[15px] tabular-nums text-right ${strong ? "font-semibold text-neutral-950" : muted ? "text-neutral-500" : "text-neutral-950"}`}>{value}</span>
+    <div className="flex items-center justify-between gap-4 py-3 lg:py-4">
+      <span className="text-[15px] lg:text-base text-neutral-500">{label}</span>
+      <span className={`text-[15px] lg:text-base tabular-nums text-right ${strong ? "font-semibold text-neutral-950" : muted ? "text-neutral-500" : "text-neutral-950"}`}>{value}</span>
     </div>
   );
 }
@@ -246,7 +246,7 @@ export function ClaimDialog({ partner, offer: chosen, pool, onClose }) {
 
   return (
     <Sheet open onClose={onClose} label={`Claim ${partner.name}`} size={showLifetime ? "xl" : "md"}>
-      <div className={showLifetime ? "sm:grid sm:grid-cols-[minmax(0,1fr)_260px] lg:grid-cols-[minmax(0,1fr)_330px] sm:gap-7 lg:gap-10 sm:pr-8" : ""}>
+      <div className={showLifetime ? "sm:grid sm:grid-cols-[minmax(0,1fr)_260px] lg:grid-cols-[minmax(0,1fr)_420px] sm:gap-7 lg:gap-11 sm:pr-8" : ""}>
         <div className="min-w-0">
           <div className="flex items-center gap-3 pr-8">
             <StartupLogo name={partner.name} src={partner.logoUrl} size="w-11 h-11" />
@@ -340,7 +340,7 @@ export function ClaimDialog({ partner, offer: chosen, pool, onClose }) {
               <button
                 onClick={needPay ? payFee : claim}
                 disabled={!offer || overLimit || working}
-                className="mt-5 w-full h-11 rounded-lg bg-neutral-950 text-white text-sm font-medium hover:bg-neutral-800 inline-flex items-center justify-center gap-2 disabled:bg-neutral-200 disabled:text-neutral-400 disabled:cursor-not-allowed"
+                className="mt-6 w-full h-11 lg:h-12 rounded-lg bg-neutral-950 text-white text-sm lg:text-[15px] font-medium hover:bg-neutral-800 inline-flex items-center justify-center gap-2 disabled:bg-neutral-200 disabled:text-neutral-400 disabled:cursor-not-allowed"
               >
                 {(busy || paying === "fee") && <Loader2 className="w-4 h-4 animate-spin" />}
                 <ClaimLabel fee={fee} needPay={needPay} covered={coveredByWallet} />
@@ -413,9 +413,9 @@ function FeeRow({ fee, usage, covered }) {
     );
   }
   return (
-    <div className="flex items-center justify-between gap-4 py-3">
-      <span className="text-[15px] text-neutral-500">Claim fee</span>
-      <span className="text-[15px] tabular-nums">{value}</span>
+    <div className="flex items-center justify-between gap-4 py-3 lg:py-4">
+      <span className="text-[15px] lg:text-base text-neutral-500">Claim fee</span>
+      <span className="text-[15px] lg:text-base tabular-nums">{value}</span>
     </div>
   );
 }
@@ -423,7 +423,7 @@ function FeeRow({ fee, usage, covered }) {
 /** The Lifetime deal, beside the claim. */
 function LifetimeCard({ offer, onBuy, busy, disabled }) {
   return (
-    <aside className="mt-7 sm:mt-0 rounded-2xl bg-neutral-950 text-white p-5 sm:p-6 lg:p-7 flex flex-col self-start" aria-label="Lifetime deal">
+    <aside className="mt-7 sm:mt-0 rounded-2xl bg-neutral-950 text-white p-5 sm:p-6 lg:p-8 flex flex-col sm:self-stretch" aria-label="Lifetime deal">
       <div className="flex items-center justify-between gap-2">
         <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-400">Lifetime deal</span>
         <span className="rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-medium tabular-nums text-neutral-200">
@@ -434,17 +434,18 @@ function LifetimeCard({ offer, onBuy, busy, disabled }) {
         <span className="text-4xl lg:text-5xl font-semibold tracking-[-0.03em] tabular-nums">{money(offer.price, offer.currency)}</span>
         <span className="text-sm text-neutral-400">once</span>
       </div>
-      <ul className="mt-5 space-y-2.5 lg:space-y-3 text-sm lg:text-[15px] text-neutral-200">
+      <ul className="mt-5 lg:mt-7 space-y-2.5 lg:space-y-4 text-sm lg:text-base text-neutral-200">
         {["No claim fees", `Up to ${offer.monthlyClaims} ZERO-FEE claims every month`, "Pay once, keep it for life", `Only for the first ${offer.total} supporters`].map((t) => (
           <li key={t} className="flex gap-2.5">
             <Check className="w-4 h-4 mt-0.5 shrink-0 text-emerald-400" /> {t}
           </li>
         ))}
       </ul>
+      <div className="hidden sm:block h-8 shrink-0" aria-hidden="true" />
       <button
         onClick={onBuy}
         disabled={disabled}
-        className="mt-6 w-full h-11 rounded-lg bg-white text-neutral-950 text-sm font-semibold hover:bg-neutral-200 inline-flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
+        className="mt-6 sm:mt-auto w-full h-11 lg:h-12 rounded-lg bg-white text-neutral-950 text-sm font-semibold hover:bg-neutral-200 inline-flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
       >
         {busy && <Loader2 className="w-4 h-4 animate-spin" />} Get Lifetime
       </button>
