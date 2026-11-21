@@ -72,11 +72,12 @@ function Row({ label, value, strong, muted }) {
  * "Claim now" dialog. If the founder hasn't got a live seat yet, it explains why and sends
  * them to the seats page; otherwise it shows the offers, the cost and the balance after.
  */
-export function ClaimDialog({ partner, pool, onClose }) {
+export function ClaimDialog({ partner, offer: chosen, pool, onClose }) {
   const navigate = useNavigate();
   const open = !!partner;
   const [data, setData] = useState(null);
   const [pick, setPick] = useState(0);
+  const [locked, setLocked] = useState(false); // the seat was picked on the card: just confirm it
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const enrolled = !!pool?.enrolled;
@@ -85,12 +86,21 @@ export function ClaimDialog({ partner, pool, onClose }) {
     if (!open || !enrolled) return;
     setData(null);
     setPick(0);
+    setLocked(false);
     setError("");
     fetch(`/api/pool/offers/${partner._id}`)
       .then((r) => r.json())
-      .then((d) => setData(d))
+      .then((d) => {
+        setData(d);
+        const i = chosen ? (d.offers || []).findIndex((o) => o.planName === chosen.planName && o.months === chosen.months) : -1;
+        // If that seat type sold out in the meantime, fall back to showing every option.
+        if (i >= 0) {
+          setPick(i);
+          setLocked(true);
+        }
+      })
       .catch(() => setError("Couldn't load this startup's seats."));
-  }, [open, enrolled, partner?._id]);
+  }, [open, enrolled, partner?._id, chosen?.planName, chosen?.months]);
 
   if (!open) return null;
 
@@ -186,7 +196,7 @@ export function ClaimDialog({ partner, pool, onClose }) {
         </p>
       ) : (
         <>
-          {offers.length > 1 && (
+          {offers.length > 1 && !locked && (
             <div className="mt-6">
               <div className="text-sm font-medium">Pick a seat</div>
               <div className="mt-2 space-y-2">

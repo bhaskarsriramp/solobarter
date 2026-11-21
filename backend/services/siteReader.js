@@ -2,6 +2,7 @@ import { GoogleAuth } from "google-auth-library";
 import config from "../config.js";
 import { fetchPages, fetchRawHtml } from "./tinyfish.js";
 import { detectTechStack } from "./stack.js";
+import { checkLive, judgeProfile } from "./siteCheck.js";
 
 /**
  * Reads a startup's website and builds its profile.
@@ -316,8 +317,13 @@ const str = (v, len) => (typeof v === "string" && v.trim() ? v.trim().slice(0, l
  * @param {(step:string)=>Promise<void>|void} onStep  progress callback
  */
 export async function readSite(domain, onStep = () => {}) {
+  // Gate 1: the site must be live and a real page before we spend a TinyFish call on it.
+  await onStep("Checking your website is live");
+  const live = await checkLive(domain);
+  if (!live.ok) throw new Error(live.message);
+
   await onStep("Opening your website");
-  const raw = await fetchRawHtml(`https://${domain}`);
+  const raw = live.html ? { html: live.html, finalUrl: live.finalUrl } : await fetchRawHtml(`https://${domain}`);
   const home = raw.finalUrl && raw.finalUrl.startsWith("http") ? raw.finalUrl : `https://${domain}`;
   const siteHost = hostOf(home) || domain; // where the site actually lives after redirects
   let homeMap = await fetchPages([home], { format: "markdown", links: true, images: true });
@@ -390,7 +396,7 @@ export async function readSite(domain, onStep = () => {}) {
   const { plans, proPrice } = normalizePlans(pricing?.plans, pricingContent);
   const inVocab = (list) => arr(list, 4).filter((c) => CATEGORIES.includes(c));
 
-  return {
+  const result = {
     profileVersion: PROFILE_VERSION,
     domain,
     website: base,
@@ -421,4 +427,13 @@ export async function readSite(domain, onStep = () => {}) {
     stack,
     sourcePages: pages.map((p) => ({ kind: p.kind, url: p.finalUrl || p.url })),
   };
+
+  // Gate 2: is there a real product here? Nearly empty sites stop; thin ones carry flags for admins.
+  const quality = judgeProfile(result, pages);
+  console.log(`[siteReader] ${domain} quality ${quality.score} (${quality.level})${quality.flags.length ? ": " + quality.flags.join("; ") : ""}`);
+  if (quality.level === "blocked") {
+    throw new Error("We couldn't find enough about your product on that website. Add a page that explains what it does and its pricing, then try again.");
+  }
+  result.quality = { ...quality, checkedAt: new Date() };
+  return result;
 }

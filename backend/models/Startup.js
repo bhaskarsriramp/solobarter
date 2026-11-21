@@ -75,6 +75,13 @@ const StartupSchema = new Schema(
       reported: { type: Number, default: 0 },
     },
     scannedAt: { type: Date, default: null },
+    // How much real product the website showed when scanned (services/siteCheck.js). Admin-only.
+    quality: {
+      score: { type: Number, default: null },
+      level: { type: String, default: "" }, // good | thin
+      flags: [{ type: String }],
+      checkedAt: { type: Date, default: null },
+    },
     status: { type: String, enum: ["active", "paused", "banned"], default: "active" },
   },
   { timestamps: true }

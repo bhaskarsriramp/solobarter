@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowDownLeft, ArrowRight, ArrowUpRight, BadgeCheck, ChevronLeft, ChevronRight, Ticket } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BadgeCheck, Check, ChevronDown, ChevronLeft, ChevronRight, Ticket } from "lucide-react";
 import { StartupLogo } from "../components/trade";
 import { ClaimDialog, creditText } from "../components/pool";
 
@@ -14,35 +14,67 @@ function fmtMonthly(p) {
   }
 }
 
-const TONES = {
-  blue: { chip: "bg-brand-50 text-brand-700 border-brand-100", icon: "bg-brand-600 text-white" },
-  purple: { chip: "bg-purple-50 text-purple-700 border-purple-100", icon: "bg-purple-600 text-white" },
-};
+const monthsText = (m) => `${m} ${m === 1 ? "month" : "months"}`;
+const offerLabel = (o) => `${o.planName} plan · ${monthsText(o.months)}`;
 
-function Chips({ items, tone }) {
+/** "You get" dropdown, shown when a startup offers more than one plan or length. */
+function SeatPicker({ offers, pick, onPick }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e) => !ref.current?.contains(e.target) && setOpen(false);
+    const esc = (e) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+  const cur = offers[pick];
   return (
-    <div className="flex flex-wrap gap-1.5">
-      {items.map((x) => (
-        <span key={x} className={`px-2 py-0.5 rounded-md text-xs font-medium border ${TONES[tone].chip}`}>
-          {x}
+    <div ref={ref} className="relative mt-1">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        className={`w-full flex items-center justify-between gap-2 rounded-lg border bg-white px-3 h-10 text-left transition ${open ? "border-neutral-950" : "border-neutral-300 hover:border-neutral-500"}`}
+      >
+        <span className="font-semibold truncate">{offerLabel(cur)}</span>
+        <span className="flex items-center gap-1.5 shrink-0">
+          <span className="text-xs text-neutral-500">{offers.length} options</span>
+          <ChevronDown className={`w-4 h-4 text-neutral-500 transition-transform ${open ? "rotate-180" : ""}`} />
         </span>
-      ))}
-    </div>
-  );
-}
-
-/** One "what flows where" row: an arrow, a short label, and the categories. */
-function FitRow({ icon: Icon, label, items, tone }) {
-  if (!items?.length) return null;
-  return (
-    <div className="flex gap-3">
-      <span className={`mt-0.5 w-6 h-6 rounded-md shrink-0 flex items-center justify-center ${TONES[tone].icon}`}>
-        <Icon className="w-3.5 h-3.5" strokeWidth={2.25} />
-      </span>
-      <div className="min-w-0">
-        <div className="text-xs text-neutral-500 mb-1.5">{label}</div>
-        <Chips items={items} tone={tone} />
-      </div>
+      </button>
+      {open && (
+        <ul role="listbox" className="absolute z-20 left-0 right-0 mt-1.5 max-h-56 overflow-y-auto rounded-xl border border-neutral-200 bg-white shadow-[0_12px_32px_-12px_rgba(0,0,0,0.25)] p-1.5">
+          {offers.map((o, i) => (
+            <li key={`${o.planName}-${o.months}`}>
+              <button
+                type="button"
+                role="option"
+                aria-selected={i === pick}
+                onClick={() => {
+                  onPick(i);
+                  setOpen(false);
+                }}
+                className={`w-full flex items-center gap-3 rounded-lg px-2.5 py-2 text-left transition ${i === pick ? "bg-neutral-100" : "hover:bg-neutral-50"}`}
+              >
+                <span className="w-4 shrink-0">{i === pick && <Check className="w-4 h-4" strokeWidth={2.5} />}</span>
+                <span className="flex-1 min-w-0 text-sm">
+                  <span className="font-medium">{offerLabel(o)}</span>
+                  <span className={`block text-xs ${o.seatsLeft === 1 ? "text-amber-700" : "text-neutral-500"}`}>
+                    {o.seatsLeft} {o.seatsLeft === 1 ? "seat" : "seats"} left
+                  </span>
+                </span>
+                <span className="text-sm font-semibold tabular-nums">{creditText(o.valueCents)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -54,13 +86,17 @@ const CARD_BG = {
   white: "bg-white border-neutral-200 hover:border-neutral-300",
 };
 
+/**
+ * A startup card built around what the founder would get: the seat (plan + length), that
+ * plan's top features, the price in credits and seats left. Several seat types → a dropdown.
+ */
 function MatchCard({ m, onClaim, canTrade, bg = "white" }) {
   const p = m.partner;
-  const giveYou = m.theyGiveYou?.length ? m.theyGiveYou : null;
-  const giveThem = m.youGiveThem?.length ? m.youGiveThem : null;
   const from = fmtMonthly(p.fromPrice);
-  const pool = p.pool;
-  const seatsLeft = pool?.seatsLeft || 0;
+  const offers = p.pool?.offers || [];
+  const [pick, setPick] = useState(0);
+  const offer = offers[Math.min(pick, offers.length - 1)];
+  const features = (offer && p.planFeatures?.[offer.planName]?.length ? p.planFeatures[offer.planName] : p.features) || [];
 
   return (
     <article className={`h-full rounded-2xl border p-5 sm:p-6 flex flex-col transition ${CARD_BG[bg]}`}>
@@ -80,36 +116,51 @@ function MatchCard({ m, onClaim, canTrade, bg = "white" }) {
 
       {p.tagline && <p className="mt-4 text-[15px] leading-relaxed text-neutral-600 line-clamp-2">{p.tagline}</p>}
 
-      <div className="mt-5 space-y-4">
-        <FitRow icon={ArrowDownLeft} label={giveYou ? "Helps you with" : "What they make"} items={giveYou || p.offers} tone="blue" />
-        <FitRow icon={ArrowUpRight} label={giveThem ? "Gets from you" : "What they're looking for"} items={giveThem || p.needs} tone="purple" />
+      <div className="mt-5 rounded-xl bg-white border border-neutral-200 p-4">
+        {offer ? (
+          <>
+            <div className="text-xs text-neutral-500">You get</div>
+            {offers.length > 1 ? <SeatPicker offers={offers} pick={pick} onPick={setPick} /> : <div className="mt-0.5 font-semibold">{offerLabel(offer)}</div>}
+          </>
+        ) : (
+          <>
+            <div className="text-xs text-neutral-500">{p.pool?.paused ? "Not taking claims right now" : "No seats on offer yet"}</div>
+            {from && <div className="mt-0.5 font-semibold text-neutral-400">Plans from {from}/mo</div>}
+          </>
+        )}
+        {features.length > 0 && (
+          <ul className={`mt-3 space-y-2 text-sm ${offer ? "text-neutral-700" : "text-neutral-500"}`}>
+            {features.map((f) => (
+              <li key={f} className="flex gap-2">
+                <Check className={`w-4 h-4 mt-0.5 shrink-0 ${offer ? "text-emerald-600" : "text-neutral-400"}`} strokeWidth={2.5} />
+                <span className="min-w-0">{f}</span>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
       <div className="flex-1" />
-      <footer className="mt-6 pt-5 border-t border-neutral-100 flex items-center gap-3">
+      <footer className="mt-5 pt-5 border-t border-neutral-100 flex items-center gap-3">
         <div className="mr-auto min-w-0">
-          {seatsLeft > 0 ? (
+          {offer ? (
             <>
               <div className="text-sm">
-                <span className="text-neutral-500">From </span>
-                <span className="font-semibold tabular-nums">{creditText(pool.fromCents)}</span>
+                <span className="font-semibold tabular-nums">{creditText(offer.valueCents)}</span>
                 <span className="text-neutral-500"> credits</span>
               </div>
-              <div className="mt-0.5 text-xs text-emerald-700">
-                {seatsLeft} {seatsLeft === 1 ? "seat" : "seats"} left
+              <div className={`mt-0.5 text-xs ${offer.seatsLeft === 1 ? "text-amber-700" : "text-emerald-700"}`}>
+                {offer.seatsLeft} {offer.seatsLeft === 1 ? "seat" : "seats"} left
               </div>
             </>
           ) : (
-            <>
-              <div className="text-sm text-neutral-400">{pool?.paused ? "Not taking claims" : "No seats yet"}</div>
-              {from && <div className="mt-0.5 text-xs text-neutral-400 tabular-nums">Plans from {from}/mo</div>}
-            </>
+            <div className="text-sm text-neutral-400">No seats yet</div>
           )}
         </div>
         <button
-          onClick={() => onClaim(p)}
-          disabled={!canTrade || seatsLeft === 0}
-          title={!canTrade ? "Verify your work email to claim tools" : seatsLeft === 0 ? "No seats to claim yet" : undefined}
+          onClick={() => onClaim(p, offer)}
+          disabled={!canTrade || !offer}
+          title={!canTrade ? "Verify your work email to claim tools" : !offer ? "No seats to claim yet" : undefined}
           className="h-10 px-4 rounded-lg bg-neutral-950 text-white text-sm font-medium hover:bg-neutral-800 transition inline-flex items-center gap-1.5 shrink-0 disabled:bg-neutral-200 disabled:text-neutral-400 disabled:cursor-not-allowed"
         >
           <Ticket className="w-4 h-4" /> Claim now
@@ -342,7 +393,7 @@ export default function Matches({ startup, pool }) {
   const [discover, setDiscover] = useState({ recent: [], all: [] });
   const [discoverLoading, setDiscoverLoading] = useState(true);
   const [filter, setFilter] = useState("All");
-  const [claiming, setClaiming] = useState(null); // startup whose "Claim now" was clicked
+  const [claiming, setClaiming] = useState(null); // { partner, offer } from the card's "Claim now"
 
   useEffect(() => {
     let alive = true;
@@ -370,7 +421,7 @@ export default function Matches({ startup, pool }) {
   const canTrade = !!startup?.verified;
 
   const card = (bg) => (m) => (
-    <MatchCard key={m.matchId} m={m} bg={bg} canTrade={canTrade} onClaim={setClaiming} />
+    <MatchCard key={m.matchId} m={m} bg={bg} canTrade={canTrade} onClaim={(partner, offer) => setClaiming({ partner, offer })} />
   );
 
   if (!loading && !startup) {
@@ -468,7 +519,7 @@ export default function Matches({ startup, pool }) {
 
       {!discoverLoading && discover.all.length > 0 && <BrowseAll items={discover.all} renderCard={card("white")} cols={cols} />}
 
-      <ClaimDialog partner={claiming} pool={pool} onClose={() => setClaiming(null)} />
+      <ClaimDialog partner={claiming?.partner} offer={claiming?.offer} pool={pool} onClose={() => setClaiming(null)} />
     </div>
   );
 }

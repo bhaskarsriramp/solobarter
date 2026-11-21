@@ -132,8 +132,26 @@ export default function Admin() {
                 <div className="flex items-center gap-3 px-4 py-3 bg-neutral-50 border-b border-neutral-200">
                   <StartupLogo name={startup?.name} src={startup?.logoUrl} size="w-8 h-8" />
                   <div className="min-w-0 flex-1">
-                    <div className="text-sm font-semibold">{startup?.name}</div>
-                    <div className="text-xs text-neutral-500">{startup?.domain}</div>
+                    <div className="text-sm font-semibold flex items-center gap-2 flex-wrap">
+                      {startup?.name}
+                      {startup?.quality?.score != null && (
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[11px] font-medium border ${
+                            startup.quality.level === "good" ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-amber-50 text-amber-800 border-amber-200"
+                          }`}
+                          title="How much real product the website showed when scanned"
+                        >
+                          Site {startup.quality.score}/100{startup.quality.level === "thin" ? " · thin" : ""}
+                        </span>
+                      )}
+                      {startup?.stats?.reported > 0 && (
+                        <span className="px-1.5 py-0.5 rounded text-[11px] font-medium border bg-red-50 text-red-700 border-red-200">{startup.stats.reported} bad codes</span>
+                      )}
+                    </div>
+                    <a href={startup?.website || `https://${startup?.domain}`} target="_blank" rel="noreferrer" className="text-xs text-neutral-500 hover:underline">
+                      {startup?.domain}
+                    </a>
+                    {startup?.quality?.flags?.length > 0 && <div className="mt-0.5 text-xs text-amber-800">{startup.quality.flags.join(" · ")}</div>}
                   </div>
                   {status === "pending" && (
                     <button

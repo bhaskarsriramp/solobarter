@@ -106,7 +106,7 @@ router.post("/ban", requireAuth, requireAdmin, async (req, res) => {
 router.get("/seats", requireAuth, requireAdmin, async (req, res) => {
   try {
     const status = ["pending", "approved", "rejected", "claimed"].includes(req.query.status) ? req.query.status : "pending";
-    const seats = await Seat.find({ status }).sort({ createdAt: 1 }).limit(500).populate("startupId", "name domain logoUrl website").lean();
+    const seats = await Seat.find({ status }).sort({ createdAt: 1 }).limit(500).populate("startupId", "name domain logoUrl website quality stats").lean();
     return res.json(
       seats.map((s) => ({
         _id: s._id,

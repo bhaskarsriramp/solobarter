@@ -45,6 +45,10 @@ function publicProfile(s) {
     verified: s.verified,
     freeTrialDays: s.freeTrialDays || null,
     stats: s.stats,
+    // For the card's "You get" box: each paid plan's top features, and the product's own
+    // features as a fallback when a plan lists none.
+    features: (s.features || []).filter(Boolean).slice(0, 3),
+    planFeatures: Object.fromEntries(swapPlans(s).map((p) => [p.name, p.features.slice(0, 3)])),
   };
 }
 
