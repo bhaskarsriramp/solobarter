@@ -320,7 +320,7 @@ export default function Landing() {
               <span style={{ whiteSpace: "nowrap" }}>need<span className="shake" aria-hidden="true"><img src={handshakeIcon} alt="" /></span></span>
             </h1>
             <p style={{ margin: "22px 0 0", fontSize: 19, lineHeight: 1.6, color: "#525252", maxWidth: "30em" }}>
-              Offer a few seats of your paid plan. Earn credits when founders claim them, and spend credits on any tool listed here. Nobody has to want your product back.
+              Offer a few seats of your paid plan. Earn credits when founders claim them, and spend those credits on any tool listed here.
             </p>
 
             <form id="start" onSubmit={handleScan} className="scroll-mt-28" style={{ marginTop: 32, maxWidth: 520 }}>
