@@ -17,9 +17,8 @@ import {
   Lock,
   Plus,
   Coins,
-  Layers,
-  Ticket,
-  ShieldCheck,
+  MessageSquare,
+  Database,
 } from "lucide-react";
 
 /* ───────────────────────── helpers ───────────────────────── */
@@ -98,55 +97,159 @@ function MatchPreview() {
   );
 }
 
-/** The Credit Pool explained: three steps and one worked example. */
-function CreditPool() {
-  const steps = [
-    { icon: Layers, title: "Offer seats", body: "Add a few coupon codes for your paid plan, 1 to 12 months each. We check every code before it goes live." },
-    { icon: Coins, title: "Earn credits", body: "When a founder claims one of your seats, its value lands in your credits. Three months of a $29 plan earns $87." },
-    { icon: Ticket, title: "Claim any tool", body: "Spend credits on any startup here, even one that will never use your product. Start before you earn, down to −$200." },
-  ];
-  const flow = [
-    { who: "Clipo claims CiteCheck", delta: "Clipo −$78", tone: "text-neutral-950" },
-    { who: "FeedPing claims Clipo", delta: "Clipo +$87", tone: "text-emerald-700" },
-    { who: "CiteCheck spends its $78 on SupaStack", delta: "Everyone got a tool", tone: "text-brand-700" },
-  ];
+/* ── How credits work: four wallets, one step at a time ── */
+
+const FLOW_WALLETS = [
+  { id: "clipo", name: "Clipo", what: "Video", icon: Video },
+  { id: "cite", name: "CiteCheck", what: "AI search", icon: Radar },
+  { id: "feed", name: "FeedPing", what: "Feedback", icon: MessageSquare },
+  { id: "supa", name: "SupaStack", what: "Database", icon: Database },
+];
+
+// Each step: the seat that moved (giver → claimer) and every wallet's balance after it.
+const FLOW_STEPS = [
+  { label: "Everyone starts at $0", seat: null, bal: { clipo: 0, cite: 0, feed: 0, supa: 0 } },
+  { label: "Clipo claims CiteCheck", seat: { from: "cite", to: "clipo", what: "CiteCheck · 2 months", value: 78 }, bal: { clipo: -78, cite: 78, feed: 0, supa: 0 } },
+  { label: "FeedPing claims Clipo", seat: { from: "clipo", to: "feed", what: "Clipo · 3 months", value: 87 }, bal: { clipo: 9, cite: 78, feed: -87, supa: 0 } },
+  { label: "CiteCheck claims SupaStack", seat: { from: "supa", to: "cite", what: "SupaStack · 3 months", value: 78 }, bal: { clipo: 9, cite: 0, feed: -87, supa: 78 } },
+];
+
+const signed = (n) => (n === 0 ? "$0" : `${n < 0 ? "−" : "+"}$${Math.abs(n)}`);
+
+function CreditFlow() {
+  const [step, setStep] = useState(0);
+  const [auto, setAuto] = useState(true);
+  const s = FLOW_STEPS[step];
+  const prev = FLOW_STEPS[Math.max(0, step - 1)].bal;
+
+  // Plays on its own until the visitor taps a step (and never for reduced-motion users).
+  useEffect(() => {
+    if (!auto || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const t = setTimeout(() => setStep((i) => (i + 1) % FLOW_STEPS.length), step === 0 ? 2200 : 3400);
+    return () => clearTimeout(t);
+  }, [step, auto]);
+
+  const pick = (i) => {
+    setAuto(false);
+    setStep(i);
+  };
+  const total = Object.values(s.bal).reduce((a, b) => a + b, 0);
+  const nameOf = (id) => FLOW_WALLETS.find((w) => w.id === id)?.name;
+
   return (
-    <section id="credits" aria-labelledby="credits-title" className="gutter scroll-mt-16 border-t border-neutral-200 py-16 sm:py-24">
-      <div className="max-w-3xl">
-        <Eyebrow>The Credit Pool</Eyebrow>
-        <h2 id="credits-title" className="mt-4 text-3xl font-semibold tracking-[-0.035em] sm:text-5xl">No match needed.</h2>
-        <p className="mt-4 text-lg leading-relaxed text-neutral-500">
-          You don't have to find a founder who wants your product. Credits carry the value around the whole community, so you can claim the tool you need today.
-        </p>
-      </div>
-      <ol className="mt-12 grid gap-4 md:grid-cols-3">
-        {steps.map(({ icon: Icon, title, body }, i) => (
-          <li key={title} className="rounded-2xl border border-[#f6eee3] bg-[#fdfbf8] p-6">
-            <div className="flex items-center justify-between">
-              <span className="grid h-10 w-10 place-items-center rounded-xl bg-neutral-950 text-white"><Icon className="h-5 w-5" aria-hidden="true" /></span>
-              <span className="font-mono text-sm text-neutral-400">0{i + 1}</span>
-            </div>
-            <h3 className="mt-5 text-xl font-semibold tracking-tight">{title}</h3>
-            <p className="mt-2 leading-relaxed text-neutral-600">{body}</p>
-          </li>
-        ))}
-      </ol>
-      <div className="mt-6 rounded-2xl border border-neutral-100 bg-[#f9f9f9] p-6 sm:p-8">
-        <div className="text-sm font-medium text-neutral-500">How it plays out</div>
-        <ol className="mt-4 grid gap-3 md:grid-cols-3">
-          {flow.map((f, i) => (
-            <li key={f.who} className="flex items-start gap-3 rounded-xl border border-neutral-200 bg-white p-4">
-              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-neutral-100 text-sm font-semibold">{i + 1}</span>
-              <span>
-                <span className="block font-medium">{f.who}</span>
-                <span className={`mt-0.5 block text-sm font-semibold tabular-nums ${f.tone}`}>{f.delta}</span>
-              </span>
+    <section id="credits" aria-labelledby="credits-title" className="gutter scroll-mt-16 py-16 sm:py-24">
+      <div className="mx-auto max-w-5xl">
+        <div className="text-center">
+          <Eyebrow>How credits work</Eyebrow>
+          <h2 id="credits-title" className="mt-4 text-3xl font-semibold tracking-[-0.035em] sm:text-5xl">
+            Value moves in a circle.
+          </h2>
+          <p className="mt-3 text-lg text-neutral-500">Nobody needs a two-way match.</p>
+        </div>
+
+        {/* Steps */}
+        <ol className="mt-10 grid grid-cols-2 sm:grid-cols-4 gap-2" aria-label="Steps">
+          {FLOW_STEPS.map((x, i) => (
+            <li key={x.label}>
+              <button
+                onClick={() => pick(i)}
+                aria-current={i === step ? "step" : undefined}
+                className={`w-full h-full text-left rounded-xl border px-3.5 py-3 transition ${
+                  i === step ? "border-neutral-950 bg-neutral-950 text-white" : "border-neutral-200 bg-white text-neutral-600 hover:border-neutral-400"
+                }`}
+              >
+                <span className={`block font-mono text-xs ${i === step ? "text-neutral-400" : "text-neutral-400"}`}>0{i + 1}</span>
+                <span className="mt-1 block text-sm font-medium leading-snug">{x.label}</span>
+              </button>
             </li>
           ))}
         </ol>
-        <p className="mt-5 text-sm leading-relaxed text-neutral-500">
-          Nobody needed a two-way match. All balances always add up to $0, credits can't be cashed out, and seats pause at +$300 so nobody piles up credits they can't use.
-        </p>
+
+        {/* What moved */}
+        <div className="mt-6 min-h-[56px] flex items-center justify-center">
+          {s.seat ? (
+            <div key={step} className="credit-move inline-flex flex-wrap items-center justify-center gap-2 sm:gap-3 text-sm">
+              <span className="px-3 py-1.5 rounded-full bg-[#fdfbf8] border border-[#f6eee3] font-medium">{s.seat.what} seat</span>
+              <ArrowRight className="w-4 h-4 text-neutral-400" aria-hidden="true" />
+              <span className="font-medium">{nameOf(s.seat.to)}</span>
+              <span className="hidden sm:inline text-neutral-300" aria-hidden="true">·</span>
+              <span className="px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-100 text-emerald-700 font-semibold tabular-nums">
+                ${s.seat.value} credits → {nameOf(s.seat.from)}
+              </span>
+            </div>
+          ) : (
+            <span className="text-sm text-neutral-500">Each founder offers seats of their own product.</span>
+          )}
+        </div>
+
+        {/* Wallets */}
+        <ul className="mt-4 grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {FLOW_WALLETS.map(({ id, name, what, icon: Icon }) => {
+            const bal = s.bal[id];
+            const delta = bal - prev[id];
+            const role = s.seat?.to === id ? "claimed" : s.seat?.from === id ? "earned" : null;
+            return (
+              <li
+                key={id}
+                className={`relative rounded-2xl border p-4 sm:p-5 transition-colors duration-500 ${
+                  role === "earned" ? "border-emerald-300 bg-emerald-50/60" : role === "claimed" ? "border-neutral-950 bg-white" : "border-neutral-200 bg-white"
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-neutral-100">
+                    <Icon className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block font-semibold text-[15px] leading-tight truncate">{name}</span>
+                    <span className="block text-xs text-neutral-500">{what}</span>
+                  </span>
+                </div>
+                <div className="mt-4 text-xs text-neutral-500">Credits</div>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className={`text-3xl font-semibold tracking-tight tabular-nums transition-colors duration-500 ${bal > 0 ? "text-emerald-700" : "text-neutral-950"}`}>
+                    {signed(bal)}
+                  </span>
+                  {step > 0 && delta !== 0 && (
+                    <span
+                      key={`${id}-${step}`}
+                      className={`credit-delta px-2 py-0.5 rounded-full text-xs font-semibold tabular-nums ${delta > 0 ? "bg-emerald-600 text-white" : "bg-neutral-950 text-white"}`}
+                    >
+                      {signed(delta)}
+                    </span>
+                  )}
+                </div>
+                {role && <div className="mt-1 text-xs font-medium text-neutral-500">{role === "earned" ? "Earned" : "Claimed a tool"}</div>}
+              </li>
+            );
+          })}
+        </ul>
+
+        {/* Total + limits */}
+        <div className="mt-6 grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+          <div className="rounded-2xl bg-neutral-950 text-white px-5 py-4 flex items-center justify-between">
+            <span className="text-sm text-neutral-400">All wallets together</span>
+            <span className="text-2xl font-semibold tabular-nums">${total}</span>
+          </div>
+          <div className="rounded-2xl border border-neutral-200 px-5 py-4">
+            <div className="relative h-2 rounded-full bg-gradient-to-r from-neutral-300 via-neutral-100 to-emerald-300">
+              <span className="absolute top-1/2 -translate-y-1/2 w-px h-4 bg-neutral-400" style={{ left: "40%" }} aria-hidden="true" />
+            </div>
+            <div className="mt-2 grid grid-cols-3 text-xs">
+              <span>
+                <strong className="block text-neutral-950 tabular-nums">−$200</strong>
+                <span className="text-neutral-500">Claim before you earn</span>
+              </span>
+              <span className="text-center" style={{ marginLeft: "-6%" }}>
+                <strong className="block text-neutral-950">$0</strong>
+                <span className="text-neutral-500">Start</span>
+              </span>
+              <span className="text-right">
+                <strong className="block text-neutral-950 tabular-nums">+$300</strong>
+                <span className="text-neutral-500">Seats pause</span>
+              </span>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
   );
@@ -474,7 +577,7 @@ export default function Landing() {
           </h1>
 
           <p className="mt-6 text-lg sm:text-xl leading-relaxed text-neutral-500 max-w-[46ch]">
-            Paste your website and offer a few seats of your paid plan. Earn credits when founders claim them, and spend credits on any tool here. No matching needed.
+            Paste your website and offer a few seats of your paid plan. Earn credits when founders claim them, and spend credits on any tool here.
           </p>
         </div>
 
@@ -536,8 +639,6 @@ export default function Landing() {
         </form>
       </section>
 
-      <CreditPool />
-
       <FounderVoices />
 
       <section id="how-it-works" aria-labelledby="how-title" className="gutter scroll-mt-16 bg-neutral-950 py-16 text-white sm:py-24">
@@ -579,6 +680,8 @@ export default function Landing() {
           </ul>
         </div>
       </section>
+
+      <CreditFlow />
 
       {/* ── FAQ ── */}
       <section id="faq" className="gutter py-24 sm:py-28 border-t border-neutral-200 scroll-mt-16">
