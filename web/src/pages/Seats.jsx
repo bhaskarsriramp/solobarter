@@ -47,7 +47,8 @@ export default function Seats({ startup, pool, refreshPool }) {
   }, []);
 
   const plan = me?.plans?.find((p) => p.name === planName);
-  const codeList = useMemo(() => [...new Set(codes.split(/\r?\n/).map((c) => c.trim()).filter(Boolean))], [codes]);
+  // One code per line, or several separated by commas.
+  const codeList = useMemo(() => [...new Set(codes.split(/[\r\n,]+/).map((c) => c.trim()).filter(Boolean))], [codes]);
   const seatValue = plan ? Math.round(plan.monthlyPrice * months * 100) : 0;
 
   const submit = async (e) => {
@@ -174,7 +175,7 @@ export default function Seats({ startup, pool, refreshPool }) {
 
               <label className="block mt-4">
                 <span className="text-sm font-medium">Codes or invite links</span>
-                <span className="block text-xs text-neutral-500 mt-0.5">One per line. Each line becomes one seat. Each must give {monthsText(months)} of {planName || "the plan"}.</span>
+                <span className="block text-xs text-neutral-500 mt-0.5">One per line, or separated by commas. Each code becomes one seat and must give {monthsText(months)} of {planName || "the plan"}.</span>
                 <textarea
                   value={codes}
                   onChange={(e) => setCodes(e.target.value)}
@@ -214,7 +215,7 @@ export default function Seats({ startup, pool, refreshPool }) {
                 disabled={busy || !codeList.length || !plan}
                 className="mt-5 w-full h-11 rounded-lg bg-neutral-950 text-white text-sm font-medium hover:bg-neutral-800 inline-flex items-center justify-center gap-2 disabled:bg-neutral-200 disabled:text-neutral-400 disabled:cursor-not-allowed"
               >
-                {busy && <Loader2 className="w-4 h-4 animate-spin" />} Submit {codeList.length > 1 ? `${codeList.length} seats` : "seat"} for review
+                {busy && <Loader2 className="w-4 h-4 animate-spin" />} {codeList.length > 1 ? "Submit seats for review" : "Submit seat for review"}
               </button>
               <p className="mt-3 text-xs text-neutral-500 leading-relaxed">
                 We check each code in your billing tool without redeeming it, usually within a day. Offer about as many seats as you'd like to spend on other tools.

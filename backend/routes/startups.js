@@ -1,6 +1,7 @@
 import express from "express";
 import Startup from "../models/Startup.js";
 import { requireAuth } from "./auth.js";
+import { hiddenStartupIds, isHiddenStartup } from "../services/hidden.js";
 
 const router = express.Router();
 
@@ -9,7 +10,7 @@ const router = express.Router();
  */
 router.get("/featured", async (req, res) => {
   try {
-    const list = await Startup.find({ status: "active" })
+    const list = await Startup.find({ status: "active", _id: { $nin: await hiddenStartupIds() } })
       .select("name domain tagline logoUrl proPrice category offers needs stats verified")
       .limit(12)
       .lean();
@@ -94,7 +95,7 @@ router.get("/:slug", async (req, res) => {
       .select("-ownerId")
       .lean();
 
-    if (!startup) {
+    if (!startup || (await isHiddenStartup(startup._id))) {
       return res.status(404).json({ error: "Startup profile not found" });
     }
 

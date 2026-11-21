@@ -12,6 +12,7 @@ import { getWalletBalance, recordLedgerTxn } from "../services/fees.js";
 import { addCredit, claimFeeCents, creditBalance, enrollment, isPaused, offersFor, poolSummary, seatValueCents } from "../services/credits.js";
 import { CURE_HOURS, REPORT_HOURS, hoursFromNow, settleClaim } from "../services/claims.js";
 import { notifyCodeReplaced, notifyCodeReported, notifySeatClaimed } from "../services/poolEmails.js";
+import { isHiddenStartup } from "../services/hidden.js";
 
 const router = express.Router();
 
@@ -99,8 +100,9 @@ router.post("/seats", async (req, res) => {
       return res.status(400).json({ error: `Pick a length from 1 to ${MAX_MONTHS} months.` });
     }
 
-    const raw = Array.isArray(req.body.codes) ? req.body.codes : String(req.body.codes || "").split(/\r?\n/);
-    const codes = [...new Set(raw.map((c) => String(c).trim()).filter(Boolean))];
+    // Codes may come one per line or comma-separated (or as an array of either).
+    const raw = (Array.isArray(req.body.codes) ? req.body.codes : [req.body.codes || ""]).flatMap((c) => String(c).split(/[\r\n,]+/));
+    const codes = [...new Set(raw.map((c) => c.trim()).filter(Boolean))];
     if (!codes.length) return res.status(400).json({ error: "Add at least one code or invite link." });
     if (codes.length > MAX_CODES_PER_BATCH) return res.status(400).json({ error: `Add up to ${MAX_CODES_PER_BATCH} codes at a time.` });
     if (codes.some((c) => c.length > 500)) return res.status(400).json({ error: "One of the codes is too long." });
@@ -149,7 +151,7 @@ router.delete("/seats/:id", async (req, res) => {
 router.get("/offers/:startupId", async (req, res) => {
   try {
     const giver = await Startup.findOne({ _id: req.params.startupId, status: "active" }).lean().catch(() => null);
-    if (!giver) return res.status(404).json({ error: "Startup not found." });
+    if (!giver || (await isHiddenStartup(giver._id))) return res.status(404).json({ error: "Startup not found." });
     const [offers, giverBalance, summary] = await Promise.all([offersFor([giver._id]), creditBalance(giver._id), poolSummary(req.startup._id)]);
     const paused = isPaused(giverBalance);
     const list = paused ? [] : offers.get(String(giver._id))?.offers || [];
@@ -187,7 +189,7 @@ router.post("/claim", async (req, res) => {
     }
 
     const giver = await Startup.findOne({ _id: giverId, status: "active" }).catch(() => null);
-    if (!giver) return res.status(404).json({ error: "Startup not found." });
+    if (!giver || (await isHiddenStartup(giver._id))) return res.status(404).json({ error: "Startup not found." });
     if (isPaused(await creditBalance(giver._id))) return res.status(409).json({ error: `${giver.name} isn't taking claims right now.` });
 
     const open = await Claim.findOne({ claimer: me._id, giver: giver._id, state: { $in: ["active", "disputed"] } }).select("_id").lean();

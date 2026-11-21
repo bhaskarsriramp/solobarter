@@ -6,6 +6,7 @@ import { requireAuth } from "./auth.js";
 import { rescoreStartupMatches } from "../services/match.js";
 import { swapPlans, durationsFor } from "../services/plans.js";
 import { poolInfoFor } from "../services/credits.js";
+import { hiddenStartupIds } from "../services/hidden.js";
 
 /** Attach Credit Pool info (seats left, cheapest offer, paused) to each card's partner. */
 async function withPool(cards) {
@@ -117,8 +118,11 @@ router.get("/", requireAuth, async (req, res) => {
         .lean();
     }
 
+    const hidden = new Set((await hiddenStartupIds()).map(String));
     const cards = matches
       .filter((m) => m.a && m.b)
+      // Never show an admin's startup (e.g. SoloSaaS) as a partner.
+      .filter((m) => !hidden.has(String(m.a._id.toString() === startupId.toString() ? m.b._id : m.a._id)))
       .map((m) => {
         const isA = m.a._id.toString() === startupId.toString();
         const partner = isA ? m.b : m.a;
@@ -165,7 +169,8 @@ router.get("/discover", requireAuth, async (req, res) => {
     const me = myId ? await Startup.findById(myId).lean() : null;
     if (!me) return res.json({ recent: [], all: [] });
 
-    const list = await Startup.find({ status: "active", _id: { $ne: me._id } })
+    const hidden = await hiddenStartupIds();
+    const list = await Startup.find({ status: "active", _id: { $nin: [me._id, ...hidden] } })
       .sort({ createdAt: -1 })
       .limit(300)
       .lean();
