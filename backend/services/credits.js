@@ -34,16 +34,6 @@ export const isPaused = (balanceCents) => balanceCents >= config.pool.ceilingCen
 export const seatValueCents = (monthlyPrice, months) => Math.round(Number(monthlyPrice) * months * 100);
 
 /**
- * Cash fee the claimer pays SoloSaaS: 10% of the value, $3 minimum, $19 maximum (in cents).
- * Free with an active Founding Pass.
- */
-export function claimFeeCents(valueCents, startup) {
-  if (startup?.passUntil && new Date(startup.passUntil) > new Date()) return 0;
-  const fee = Math.round((valueCents * 0.1) / 100) * 100;
-  return Math.max(300, Math.min(1900, fee));
-}
-
-/**
  * Claimable offers per startup: approved seats grouped by plan + length.
  * Returns Map(startupId -> { seatsLeft, offers: [{ planName, monthlyPrice, currency, months, valueCents, seatsLeft }] }).
  */

@@ -70,6 +70,9 @@ const StartupSchema = new Schema(
     contactEmail: { type: String, default: "" },
     freeSwapsLeft: { type: Number, default: 0 }, // free swaps were removed; kept for old records
     passUntil: { type: Date, default: null },
+    // Lifetime deal (services/billing.js): bought once, no claim fees up to the monthly limit.
+    lifetimeAt: { type: Date, default: null },
+    lifetimePaymentId: { type: String, default: "" },
     stats: {
       completed: { type: Number, default: 0 },
       valid: { type: Number, default: 0 },

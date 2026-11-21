@@ -417,8 +417,8 @@ export default function Seats({ startup, pool, refreshPool }) {
           )}
         </form>
 
-        {/* How it works + list */}
-        <div className="space-y-6">
+        {/* How it works + list. Once a founder has submitted seats, their list comes first. */}
+        <div className="flex flex-col gap-6">
           <div className="rounded-2xl bg-[#f9f9f9] border border-neutral-100 p-5 sm:p-7">
             <h2 className="text-lg font-semibold">How seats work</h2>
             <ol className="mt-4 space-y-3.5 text-sm text-neutral-700">
@@ -445,7 +445,7 @@ export default function Seats({ startup, pool, refreshPool }) {
             )}
           </div>
 
-          <section>
+          <section className={seats.length ? "order-first" : ""}>
             <h2 className="text-lg font-semibold">Your seats</h2>
             {seats.length === 0 ? (
               <div className="mt-3 rounded-2xl border border-dashed border-neutral-300 px-6 py-10 text-center text-sm text-neutral-500">No seats yet. Add your first code to get started.</div>

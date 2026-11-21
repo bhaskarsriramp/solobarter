@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowRight, Clock, Coins, Layers, Loader2, X } from "lucide-react";
+import { ArrowRight, Check, Clock, Coins, Layers, Loader2, Sparkles, X } from "lucide-react";
 import { StartupLogo } from "./trade";
 import { Sk, SkRegion } from "./Skeleton";
+import { countryHint, money, pay } from "./pay";
 
 /** Credits are shown in dollars: "$87", "−$78", "$12.50". */
 export const creditText = (cents) => {
@@ -31,7 +32,9 @@ export function Badge({ status, map }) {
 }
 
 /** Shared bottom-sheet / centered dialog shell, same look as the sign-in dialog. */
-export function Sheet({ open, onClose, label, children, wide = false }) {
+const SHEET_W = { md: "sm:max-w-md", lg: "sm:max-w-lg", xl: "sm:max-w-3xl" };
+
+export function Sheet({ open, onClose, label, children, wide = false, size }) {
   useEffect(() => {
     if (!open) return;
     const onKey = (e) => e.key === "Escape" && onClose();
@@ -48,10 +51,10 @@ export function Sheet({ open, onClose, label, children, wide = false }) {
       aria-label={label}
     >
       <div
-        className={`sheet w-full ${wide ? "sm:max-w-lg" : "sm:max-w-md"} max-h-[92dvh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-white text-neutral-950 border border-neutral-200 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.35)] p-6 sm:p-7 relative`}
+        className={`sheet w-full ${SHEET_W[size || (wide ? "lg" : "md")]} max-h-[92dvh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-white text-neutral-950 border border-neutral-200 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.35)] p-6 sm:p-7 relative`}
       >
         <div className="sheet-grab" aria-hidden="true" />
-        <button onClick={onClose} className="absolute right-4 top-4 p-1.5 rounded-md text-neutral-400 hover:text-neutral-900 hover:bg-neutral-100" aria-label="Close">
+        <button onClick={onClose} className="absolute right-4 top-4 z-10 p-1.5 rounded-md bg-white text-neutral-400 hover:text-neutral-900 hover:bg-neutral-100" aria-label="Close">
           <X className="w-4 h-4" />
         </button>
         {children}
@@ -80,16 +83,28 @@ export function ClaimDialog({ partner, offer: chosen, pool, onClose }) {
   const [pick, setPick] = useState(0);
   const [locked, setLocked] = useState(false); // the seat was picked on the card: just confirm it
   const [busy, setBusy] = useState(false);
+  const [paying, setPaying] = useState(""); // "fee" | "lifetime" while the Razorpay window is open
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [welcome, setWelcome] = useState(null); // Lifetime just bought: the member number
+  const [version, setVersion] = useState(0);
   const enrolled = !!pool?.enrolled;
+  const reload = () => setVersion((v) => v + 1);
 
+  // A different startup: start clean.
   useEffect(() => {
-    if (!open || !enrolled) return;
     setData(null);
     setPick(0);
     setLocked(false);
     setError("");
-    fetch(`/api/pool/offers/${partner._id}`)
+    setNotice("");
+    setWelcome(null);
+  }, [partner?._id]);
+
+  useEffect(() => {
+    if (!open || !enrolled) return;
+    const hint = countryHint();
+    fetch(`/api/pool/offers/${partner._id}${hint ? `?country_hint=${hint}` : ""}`)
       .then((r) => r.json())
       .then((d) => {
         setData(d);
@@ -101,7 +116,7 @@ export function ClaimDialog({ partner, offer: chosen, pool, onClose }) {
         }
       })
       .catch(() => setError("Couldn't load this startup's seats."));
-  }, [open, enrolled, partner?._id, chosen?.planName, chosen?.months]);
+  }, [open, enrolled, partner?._id, chosen?.planName, chosen?.months, version]);
 
   if (!open) return null;
 
@@ -154,6 +169,20 @@ export function ClaimDialog({ partner, offer: chosen, pool, onClose }) {
   const after = offer ? balance - offer.valueCents : balance;
   const overLimit = offer && after < floor;
 
+  const billing = data?.billing;
+  const fee = billing?.on ? offer?.fee : null;
+  const coveredByWallet = !!fee && fee.dueCents > 0 && (billing?.walletCents || 0) >= fee.dueCents;
+  const needPay = !!fee && fee.dueCents > 0 && !coveredByWallet;
+  const usage = billing?.usage;
+  const lifetime = billing?.lifetime;
+  const showLifetime = !!(billing?.on && lifetime?.open && !usage?.member && offers.length && !data?.paused);
+  const working = busy || paying;
+
+  const goToClaim = (id) => {
+    onClose();
+    navigate(`/claims/${id}`);
+  };
+
   const claim = async () => {
     setBusy(true);
     setError("");
@@ -166,10 +195,11 @@ export function ClaimDialog({ partner, offer: chosen, pool, onClose }) {
       const d = await res.json().catch(() => ({}));
       if (!res.ok) {
         if (d.claimId) return navigate(`/claims/${d.claimId}`);
+        // The fee changed since the dialog opened (e.g. the monthly limit was reached): show the new price.
+        if (d.code === "fee") reload();
         throw new Error(d.error || "Couldn't claim this seat.");
       }
-      onClose();
-      navigate(`/claims/${d.claimId}`);
+      goToClaim(d.claimId);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -177,82 +207,216 @@ export function ClaimDialog({ partner, offer: chosen, pool, onClose }) {
     }
   };
 
-  return (
-    <Sheet open onClose={onClose} label={`Claim ${partner.name}`}>
-      <div className="flex items-center gap-3 pr-8">
-        <StartupLogo name={partner.name} src={partner.logoUrl} size="w-11 h-11" />
-        <div className="min-w-0">
-          <h2 className="text-lg font-semibold tracking-tight truncate">Claim {partner.name}</h2>
-          {partner.domain && <div className="text-xs text-neutral-500 truncate">{partner.domain}</div>}
-        </div>
-      </div>
+  const payFee = () => {
+    setPaying("fee");
+    setError("");
+    pay(
+      { kind: "fee", giverId: partner._id, planName: offer.planName, months: offer.months },
+      {
+        onDone: (r) => {
+          if (r.claimId && !r.notice) return goToClaim(r.claimId);
+          setNotice(r.notice || "");
+          reload();
+        },
+        onError: setError,
+        onEnd: () => setPaying(""),
+      }
+    );
+  };
 
-      {!data && !error ? (
-        <SkRegion label="Loading seats" className="mt-6">
-          <Sk className="h-3.5 w-24" />
-          <Sk className="mt-2 h-11 w-full" rounded="rounded-lg" />
-          <div className="mt-5 rounded-xl border border-neutral-100 p-4 space-y-3">
-            <div className="flex justify-between"><Sk className="h-3.5 w-24" /><Sk className="h-3.5 w-16" /></div>
-            <div className="flex justify-between"><Sk className="h-3.5 w-28" /><Sk className="h-3.5 w-20" /></div>
-            <div className="flex justify-between"><Sk className="h-3.5 w-20" /><Sk className="h-3.5 w-14" /></div>
+  const buyLifetime = () => {
+    setPaying("lifetime");
+    setError("");
+    pay(
+      { kind: "lifetime" },
+      {
+        onDone: (r) => {
+          setWelcome(r.number || true);
+          reload();
+        },
+        onError: setError,
+        onEnd: () => setPaying(""),
+      }
+    );
+  };
+
+  return (
+    <Sheet open onClose={onClose} label={`Claim ${partner.name}`} size={showLifetime ? "xl" : "md"}>
+      <div className={showLifetime ? "sm:grid sm:grid-cols-[minmax(0,1fr)_250px] sm:gap-7 sm:pr-8" : ""}>
+        <div className="min-w-0">
+          <div className="flex items-center gap-3 pr-8">
+            <StartupLogo name={partner.name} src={partner.logoUrl} size="w-11 h-11" />
+            <div className="min-w-0">
+              <h2 className="text-lg font-semibold tracking-tight truncate">Claim {partner.name}</h2>
+              {partner.domain && <div className="text-xs text-neutral-500 truncate">{partner.domain}</div>}
+            </div>
           </div>
-          <Sk className="mt-4 h-3 w-4/5" />
-          <Sk className="mt-6 h-11 w-full" rounded="rounded-lg" />
-        </SkRegion>
-      ) : data?.paused || (data && offers.length === 0) ? (
-        <p className="mt-6 rounded-xl bg-neutral-50 border border-neutral-200 px-4 py-4 text-sm text-neutral-600">
-          {data?.paused ? `${partner.name} isn't taking claims right now. Check back soon.` : `${partner.name} has no seats left right now. Check back soon.`}
-        </p>
-      ) : (
-        <>
-          {offers.length > 1 && !locked && (
-            <div className="mt-6">
-              <div className="text-sm font-medium">Pick a seat</div>
-              <div className="mt-2 space-y-2">
-                {offers.map((o, i) => (
-                  <label
-                    key={`${o.planName}-${o.months}`}
-                    className={`flex items-center gap-3 rounded-xl border px-4 py-3 cursor-pointer transition ${i === pick ? "border-neutral-950 bg-neutral-50" : "border-neutral-200 hover:border-neutral-400"}`}
-                  >
-                    <input type="radio" name="offer" checked={i === pick} onChange={() => setPick(i)} className="accent-neutral-950" />
-                    <span className="flex-1 text-sm">
-                      <span className="font-medium">{o.planName}</span> · {monthsText(o.months)}
-                      <span className="block text-xs text-neutral-500">{o.seatsLeft} {o.seatsLeft === 1 ? "seat" : "seats"} left</span>
-                    </span>
-                    <span className="text-sm font-semibold tabular-nums">{creditText(o.valueCents)}</span>
-                  </label>
-                ))}
-              </div>
+
+          {welcome && (
+            <div className="mt-5 flex gap-2.5 rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-900">
+              <Sparkles className="w-4 h-4 mt-0.5 shrink-0" />
+              <span>
+                <strong className="font-semibold">You're Lifetime founder{typeof welcome === "number" ? ` #${welcome}` : ""}.</strong> No claim fees from now on, up to {usage?.limit || 10} claims a month.
+              </span>
             </div>
           )}
+          {notice && <p className="mt-5 rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-900">{notice}</p>}
 
-          {offer && (
-            <div className="mt-6 rounded-xl border border-neutral-200 px-4 divide-y divide-neutral-100">
-              <Row label="You get" value={`${offer.planName} · ${monthsText(offer.months)}`} />
-              <Row label="Cost" value={`${creditText(offer.valueCents)} credits`} strong />
-              <Row label="Your balance" value={`${creditText(balance)} → ${creditText(after)}`} />            </div>
-          )}
-
-          {overLimit ? (
-            <p className="mt-4 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2.5">
-              This would take you below {creditText(floor)}. Earn credits when founders claim your seats, then come back.
+          {!data && !error ? (
+            <SkRegion label="Loading seats" className="mt-6">
+              <Sk className="h-3.5 w-24" />
+              <Sk className="mt-2 h-11 w-full" rounded="rounded-lg" />
+              <div className="mt-5 rounded-xl border border-neutral-100 p-4 space-y-3">
+                <div className="flex justify-between"><Sk className="h-3.5 w-24" /><Sk className="h-3.5 w-16" /></div>
+                <div className="flex justify-between"><Sk className="h-3.5 w-28" /><Sk className="h-3.5 w-20" /></div>
+                <div className="flex justify-between"><Sk className="h-3.5 w-20" /><Sk className="h-3.5 w-14" /></div>
+              </div>
+              <Sk className="mt-4 h-3 w-4/5" />
+              <Sk className="mt-6 h-11 w-full" rounded="rounded-lg" />
+            </SkRegion>
+          ) : data?.paused || (data && offers.length === 0) ? (
+            <p className="mt-6 rounded-xl bg-neutral-50 border border-neutral-200 px-4 py-4 text-sm text-neutral-600">
+              {data?.paused ? `${partner.name} isn't taking claims right now. Check back soon.` : `${partner.name} has no seats left right now. Check back soon.`}
             </p>
           ) : (
-            <p className="mt-4 text-xs leading-relaxed text-neutral-500">
-              You'll see the code straight away. You have 48 hours to report it if it doesn't work, and your credits come back if it's never fixed.
-            </p>
-          )}
+            <>
+              {offers.length > 1 && !locked && (
+                <div className="mt-6">
+                  <div className="text-sm font-medium">Pick a seat</div>
+                  <div className="mt-2 space-y-2">
+                    {offers.map((o, i) => (
+                      <label
+                        key={`${o.planName}-${o.months}`}
+                        className={`flex items-center gap-3 rounded-xl border px-4 py-3 cursor-pointer transition ${i === pick ? "border-neutral-950 bg-neutral-50" : "border-neutral-200 hover:border-neutral-400"}`}
+                      >
+                        <input type="radio" name="offer" checked={i === pick} onChange={() => setPick(i)} className="accent-neutral-950" />
+                        <span className="flex-1 text-sm">
+                          <span className="font-medium">{o.planName}</span> · {monthsText(o.months)}
+                          <span className="block text-xs text-neutral-500">{o.seatsLeft} {o.seatsLeft === 1 ? "seat" : "seats"} left</span>
+                        </span>
+                        <span className="text-sm font-semibold tabular-nums">{creditText(o.valueCents)}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              )}
 
-          <button
-            onClick={claim}
-            disabled={!offer || overLimit || busy}
-            className="mt-5 w-full h-11 rounded-lg bg-neutral-950 text-white text-sm font-medium hover:bg-neutral-800 inline-flex items-center justify-center gap-2 disabled:bg-neutral-200 disabled:text-neutral-400 disabled:cursor-not-allowed"
-          >
-            {busy && <Loader2 className="w-4 h-4 animate-spin" />} Claim for {offer ? creditText(offer.valueCents) : ""} credits
-          </button>
-        </>
-      )}
-      {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
+              {offer && (
+                <div className="mt-6 rounded-xl border border-neutral-200 px-4 divide-y divide-neutral-100">
+                  <Row label="You get" value={`${offer.planName} · ${monthsText(offer.months)}`} />
+                  <Row label="Cost" value={`${creditText(offer.valueCents)} credits`} strong />
+                  <Row label="Your balance" value={`${creditText(balance)} → ${creditText(after)}`} />
+                  {fee && <FeeRow fee={fee} usage={usage} covered={coveredByWallet} />}
+                </div>
+              )}
+
+              {fee?.reason === "first" && !overLimit && (
+                <p className="mt-3 text-xs leading-relaxed text-emerald-800">
+                  Your first claim is on us. After this, each claim has a 10% fee ({money(fee.currency === "INR" ? 470 : 5, fee.currency)} to {money(fee.currency === "INR" ? 1786 : 19, fee.currency)}){lifetime?.open ? ", or get Lifetime and skip fees." : "."}
+                </p>
+              )}
+              {fee?.reason === "paid" && usage?.member && (
+                <p className="mt-3 text-xs leading-relaxed text-neutral-600">
+                  You've used all {usage.limit} Lifetime claims this month. They reset on {dayText(usage.resetsAt)}. This claim has the usual fee.
+                </p>
+              )}
+
+              {overLimit ? (
+                <p className="mt-4 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2.5">
+                  This would take you below {creditText(floor)}. Earn credits when founders claim your seats, then come back.
+                </p>
+              ) : (
+                <p className="mt-4 text-xs leading-relaxed text-neutral-500">
+                  You'll see the code straight away. You have 48 hours to report it if it doesn't work. If it's never fixed, your credits{needPay ? " and fee" : ""} come back.
+                </p>
+              )}
+
+              <button
+                onClick={needPay ? payFee : claim}
+                disabled={!offer || overLimit || working}
+                className="mt-5 w-full h-11 rounded-lg bg-neutral-950 text-white text-sm font-medium hover:bg-neutral-800 inline-flex items-center justify-center gap-2 disabled:bg-neutral-200 disabled:text-neutral-400 disabled:cursor-not-allowed"
+              >
+                {(busy || paying === "fee") && <Loader2 className="w-4 h-4 animate-spin" />}
+                {needPay ? `Pay ${money(fee.due, fee.currency)} and claim` : `Claim for ${offer ? creditText(offer.valueCents) : ""} credits`}
+              </button>
+              {needPay && <p className="mt-2 text-center text-[11px] text-neutral-400">Secure payment by Razorpay</p>}
+            </>
+          )}
+          {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
+        </div>
+
+        {showLifetime && <LifetimeCard offer={lifetime} onBuy={buyLifetime} busy={paying === "lifetime"} disabled={working} />}
+      </div>
     </Sheet>
+  );
+}
+
+const dayText = (d) => (d ? new Date(d).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "");
+
+/** The claim fee line: struck out on a first claim, "Included" for Lifetime, else the price. */
+function FeeRow({ fee, usage, covered }) {
+  let value;
+  if (fee.reason === "first") {
+    value = (
+      <span className="inline-flex items-center gap-2">
+        <s className="text-neutral-400">{money(fee.list, fee.currency)}</s>
+        <span className="font-semibold text-emerald-700">Free · first claim</span>
+      </span>
+    );
+  } else if (fee.reason === "lifetime") {
+    value = (
+      <span className="text-right">
+        <span className="font-semibold text-emerald-700">Included</span>
+        <span className="block text-xs text-neutral-500">
+          Lifetime · {usage?.used || 0} of {usage?.limit || 10} used this month
+        </span>
+      </span>
+    );
+  } else {
+    value = (
+      <span className="text-right">
+        <span className="font-semibold">{money(fee.due, fee.currency)}</span>
+        {covered && <span className="block text-xs text-neutral-500">Paid from your balance</span>}
+      </span>
+    );
+  }
+  return (
+    <div className="flex items-center justify-between gap-4 py-2.5">
+      <span className="text-sm text-neutral-500">Claim fee</span>
+      <span className="text-sm tabular-nums">{value}</span>
+    </div>
+  );
+}
+
+/** The Lifetime deal, beside the claim. */
+function LifetimeCard({ offer, onBuy, busy, disabled }) {
+  return (
+    <aside className="mt-7 sm:mt-0 rounded-2xl bg-neutral-950 text-white p-5 sm:p-6 flex flex-col self-start" aria-label="Lifetime deal">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-400">Lifetime deal</span>
+        <span className="rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-medium tabular-nums text-neutral-200">
+          {offer.left} of {offer.total} left
+        </span>
+      </div>
+      <div className="mt-4 flex items-baseline gap-1.5">
+        <span className="text-4xl font-semibold tracking-[-0.03em] tabular-nums">{money(offer.price, offer.currency)}</span>
+        <span className="text-sm text-neutral-400">once</span>
+      </div>
+      <ul className="mt-5 space-y-2.5 text-sm text-neutral-200">
+        {["No claim fees", `Up to ${offer.monthlyClaims} claims every month`, "Pay once, keep it for as long as SoloSaaS runs", `Only for the first ${offer.total} founders`].map((t) => (
+          <li key={t} className="flex gap-2.5">
+            <Check className="w-4 h-4 mt-0.5 shrink-0 text-emerald-400" /> {t}
+          </li>
+        ))}
+      </ul>
+      <button
+        onClick={onBuy}
+        disabled={disabled}
+        className="mt-6 w-full h-11 rounded-lg bg-white text-neutral-950 text-sm font-semibold hover:bg-neutral-200 inline-flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
+      >
+        {busy && <Loader2 className="w-4 h-4 animate-spin" />} Get Lifetime
+      </button>
+      <p className="mt-2.5 text-center text-[11px] text-neutral-500">One-time payment by Razorpay</p>
+    </aside>
   );
 }

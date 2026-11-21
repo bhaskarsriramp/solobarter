@@ -3,7 +3,7 @@ import config from "../config.js";
 import WalletTxn from "../models/WalletTxn.js";
 import Startup from "../models/Startup.js";
 import { requireAuth } from "./auth.js";
-import { getWalletBalance, recordLedgerTxn } from "../services/fees.js";
+import { getWalletBalance } from "../services/fees.js";
 
 const router = express.Router();
 
@@ -37,64 +37,9 @@ router.get("/", requireAuth, async (req, res) => {
 });
 
 /**
- * POST /api/wallet/topup: Top up credits ($20 or $50)
+ * The old top-up and Founding Pass endpoints added balance without a payment. Claim fees and the
+ * Lifetime deal are paid with Razorpay now (routes/billing.js), so these stay closed.
  */
-router.post("/topup", requireAuth, async (req, res) => {
-  // No payment provider is connected yet: never add credit without a payment.
-  if (!config.paymentsEnabled) {
-    return res.status(503).json({ error: "Top-ups open soon." });
-  }
-  try {
-    const startupId = req.user.startupId;
-    const { amountDollars } = req.body;
-    const validAmounts = [20, 50];
-
-    if (!validAmounts.includes(Number(amountDollars))) {
-      return res.status(400).json({ error: "Select $20 or $50 top-up" });
-    }
-
-    const cents = Number(amountDollars) * 100;
-    const txn = await recordLedgerTxn({
-      startupId,
-      type: "topup",
-      amount: cents,
-      description: `Wallet top-up ($${amountDollars})`,
-    });
-
-    const newBalance = await getWalletBalance(startupId);
-
-    return res.json({ ok: true, balance: newBalance, txn });
-  } catch (err) {
-    return res.status(500).json({ error: "Failed to top up wallet" });
-  }
-});
-
-/**
- * POST /api/wallet/founding-pass: Purchase Founding Pass ($69)
- */
-router.post("/founding-pass", requireAuth, async (req, res) => {
-  if (!config.paymentsEnabled) {
-    return res.status(503).json({ error: "The Founding Pass opens soon." });
-  }
-  try {
-    const startupId = req.user.startupId;
-    const passExpires = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000); // 1 year (or lifetime for first 200)
-
-    await Startup.findByIdAndUpdate(startupId, {
-      passUntil: passExpires,
-    });
-
-    await recordLedgerTxn({
-      startupId,
-      type: "topup",
-      amount: 6900,
-      description: "Founding Pass purchase ($69)",
-    });
-
-    return res.json({ ok: true, passUntil: passExpires });
-  } catch (err) {
-    return res.status(500).json({ error: "Failed to purchase pass" });
-  }
-});
+router.post(["/topup", "/founding-pass"], requireAuth, (req, res) => res.status(410).json({ error: "This has moved. Pay from the claim dialog." }));
 
 export default router;

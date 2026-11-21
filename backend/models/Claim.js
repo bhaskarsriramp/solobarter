@@ -23,6 +23,8 @@ const ClaimSchema = new Schema(
     valueCents: { type: Number, required: true },
     feeCents: { type: Number, default: 0 }, // cash fee the claimer pays SoloSaaS
     feeWaived: { type: Boolean, default: false }, // payments not connected yet, or Founding Pass
+    // Why the fee was or wasn't charged: first (first claim free), lifetime (Lifetime member), paid, off (payments switched off).
+    feeReason: { type: String, default: "" },
     state: { type: String, enum: ["active", "disputed", "done", "refunded"], default: "active", index: true },
     reportBy: { type: Date, default: null },
     cureBy: { type: Date, default: null },

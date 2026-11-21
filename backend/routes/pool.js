@@ -9,11 +9,13 @@ import { requireAuth } from "./auth.js";
 import { encryptCode, decryptCode } from "../services/crypto.js";
 import { swapPlans } from "../services/plans.js";
 import { getWalletBalance, recordLedgerTxn } from "../services/fees.js";
-import { addCredit, claimFeeCents, creditBalance, enrollment, isPaused, offersFor, poolSummary, seatValueCents } from "../services/credits.js";
+import { addCredit, creditBalance, enrollment, isPaused, offersFor, poolSummary, seatValueCents } from "../services/credits.js";
 import { CURE_HOURS, REPORT_HOURS, hoursFromNow, settleClaim } from "../services/claims.js";
 import { notifyCodeReplaced, notifyCodeReported, notifySeatClaimed } from "../services/poolEmails.js";
 import { isHiddenStartup } from "../services/hidden.js";
 import { hideSampleSite } from "../services/samples.js";
+import { claimFee, isFirstClaim, lifetimeOffer, lifetimeUsage, priceIn } from "../services/billing.js";
+import { detectCountry, currencyFor } from "../services/geo.js";
 import { notifySeatsSubmitted } from "../services/seatEmails.js";
 import Want from "../models/Want.js";
 import { notifyWanted } from "../services/poolEmails.js";
@@ -63,7 +65,7 @@ router.get("/me", async (req, res) => {
     const summary = await poolSummary(req.startup._id);
     const planManual = (req.startup.plans || []).some((p) => p.manual);
     const wantCount = await Want.countDocuments({ startupId: req.startup._id });
-    return res.json({ ...summary, verified: !!req.startup.verified, plans: swapPlans(req.startup), planManual, wantCount, maxMonths: MAX_MONTHS });
+    return res.json({ ...summary, lifetime: !!req.startup.lifetimeAt, verified: !!req.startup.verified, plans: swapPlans(req.startup), planManual, wantCount, maxMonths: MAX_MONTHS });
   } catch (err) {
     console.error("[pool] /me error:", err);
     return res.status(500).json({ error: "Failed to load your pool status" });
@@ -255,14 +257,32 @@ router.get("/offers/:startupId", async (req, res) => {
     }
     const giver = await Startup.findOne({ _id: req.params.startupId, status: "active" }).lean().catch(() => null);
     if (!giver || (await isHiddenStartup(giver._id))) return res.status(404).json({ error: "Startup not found." });
-    const [offers, giverBalance, summary] = await Promise.all([offersFor([giver._id]), creditBalance(giver._id), poolSummary(req.startup._id)]);
+    const me = req.startup;
+    const currency = currencyFor(detectCountry(req, req.query.country_hint));
+    const [offers, giverBalance, summary, first, usage, walletCents, lifetime] = await Promise.all([
+      offersFor([giver._id]),
+      creditBalance(giver._id),
+      poolSummary(me._id),
+      isFirstClaim(me._id),
+      lifetimeUsage(me),
+      getWalletBalance(me._id),
+      lifetimeOffer(currency),
+    ]);
     const paused = isPaused(giverBalance);
     const list = paused ? [] : offers.get(String(giver._id))?.offers || [];
+    const on = config.paymentsEnabled;
+    const priced = await Promise.all(
+      list.map(async (o) => {
+        const fee = on ? await claimFee(me, o.valueCents, { first, usage }) : { listCents: 0, dueCents: 0, reason: "off" };
+        return { ...o, fee: { ...fee, list: priceIn(fee.listCents, currency), due: priceIn(fee.dueCents, currency), currency } };
+      })
+    );
     return res.json({
       giver: hideSampleSite({ _id: giver._id, name: giver.name, domain: giver.domain, logoUrl: giver.logoUrl, tagline: giver.tagline }),
       paused,
-      offers: list.map((o) => ({ ...o, feeCents: claimFeeCents(o.valueCents, req.startup), feeWaived: !config.paymentsEnabled })),
+      offers: priced,
       me: summary,
+      billing: { on, currency, first, walletCents, usage, lifetime: on ? lifetime : null },
     });
   } catch (err) {
     return res.status(500).json({ error: "Failed to load offers" });
@@ -270,51 +290,61 @@ router.get("/offers/:startupId", async (req, res) => {
 });
 
 /**
- * POST /api/pool/claim: claim one seat with credits. Body { giverId, planName, months }.
- * The code is revealed straight away; the claimer has 48h to report a problem.
+ * Claim one seat for a founder: the checks, the fee, taking the seat and holding the credits.
+ * Shared by POST /claim and by the payment confirmation (routes/billing.js), which claims right
+ * after a fee is paid. Returns { status, body }.
+ *
+ * With { dryRun: true } it stops before taking a seat and answers what the claim would cost:
+ * used before a Razorpay order is made, so nobody pays for a claim that can't go through.
  */
-router.post("/claim", async (req, res) => {
-  const me = req.startup;
+export async function claimSeat(me, { giverId, planName, months: rawMonths }, { dryRun = false } = {}) {
+  const months = Number(rawMonths);
   let seat = null;
   let claim = null;
   try {
-    const { giverId, planName } = req.body;
-    const months = Number(req.body.months);
-    if (!me.verified) return res.status(403).json({ error: "Verify your work email to claim tools." });
-    if (String(giverId) === String(me._id)) return res.status(400).json({ error: "That's your own startup." });
+    if (!me.verified) return { status: 403, body: { error: "Verify your work email to claim tools." } };
+    if (String(giverId) === String(me._id)) return { status: 400, body: { error: "That's your own startup." } };
 
     const enroll = await enrollment(me._id);
     if (!enroll.enrolled) {
-      return res.status(403).json({
-        error: enroll.pending ? "Your seats are being reviewed. You can claim as soon as one is approved." : "Offer at least one seat of your product before claiming.",
-        code: "not_enrolled",
-      });
+      return {
+        status: 403,
+        body: {
+          error: enroll.pending ? "Your seats are being reviewed. You can claim as soon as one is approved." : "Offer at least one seat of your product before claiming.",
+          code: "not_enrolled",
+        },
+      };
     }
 
     const giver = await Startup.findOne({ _id: giverId, status: "active" }).catch(() => null);
-    if (!giver || (await isHiddenStartup(giver._id))) return res.status(404).json({ error: "Startup not found." });
-    if (isPaused(await creditBalance(giver._id))) return res.status(409).json({ error: `${giver.name} isn't taking claims right now.` });
+    if (!giver || (await isHiddenStartup(giver._id))) return { status: 404, body: { error: "Startup not found." } };
+    if (isPaused(await creditBalance(giver._id))) return { status: 409, body: { error: `${giver.name} isn't taking claims right now.` } };
 
     const open = await Claim.findOne({ claimer: me._id, giver: giver._id, state: { $in: ["active", "disputed"] } }).select("_id").lean();
-    if (open) return res.status(409).json({ error: `You already have an open claim with ${giver.name}.`, claimId: open._id });
+    if (open) return { status: 409, body: { error: `You already have an open claim with ${giver.name}.`, claimId: open._id } };
 
     // Peek at the price first so the floor check happens before a seat is taken.
     const sample = await Seat.findOne({ startupId: giver._id, status: "approved", "plan.name": planName, months }).select("valueCents").lean();
-    if (!sample) return res.status(409).json({ error: "That seat was just claimed. Pick another." });
+    if (!sample) return { status: 409, body: { error: "That seat was just claimed. Pick another." } };
     const balance = await creditBalance(me._id);
     if (balance - sample.valueCents < config.pool.floorCents) {
-      return res.status(402).json({
-        error: `This would take you below ${(config.pool.floorCents / 100).toFixed(0)} credits. Earn credits when founders claim your seats, then try again.`,
-        code: "below_floor",
-      });
+      return {
+        status: 402,
+        body: {
+          error: `This would take you below ${(config.pool.floorCents / 100).toFixed(0)} credits. Earn credits when founders claim your seats, then try again.`,
+          code: "below_floor",
+        },
+      };
     }
 
-    // Cash fee (claimer only). Until payments are connected the fee is waived.
-    const feeCents = claimFeeCents(sample.valueCents, me);
-    const feeWaived = feeCents === 0 || !config.paymentsEnabled;
-    if (!feeWaived && (await getWalletBalance(me._id)) < feeCents) {
-      return res.status(402).json({ error: `Add at least $${(feeCents / 100).toFixed(2)} to your wallet for the fee.`, code: "fee" });
+    // Cash fee (claimer only): free on the first claim and for Lifetime members under their
+    // monthly limit; otherwise paid from the wallet, which a Razorpay payment tops up.
+    const fee = config.paymentsEnabled ? await claimFee(me, sample.valueCents) : { listCents: 0, dueCents: 0, reason: "off" };
+    const feeWaived = fee.dueCents === 0;
+    if (!feeWaived && (await getWalletBalance(me._id)) < fee.dueCents) {
+      return { status: 402, body: { error: "Pay the claim fee to claim this seat.", code: "fee", feeCents: fee.dueCents } };
     }
+    if (dryRun) return { status: 200, body: { ok: true, valueCents: sample.valueCents, fee } };
 
     // Take one seat atomically so two founders can never get the same code.
     seat = await Seat.findOneAndUpdate(
@@ -322,7 +352,7 @@ router.post("/claim", async (req, res) => {
       { $set: { status: "claimed" } },
       { new: true, sort: { createdAt: 1 } }
     );
-    if (!seat) return res.status(409).json({ error: "That seat was just claimed. Pick another." });
+    if (!seat) return { status: 409, body: { error: "That seat was just claimed. Pick another." } };
 
     const now = new Date();
     claim = await Claim.create({
@@ -332,8 +362,9 @@ router.post("/claim", async (req, res) => {
       plan: seat.plan,
       months: seat.months,
       valueCents: seat.valueCents,
-      feeCents,
+      feeCents: fee.listCents,
       feeWaived,
+      feeReason: fee.reason,
       state: "active",
       reportBy: hoursFromNow(REPORT_HOURS),
       history: [{ state: "active", at: now, by: me.name }],
@@ -347,21 +378,30 @@ router.post("/claim", async (req, res) => {
       await addCredit({ startupId: me._id, type: "release", amount: seat.valueCents, claimId: claim._id, description: "Claim undone (over limit)" });
       await Claim.deleteOne({ _id: claim._id });
       await Seat.updateOne({ _id: seat._id }, { $set: { status: "approved", claimId: null } });
-      return res.status(402).json({ error: "You've reached your credit limit.", code: "below_floor" });
+      return { status: 402, body: { error: "You've reached your credit limit.", code: "below_floor" } };
     }
 
     if (!feeWaived) {
-      await recordLedgerTxn({ startupId: me._id, type: "fee_capture", amount: -feeCents, description: `Claim fee: ${giver.name}` });
+      await recordLedgerTxn({ startupId: me._id, type: "fee_capture", amount: -fee.dueCents, description: `Claim fee: ${giver.name}` });
     }
 
     notifySeatClaimed(claim, me, giver);
-    return res.json({ ok: true, claimId: claim._id });
+    return { status: 200, body: { ok: true, claimId: claim._id } };
   } catch (err) {
-    console.error("[pool] /claim error:", err);
+    console.error("[pool] claim error:", err);
     // Put the seat back if the claim didn't get created.
     if (seat && !claim) await Seat.updateOne({ _id: seat._id, status: "claimed" }, { $set: { status: "approved", claimId: null } }).catch(() => {});
-    return res.status(500).json({ error: "Failed to claim this seat" });
+    return { status: 500, body: { error: "Failed to claim this seat" } };
   }
+}
+
+/**
+ * POST /api/pool/claim: claim one seat. Body { giverId, planName, months }.
+ * The code is revealed straight away; the claimer has 48h to report a problem.
+ */
+router.post("/claim", async (req, res) => {
+  const { status, body } = await claimSeat(req.startup, req.body || {});
+  return res.status(status).json(body);
 });
 
 const partnerView = (s) => (s ? hideSampleSite({ _id: s._id, name: s.name, domain: s.domain, logoUrl: s.logoUrl, tagline: s.tagline }) : null);

@@ -12,9 +12,12 @@ import tradeRoutes from "./routes/trades.js";
 import walletRoutes from "./routes/wallet.js";
 import adminRoutes from "./routes/admin.js";
 import poolRoutes, { MAX_MONTHS } from "./routes/pool.js";
+import billingRoutes from "./routes/billing.js";
 import { REPORT_HOURS, CURE_HOURS } from "./services/claims.js";
 
 const app = express();
+// nginx sits in front: req.ip is the visitor's address it forwards (used to pick ₹ or $).
+app.set("trust proxy", 1);
 
 // Middleware
 app.use(
@@ -66,6 +69,7 @@ app.get("/api/pool/rules", (req, res) => {
   });
 });
 app.use("/api/pool", poolRoutes);
+app.use("/api/billing", billingRoutes);
 
 // Database Connection
 mongoose
