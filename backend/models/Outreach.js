@@ -68,11 +68,24 @@ const leadSchema = new Schema(
     error: { type: String, default: "" },
     tries: { type: Number, default: 0 },
     addedBy: { type: String, default: "" },
+    campaign: { type: Schema.Types.ObjectId, ref: "OutreachCampaign", default: null, index: true },
   },
   { timestamps: true }
 );
 leadSchema.index({ status: 1, scheduledAt: 1 });
 leadSchema.index({ "followUp.status": 1, "followUp.dueAt": 1 });
+
+/** A batch of founders from one place (e.g. "Product Hunt, Nov week 3"). Source is optional and is mentioned in the email. */
+const campaignSchema = new Schema(
+  {
+    name: { type: String, required: true, trim: true },
+    source: { type: String, default: "", trim: true },
+    notes: { type: String, default: "" },
+    archived: { type: Boolean, default: false },
+    createdBy: { type: String, default: "" },
+  },
+  { timestamps: true }
+);
 
 const optoutSchema = new Schema(
   {
@@ -83,19 +96,35 @@ const optoutSchema = new Schema(
   { timestamps: true }
 );
 
-export const DEFAULT_GUIDANCE = `Write a short, personal cold email from one founder to another.
+// Earlier defaults: settings still holding these word-for-word are moved to the new ones.
+const OLD_GUIDANCE_START = "Write a short, personal cold email from one founder to another.\n\nAbout SoloSaaS (solosaas.co): founders list seats";
+const OLD_FOLLOWUP = "A two or three sentence follow-up in the same thread. Friendly, no guilt. Add one new reason to reply (for example: listing is free and they choose how many seats and how long). End with a yes/no question.";
 
-About SoloSaaS (solosaas.co): founders list seats of their paid plan (as coupon codes) for 1 to 12 months. When another founder claims a seat, the giver earns credits worth the plan's price, and spends them to get other founders' paid plans free. Listing is free and only verified founders can join.
+export const DEFAULT_GUIDANCE = `Write a short email from one indie founder to another. It should read like a founder inviting a peer into something they believe in, not a sales pitch.
+
+The mission behind SoloSaaS: founders helping founders grow with what they've already built. Instead of paying each other, founders give a few seats of their paid plan to other founders, and in return get the tools they need from those founders. Their product gets real users who are founders, and they get tools for their own stack, no money changing hands.
+
+How it works, in plain words (never explain credits or numbers):
+- They paste their website and choose how many seats of their paid plan to give, and for how long (1 to 12 months).
+- Founders who need their product try it free.
+- In return, they pick tools they need from other founders.
+- It takes about 45 seconds to list. Free, verified founders only.
+
+Points to cover (the order, paragraph shape, opening and close are chosen separately for each email, so every email looks different):
+- A specific, true observation about their product from the research, in your own words. Show you understood what it does and who it's for. Not flattery: no "loved", "amazing", "impressive".
+- The mission, as a belief. Never start the email or a paragraph with "I run" or "I built".
+- Why it's relevant to THEM: what they'd likely need to grow (their stage, audience, tech stack and the tool categories they need), and what they'd get: founders actually using their product, plus tools they need. Only name a specific tool or category if it appears in "Tools founders offer on SoloSaaS right now" and fits their needs. Otherwise describe the kind of help generally and don't name tools.
+- How little it takes: about 45 seconds to list, they choose seats and duration. Say it in fresh words each time.
+- A soft pointer to solosaas.co (plain text) at or near the end.
+Keep it 70 to 140 words.
 
 Rules:
-- Under 110 words. Plain text, short paragraphs, no bullet lists.
-- Open with one specific, true detail about their product from the research. Never invent facts.
-- Explain SoloSaaS in one or two sentences, in terms of what they get: new users on their paid plan, and paid tools for themselves without paying.
-- End with one easy question they can answer in a line (for example whether they'd list a few seats of their plan).
-- No links, no images, no hype words, no "I hope this finds you well".
-- Subject: under 6 words, lowercase is fine, no clickbait, no emojis.`;
+- Plain text, no bullet points, no bold, no emojis, no exclamation marks.
+- Never invent facts about their product. If the research is thin, keep the observation simple.
+- Avoid these words: platform, marketplace, leverage, trade access, credits, synergy, game-changer, revolutionize, unlock, "I hope this finds you well", "quick question".
+- Subject: 2 to 6 words, no clickbait. Its style is chosen separately for each email.`;
 
-export const DEFAULT_FOLLOWUP = `A two or three sentence follow-up in the same thread. Friendly, no guilt. Add one new reason to reply (for example: listing is free and they choose how many seats and how long). End with a yes/no question.`;
+export const DEFAULT_FOLLOWUP = `Two or three short sentences in the same thread, friendly, no guilt and no "just bumping". Add one new angle you didn't use in the first email (for example: they can start with a single seat for one month, or a founder in their space might be the first to try it). End with: "It's at solosaas.co if you want a look."`;
 
 const settingsSchema = new Schema(
   {
@@ -113,9 +142,19 @@ const settingsSchema = new Schema(
 
 export const OutreachMailbox = mongoose.model("OutreachMailbox", mailboxSchema);
 export const OutreachLead = mongoose.model("OutreachLead", leadSchema);
+export const OutreachCampaign = mongoose.model("OutreachCampaign", campaignSchema);
 export const OutreachOptout = mongoose.model("OutreachOptout", optoutSchema);
 export const OutreachSettings = mongoose.model("OutreachSettings", settingsSchema);
 
 export async function outreachSettings() {
-  return (await OutreachSettings.findOne({ key: "main" }).lean()) || (await OutreachSettings.create({ key: "main" })).toObject();
+  const s = (await OutreachSettings.findOne({ key: "main" }).lean()) || (await OutreachSettings.create({ key: "main" })).toObject();
+  // Move untouched old defaults to the current ones.
+  const set = {};
+  if (String(s.guidance || "").startsWith(OLD_GUIDANCE_START)) set.guidance = DEFAULT_GUIDANCE;
+  if (s.followUpGuidance === OLD_FOLLOWUP) set.followUpGuidance = DEFAULT_FOLLOWUP;
+  if (Object.keys(set).length) {
+    await OutreachSettings.updateOne({ _id: s._id }, { $set: set });
+    Object.assign(s, set);
+  }
+  return s;
 }

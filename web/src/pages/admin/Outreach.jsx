@@ -9,6 +9,7 @@ import { api, useApi, PageHead, Card, Stat, Badge, Chips, Segmented, Empty, Erro
  */
 const TABS = [
   ["overview", "Overview"],
+  ["campaigns", "Campaigns"],
   ["queue", "Queue"],
   ["sent", "Sent"],
   ["mailboxes", "Mailboxes"],
@@ -61,15 +62,197 @@ function useRange() {
   return { qs, picker };
 }
 
+/* ───────────── Campaigns ───────────── */
+
+const SOURCES = ["Product Hunt", "Indie Hackers", "BetaList", "Hacker News", "X (Twitter)", "Reddit", "LinkedIn", "Uneed", "Peerlist", "Manual"];
+
+function CampaignPicker({ campaigns, value, onChange, withAll = true }) {
+  const live = (campaigns?.campaigns || []).filter((c) => !c.archived || c._id === value);
+  return (
+    <select value={value} onChange={(e) => onChange(e.target.value)} className="h-9 rounded-lg border border-neutral-300 px-2 text-sm bg-white max-w-[260px]">
+      {withAll && <option value="">All campaigns</option>}
+      {!withAll && <option value="">Pick a campaign…</option>}
+      {live.map((c) => (
+        <option key={c._id} value={c._id}>
+          {c.name}
+          {c.source ? ` · ${c.source}` : ""}
+          {c.archived ? " (archived)" : ""}
+        </option>
+      ))}
+      {withAll && campaigns?.noCampaign && <option value="none">No campaign</option>}
+    </select>
+  );
+}
+
+function CampaignForm({ initial, onSaved, onCancel }) {
+  const [name, setName] = useState(initial?.name || "");
+  const [source, setSource] = useState(initial?.source || "");
+  const [notes, setNotes] = useState(initial?.notes || "");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const save = async () => {
+    setBusy(true);
+    setErr("");
+    try {
+      const r = initial
+        ? await api(`/outreach/campaigns/${initial._id}`, { method: "PATCH", body: { name, source, notes } })
+        : await api("/outreach/campaigns", { method: "POST", body: { name, source, notes } });
+      onSaved(r.campaign);
+    } catch (e) {
+      setErr(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="space-y-3 text-sm">
+      <label className="block">
+        <span className="text-xs font-medium text-neutral-600">Campaign name</span>
+        <input value={name} onChange={(e) => setName(e.target.value)} autoFocus placeholder="Product Hunt · Nov week 4" className={`${input} mt-1`} />
+      </label>
+      <label className="block">
+        <span className="text-xs font-medium text-neutral-600">Where you found these founders (optional)</span>
+        <input value={source} onChange={(e) => setSource(e.target.value)} list="outreach-sources" placeholder="e.g. Product Hunt" className={`${input} mt-1`} />
+        <datalist id="outreach-sources">
+          {SOURCES.map((x) => (
+            <option key={x} value={x} />
+          ))}
+        </datalist>
+        <span className="mt-1 block text-[11px] text-neutral-400">
+          {source.trim()
+            ? `Drafts will open with how you came across them, e.g. "Came across Rankhog on ${source.trim()}…". Leave empty for "Manual" lists you don't want mentioned.`
+            : "If set, drafts mention it in the first line. Empty: the email doesn't say where you found them."}
+        </span>
+      </label>
+      <label className="block">
+        <span className="text-xs font-medium text-neutral-600">Notes (only you see these)</span>
+        <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} className={`${area} mt-1`} />
+      </label>
+      {initial && source !== (initial.source || "") && <p className="text-xs text-amber-700">Drafts already written keep their wording. Use Rewrite to update them.</p>}
+      {err && <p className="text-red-600">{err}</p>}
+      <div className="flex justify-end gap-2">
+        <button onClick={onCancel} className={`${btn} text-neutral-600 hover:bg-neutral-100`}>
+          Cancel
+        </button>
+        <button onClick={save} disabled={busy || !name.trim()} className={dark}>
+          {busy && <Loader2 className="w-4 h-4 animate-spin" />} {initial ? "Save" : "Create campaign"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function CampaignDialog({ open, initial, onClose, onSaved }) {
+  return (
+    <Sheet open={open} onClose={onClose} label="Campaign">
+      <h2 className="text-lg font-semibold tracking-tight pr-8 mb-3">{initial ? `Edit ${initial.name}` : "New campaign"}</h2>
+      {open && <CampaignForm initial={initial} onCancel={onClose} onSaved={onSaved} />}
+    </Sheet>
+  );
+}
+
+function Campaigns({ campaigns, reload, openQueue }) {
+  const [form, setForm] = useState(null); // "new" | campaign
+  const [showArchived, setShowArchived] = useState(false);
+  if (!campaigns) return <div className="h-40 rounded-2xl border border-neutral-200 animate-pulse bg-neutral-50" />;
+  const rows = campaigns.campaigns.filter((c) => showArchived || !c.archived);
+  const archive = async (c) => {
+    await api(`/outreach/campaigns/${c._id}`, { method: "PATCH", body: { archived: !c.archived } });
+    reload();
+  };
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-neutral-500">One campaign per list of founders, so you can see which sources get replies. Totals here are all-time.</p>
+        <button onClick={() => setForm("new")} className={dark}>
+          <Plus className="w-4 h-4" /> New campaign
+        </button>
+      </div>
+      {!rows.length && !campaigns.noCampaign ? (
+        <Empty>No campaigns yet. Create one, then add founders to it from the Queue.</Empty>
+      ) : (
+        <Table head={["Campaign", "Source", "In queue", "Sent", "Replied", "Bounced", "Opted out", ""]}>
+          {rows.map((c) => (
+            <tr key={c._id} className={c.archived ? "opacity-60" : ""}>
+              <td className="px-3 py-2.5">
+                <div className="font-medium">{c.name}</div>
+                <div className="text-xs text-neutral-500">
+                  Created {ago(c.createdAt)}
+                  {c.notes ? ` · ${c.notes}` : ""}
+                </div>
+              </td>
+              <td className="px-3 py-2.5 text-neutral-700">{c.source || <span className="text-neutral-400">Not mentioned</span>}</td>
+              <td className="px-3 py-2.5 tabular-nums">{num(c.stats.inQueue)}</td>
+              <td className="px-3 py-2.5 tabular-nums">
+                {num(c.stats.sent)}
+                {c.stats.followUps ? <span className="text-neutral-400"> +{c.stats.followUps}</span> : null}
+              </td>
+              <td className="px-3 py-2.5 tabular-nums">
+                <b className="text-emerald-700">{num(c.stats.replied)}</b> <span className="text-neutral-400">({pct(c.stats.replyRate)})</span>
+              </td>
+              <td className={`px-3 py-2.5 tabular-nums ${c.stats.bounceRate > 0.03 ? "text-red-600" : ""}`}>
+                {num(c.stats.bounced)} <span className="text-neutral-400">({pct(c.stats.bounceRate)})</span>
+              </td>
+              <td className="px-3 py-2.5 tabular-nums">{num(c.stats.optedOut)}</td>
+              <td className="px-3 py-2.5 whitespace-nowrap text-right">
+                <button onClick={() => openQueue(c._id)} className={`${btn} hover:bg-neutral-100`}>
+                  Open
+                </button>
+                <button onClick={() => setForm(c)} className={`${btn} hover:bg-neutral-100`}>
+                  Edit
+                </button>
+                <button onClick={() => archive(c)} className={`${btn} text-neutral-500 hover:bg-neutral-100`}>
+                  {c.archived ? "Unarchive" : "Archive"}
+                </button>
+              </td>
+            </tr>
+          ))}
+          {campaigns.noCampaign && (
+            <tr>
+              <td className="px-3 py-2.5 text-neutral-500">No campaign (added before campaigns)</td>
+              <td />
+              <td className="px-3 py-2.5 tabular-nums">{num(campaigns.noCampaign.inQueue)}</td>
+              <td className="px-3 py-2.5 tabular-nums">{num(campaigns.noCampaign.sent)}</td>
+              <td className="px-3 py-2.5 tabular-nums">
+                {num(campaigns.noCampaign.replied)} <span className="text-neutral-400">({pct(campaigns.noCampaign.replyRate)})</span>
+              </td>
+              <td className="px-3 py-2.5 tabular-nums">{num(campaigns.noCampaign.bounced)}</td>
+              <td className="px-3 py-2.5 tabular-nums">{num(campaigns.noCampaign.optedOut)}</td>
+              <td />
+            </tr>
+          )}
+        </Table>
+      )}
+      {campaigns.campaigns.some((c) => c.archived) && (
+        <label className="flex items-center gap-2 text-sm text-neutral-600">
+          <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} /> Show archived
+        </label>
+      )}
+      <CampaignDialog
+        open={!!form}
+        initial={form === "new" ? null : form}
+        onClose={() => setForm(null)}
+        onSaved={() => {
+          setForm(null);
+          reload();
+        }}
+      />
+    </div>
+  );
+}
+
 /* ───────────── Overview ───────────── */
 
-function Overview() {
+function Overview({ campaigns, camp, setCamp }) {
   const { qs, picker } = useRange();
-  const { data: d, error, reload } = useApi(`/outreach/stats?${qs}`);
+  const { data: d, error, reload } = useApi(`/outreach/stats?${qs}&campaign=${camp}`);
   const p = d?.pipeline || {};
   return (
     <div className="space-y-5">
-      {picker}
+      <div className="flex flex-wrap items-center gap-3">
+        {picker}
+        <CampaignPicker campaigns={campaigns} value={camp} onChange={setCamp} />
+      </div>
       {error && <ErrorNote message={error} onRetry={reload} />}
       {!d ? (
         <SkCards />
@@ -84,6 +267,25 @@ function Overview() {
           <Card title="Emails per day" sub="First emails and follow-ups, all mailboxes">
             <ColumnChart data={d.perDay} label="Emails per day" />
           </Card>
+          {!camp && d.perCampaign?.length > 0 && (
+            <Card title="Which sources work" sub="Emails sent in these dates, by campaign" flush>
+              <Table head={["Campaign", "Source", "Sent", "Replied", "Reply rate", "Bounced", "Opted out"]}>
+                {d.perCampaign.map((c) => (
+                  <tr key={c._id}>
+                    <td className="px-3 py-2.5 font-medium">{c.name}</td>
+                    <td className="px-3 py-2.5 text-neutral-600">{c.source || "—"}</td>
+                    <td className="px-3 py-2.5 tabular-nums">{num(c.sent)}</td>
+                    <td className="px-3 py-2.5 tabular-nums">{num(c.replied)}</td>
+                    <td className="px-3 py-2.5 tabular-nums font-medium text-emerald-700">{pct(c.replyRate)}</td>
+                    <td className={`px-3 py-2.5 tabular-nums ${c.bounceRate > 0.03 ? "text-red-600" : ""}`}>
+                      {num(c.bounced)} <span className="text-neutral-400">({pct(c.bounceRate)})</span>
+                    </td>
+                    <td className="px-3 py-2.5 tabular-nums">{num(c.optedOut)}</td>
+                  </tr>
+                ))}
+              </Table>
+            </Card>
+          )}
           <Card title="Mailboxes" sub="In the selected dates. Today = last 24 hours against its cap." flush>
             <Table head={["Mailbox", "Sent", "Follow-ups", "Replied", "Bounced", "Opted out", "Today", "Health"]}>
               {d.perMailbox.map((m) => (
@@ -132,7 +334,10 @@ function Overview() {
 
 /* ───────────── Queue ───────────── */
 
-function ImportBox({ onDone }) {
+function ImportBox({ onDone, campaigns, camp, onNewCampaign }) {
+  const specific = camp && camp !== "none" ? camp : "";
+  const [target, setTarget] = useState(specific);
+  useEffect(() => setTarget(specific), [specific]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState(null);
@@ -141,7 +346,7 @@ function ImportBox({ onDone }) {
     setBusy(true);
     setErr("");
     try {
-      const r = await api("/outreach/leads/import", { method: "POST", body: { text } });
+      const r = await api("/outreach/leads/import", { method: "POST", body: { text, campaign: target } });
       setRes(r);
       if (r.added) setText("");
       onDone();
@@ -153,9 +358,20 @@ function ImportBox({ onDone }) {
   };
   return (
     <Card title="Add founders" sub="One per line: website, email. We read each site, then write a draft for you to review.">
+      <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-xs font-medium text-neutral-600">Into campaign</span>
+        <CampaignPicker campaigns={campaigns} value={target} onChange={setTarget} withAll={false} />
+        <button onClick={() => onNewCampaign((c) => setTarget(c._id))} className="text-xs font-medium text-neutral-600 underline underline-offset-2 hover:text-neutral-950">
+          + New campaign
+        </button>
+        {(() => {
+          const c = campaigns?.campaigns?.find((x) => x._id === target);
+          return c ? <span className="text-xs text-neutral-400">{c.source ? `Emails will mention ${c.source}` : "Source not mentioned in emails"}</span> : null;
+        })()}
+      </div>
       <textarea value={text} onChange={(e) => setText(e.target.value)} rows={4} placeholder={"heyclipo.com, founder@heyclipo.com\nhttps://citecheck.ai  anna@citecheck.ai"} className={`${area} font-mono-geist`} />
       <div className="mt-2 flex items-center gap-3">
-        <button onClick={go} disabled={busy || !text.trim()} className={dark}>
+        <button onClick={go} disabled={busy || !text.trim() || !target} className={dark}>
           {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />} Add
         </button>
         {err && <span className="text-sm text-red-600">{err}</span>}
@@ -248,7 +464,7 @@ function TestSend({ lead, mailboxes, onChange }) {
   );
 }
 
-function LeadCard({ lead, onChange, mailboxes = [] }) {
+function LeadCard({ lead, onChange, mailboxes = [], campaignName = "" }) {
   const [open, setOpen] = useState(lead.status === "draft");
   const [subject, setSubject] = useState(lead.subject);
   const [body, setBody] = useState(lead.body);
@@ -289,6 +505,7 @@ function LeadCard({ lead, onChange, mailboxes = [] }) {
           </div>
           <div className="text-xs text-neutral-500 truncate">
             {lead.email} · {lead.domain}
+            {campaignName ? ` · ${campaignName}` : ""}
             {lead.subject ? ` · “${lead.subject}”` : ""}
           </div>
         </div>
@@ -394,8 +611,8 @@ const SPREADS = [
   ["custom", "Custom"],
 ];
 
-function SendDialog({ open, onClose, onDone }) {
-  const { data: pv } = useApi(open ? "/outreach/send-preview" : null);
+function SendDialog({ open, onClose, onDone, camp = "", campName = "" }) {
+  const { data: pv } = useApi(open ? `/outreach/send-preview?campaign=${camp}` : null);
   const [spread, setSpread] = useState("3");
   const [custom, setCustom] = useState("8");
   const [max, setMax] = useState("");
@@ -422,7 +639,7 @@ function SendDialog({ open, onClose, onDone }) {
     setBusy(true);
     setErr("");
     try {
-      setDone(await api("/outreach/send", { method: "POST", body: { spreadHours: hours, maxPerMailbox: maxN ?? undefined } }));
+      setDone(await api("/outreach/send", { method: "POST", body: { spreadHours: hours, maxPerMailbox: maxN ?? undefined, campaign: camp || undefined } }));
       onDone();
     } catch (e) {
       setErr(e.message);
@@ -433,6 +650,7 @@ function SendDialog({ open, onClose, onDone }) {
   return (
     <Sheet open={open} onClose={onClose} label="Send approved emails">
       <h2 className="text-lg font-semibold tracking-tight pr-8">Send approved emails</h2>
+      {campName && <p className="text-sm text-neutral-500">Campaign: {campName}</p>}
       {done ? (
         <div className="mt-3 text-sm text-neutral-700 space-y-2">
           <p>
@@ -498,10 +716,16 @@ function SendDialog({ open, onClose, onDone }) {
   );
 }
 
-function Queue() {
+function Queue({ campaigns, camp, setCamp, reloadCampaigns }) {
   const [group, setGroup] = useState("review");
   const [q, setQ] = useState("");
-  const { data, error, reload } = useApi(`/outreach/leads?group=${group}&q=${encodeURIComponent(q)}`);
+  const { data, error, reload: reloadLeads } = useApi(`/outreach/leads?group=${group}&q=${encodeURIComponent(q)}&campaign=${camp}`);
+  const reload = () => {
+    reloadLeads();
+    reloadCampaigns();
+  };
+  const [newCamp, setNewCamp] = useState(null); // callback after create
+  const campName = campaigns?.campaigns?.find((x) => x._id === camp)?.name || (camp === "none" ? "No campaign" : "");
   const [sendOpen, setSendOpen] = useState(false);
   const [confirm, setConfirm] = useState(null);
   const mbs = useApi("/outreach/mailboxes");
@@ -514,7 +738,11 @@ function Queue() {
   const c = data?.counts || {};
   return (
     <div className="space-y-5">
-      <ImportBox onDone={reload} />
+      <ImportBox onDone={reload} campaigns={campaigns} camp={camp} onNewCampaign={(cb) => setNewCamp(() => cb)} />
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs font-medium text-neutral-600">Showing</span>
+        <CampaignPicker campaigns={campaigns} value={camp} onChange={setCamp} />
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Chips
           options={[["review", "To review"], ["working", "Reading sites"], ["approved", "Approved"], ["scheduled", "Scheduled"], ["problems", "Problems"], ["skipped", "Skipped"]]}
@@ -547,18 +775,28 @@ function Queue() {
       ) : (
         <div className="space-y-2">
           {data.rows.map((l) => (
-            <LeadCard key={l._id + l.status} lead={l} onChange={reload} mailboxes={mbs.data?.mailboxes || []} />
+            <LeadCard key={l._id + l.status} lead={l} onChange={reload} mailboxes={mbs.data?.mailboxes || []} campaignName={camp ? "" : campaigns?.campaigns?.find((x) => x._id === l.campaign)?.name || ""} />
           ))}
         </div>
       )}
-      <SendDialog open={sendOpen} onClose={() => setSendOpen(false)} onDone={reload} />
+      <SendDialog open={sendOpen} onClose={() => setSendOpen(false)} onDone={reload} camp={camp} campName={campName} />
+      <CampaignDialog
+        open={!!newCamp}
+        onClose={() => setNewCamp(null)}
+        onSaved={(c) => {
+          const cb = newCamp;
+          setNewCamp(null);
+          reloadCampaigns();
+          cb?.(c);
+        }}
+      />
       <Confirm
         open={confirm === "approve"}
-        title={`Approve all ${c.review} drafts?`}
+        title={`Approve all ${c.review} drafts${campName ? ` in ${campName}` : ""}?`}
         cta="Approve all"
         onClose={() => setConfirm(null)}
         onConfirm={async () => {
-          await api("/outreach/approve-all", { method: "POST" });
+          await api("/outreach/approve-all", { method: "POST", body: { campaign: camp } });
           reload();
         }}
       >
@@ -582,17 +820,20 @@ function Queue() {
 
 /* ───────────── Sent ───────────── */
 
-function Sent() {
+function Sent({ campaigns, camp, setCamp }) {
   const { qs, picker } = useRange();
   const [status, setStatus] = useState("all");
   const [q, setQ] = useState("");
   const [page, setPage] = useState(0);
   const [open, setOpen] = useState(null);
-  useEffect(() => setPage(0), [qs, status, q]);
-  const { data, error, reload } = useApi(`/outreach/sent?${qs}&status=${status}&q=${encodeURIComponent(q)}&page=${page}`);
+  useEffect(() => setPage(0), [qs, status, q, camp]);
+  const { data, error, reload } = useApi(`/outreach/sent?${qs}&status=${status}&q=${encodeURIComponent(q)}&page=${page}&campaign=${camp}`);
   return (
     <div className="space-y-4">
-      {picker}
+      <div className="flex flex-wrap items-center gap-3">
+        {picker}
+        <CampaignPicker campaigns={campaigns} value={camp} onChange={setCamp} />
+      </div>
       <div className="flex flex-wrap items-center gap-3">
         <Chips options={[["all", "All"], ["sent", "No reply yet"], ["replied", "Replied"], ["bounced", "Bounced"], ["optout", "Opted out"]]} value={status} onChange={setStatus} />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search email, website or subject" className={`${input} max-w-xs`} />
@@ -611,7 +852,10 @@ function Sent() {
                 <tr onClick={() => setOpen(open === l._id ? null : l._id)} className="cursor-pointer hover:bg-neutral-50">
                   <td className="px-3 py-2.5">
                     <div className="font-medium">{l.email}</div>
-                    <div className="text-xs text-neutral-500">{l.research?.name || l.domain}</div>
+                    <div className="text-xs text-neutral-500">
+                      {l.research?.name || l.domain}
+                      {l.campaign?.name ? ` · ${l.campaign.name}` : ""}
+                    </div>
                   </td>
                   <td className="px-3 py-2.5 text-xs text-neutral-600">{l.fromEmail}</td>
                   <td className="px-3 py-2.5 max-w-[240px] truncate">{l.subject}</td>
@@ -915,7 +1159,8 @@ function Settings() {
   const save = async () => {
     setBusy(true);
     try {
-      setF(await api("/outreach/settings", { method: "PUT", body: f }));
+      const { defaults, ...body } = f;
+      setF({ ...(await api("/outreach/settings", { method: "PUT", body })), defaults });
       setSaved(true);
     } finally {
       setBusy(false);
@@ -923,7 +1168,23 @@ function Settings() {
   };
   return (
     <div className="space-y-5">
-      <Card title="How drafts are written" sub="Instructions for the first email. Changes apply to new drafts and Rewrite.">
+      <Card
+        title="How drafts are written"
+        sub="Instructions for the first email. Changes apply to new drafts and Rewrite."
+        action={
+          f.defaults && (f.guidance !== f.defaults.guidance || f.followUpGuidance !== f.defaults.followUpGuidance) ? (
+            <button
+              onClick={() => {
+                setSaved(false);
+                setF({ ...f, guidance: f.defaults.guidance, followUpGuidance: f.defaults.followUpGuidance });
+              }}
+              className="text-xs font-medium text-neutral-600 underline underline-offset-2 hover:text-neutral-950"
+            >
+              Reset to recommended
+            </button>
+          ) : null
+        }
+      >
         <textarea value={f.guidance} onChange={set("guidance")} rows={14} className={`${area} leading-relaxed`} />
       </Card>
       <Card title="Follow-up">
@@ -1007,13 +1268,26 @@ export default function Outreach() {
       sessionStorage.setItem("outreach-tab", tab);
     } catch {}
   }, [tab]);
+  const [camp, setCamp] = useState("");
+  const { data: campaigns, reload: reloadCampaigns } = useApi("/outreach/campaigns");
+  const shared = { campaigns, camp, setCamp };
   return (
     <div className="space-y-5">
       <PageHead title="Outreach" sub="Write to founders from your mailboxes, a few at a time, and track what comes back." />
       <Segmented options={TABS} value={tab} onChange={setTab} />
-      {tab === "overview" && <Overview />}
-      {tab === "queue" && <Queue />}
-      {tab === "sent" && <Sent />}
+      {tab === "overview" && <Overview {...shared} />}
+      {tab === "campaigns" && (
+        <Campaigns
+          campaigns={campaigns}
+          reload={reloadCampaigns}
+          openQueue={(id) => {
+            setCamp(id);
+            setTab("queue");
+          }}
+        />
+      )}
+      {tab === "queue" && <Queue {...shared} reloadCampaigns={reloadCampaigns} />}
+      {tab === "sent" && <Sent {...shared} />}
       {tab === "mailboxes" && <Mailboxes />}
       {tab === "settings" && <Settings />}
     </div>

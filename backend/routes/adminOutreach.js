@@ -5,7 +5,7 @@
 import express from "express";
 import mongoose from "mongoose";
 import { requireAuth } from "./auth.js";
-import { OutreachLead, OutreachMailbox, OutreachOptout, OutreachSettings, outreachSettings } from "../models/Outreach.js";
+import { DEFAULT_FOLLOWUP, DEFAULT_GUIDANCE, OutreachCampaign, OutreachLead, OutreachMailbox, OutreachOptout, OutreachSettings, outreachSettings } from "../models/Outreach.js";
 import { PRESETS, addOptout, capFor, draftLead, importLeads, scheduleApproved, sealPassword, sendLeadNow, sendTestCopy, sentLast24h, testMailbox, warmupCap } from "../services/outreach.js";
 
 const router = express.Router();
@@ -22,6 +22,59 @@ const wrap = (fn) => async (req, res) => {
   }
 };
 const bad = (message) => Object.assign(new Error(message), { status: 400 });
+/** ?campaign=<id> | none | (empty = all) → a filter on leads. */
+const byCampaign = (v) => (isId(v) ? { campaign: new mongoose.Types.ObjectId(String(v)) } : v === "none" ? { campaign: null } : {});
+
+/* ───────────── Campaigns ───────────── */
+
+router.get("/campaigns", wrap(async (req, res) => {
+  const list = await OutreachCampaign.find().sort({ archived: 1, createdAt: -1 }).lean();
+  const agg = await OutreachLead.aggregate([{ $group: { _id: { c: "$campaign", s: "$status" }, n: { $sum: 1 } } }]);
+  const fu = await OutreachLead.aggregate([{ $match: { "followUp.status": "sent" } }, { $group: { _id: "$campaign", n: { $sum: 1 } } }]);
+  const stat = (id) => {
+    const key = String(id);
+    const by = {};
+    for (const a of agg) if (String(a._id.c) === key) by[a._id.s] = a.n;
+    const sent = ["sent", "replied", "bounced", "optout"].reduce((x, k) => x + (by[k] || 0), 0);
+    return {
+      total: Object.values(by).reduce((x, n) => x + n, 0),
+      inQueue: ["new", "researching", "draft", "approved", "scheduled", "sending"].reduce((x, k) => x + (by[k] || 0), 0),
+      sent,
+      followUps: fu.find((f) => String(f._id) === key)?.n || 0,
+      replied: by.replied || 0,
+      bounced: by.bounced || 0,
+      optedOut: by.optout || 0,
+      replyRate: sent ? (by.replied || 0) / sent : 0,
+      bounceRate: sent ? (by.bounced || 0) / sent : 0,
+    };
+  };
+  const rows = list.map((c) => ({ ...c, stats: stat(c._id) }));
+  const none = stat(null);
+  res.json({ campaigns: rows, noCampaign: none.total ? none : null });
+}));
+
+router.post("/campaigns", wrap(async (req, res) => {
+  const name = String(req.body?.name || "").trim().slice(0, 80);
+  if (!name) throw bad("Give the campaign a name.");
+  const c = await OutreachCampaign.create({ name, source: String(req.body?.source || "").trim().slice(0, 80), notes: String(req.body?.notes || "").slice(0, 500), createdBy: req.user.email });
+  res.json({ campaign: c });
+}));
+
+router.patch("/campaigns/:id", wrap(async (req, res) => {
+  if (!isId(req.params.id)) throw bad("Bad id");
+  const b = req.body || {};
+  const set = {};
+  if (b.name !== undefined) {
+    set.name = String(b.name).trim().slice(0, 80);
+    if (!set.name) throw bad("Give the campaign a name.");
+  }
+  if (b.source !== undefined) set.source = String(b.source).trim().slice(0, 80);
+  if (b.notes !== undefined) set.notes = String(b.notes).slice(0, 500);
+  if (b.archived !== undefined) set.archived = !!b.archived;
+  const c = await OutreachCampaign.findByIdAndUpdate(req.params.id, { $set: set }, { new: true }).lean();
+  if (!c) throw bad("Campaign not found");
+  res.json({ campaign: c });
+}));
 
 /* ───────────── Mailboxes ───────────── */
 
@@ -98,7 +151,7 @@ router.delete("/mailboxes/:id", wrap(async (req, res) => {
 
 /* ───────────── Settings ───────────── */
 
-router.get("/settings", wrap(async (req, res) => res.json(await outreachSettings())));
+router.get("/settings", wrap(async (req, res) => res.json({ ...(await outreachSettings()), defaults: { guidance: DEFAULT_GUIDANCE, followUpGuidance: DEFAULT_FOLLOWUP } })));
 router.put("/settings", wrap(async (req, res) => {
   const b = req.body || {};
   const set = {};
@@ -111,7 +164,11 @@ router.put("/settings", wrap(async (req, res) => {
 
 /* ───────────── Leads ───────────── */
 
-router.post("/leads/import", wrap(async (req, res) => res.json(await importLeads(req.body?.text, req.user.email))));
+router.post("/leads/import", wrap(async (req, res) => {
+  const c = isId(req.body?.campaign) ? await OutreachCampaign.findOne({ _id: req.body.campaign, archived: false }).lean() : null;
+  if (!c) throw bad("Pick a campaign first.");
+  res.json(await importLeads(req.body?.text, req.user.email, c._id));
+}));
 
 const GROUPS = {
   working: ["new", "researching"],
@@ -124,13 +181,14 @@ const GROUPS = {
 
 router.get("/leads", wrap(async (req, res) => {
   const group = GROUPS[req.query.group] ? req.query.group : "review";
-  const q = { status: { $in: GROUPS[group] } };
+  const camp = byCampaign(req.query.campaign);
+  const q = { status: { $in: GROUPS[group] }, ...camp };
   const s = String(req.query.q || "").trim().toLowerCase();
   if (s) q.$or = [{ email: { $regex: s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") } }, { domain: { $regex: s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") } }];
   const sort = group === "scheduled" ? { scheduledAt: 1 } : { createdAt: 1 };
   const [rows, counts] = await Promise.all([
     OutreachLead.find(q).sort(sort).limit(300).lean(),
-    OutreachLead.aggregate([{ $group: { _id: "$status", n: { $sum: 1 } } }]),
+    OutreachLead.aggregate([{ $match: camp }, { $group: { _id: "$status", n: { $sum: 1 } } }]),
   ]);
   const by = Object.fromEntries(counts.map((c) => [c._id, c.n]));
   res.json({ rows, counts: Object.fromEntries(Object.entries(GROUPS).map(([g, sts]) => [g, sts.reduce((a, st) => a + (by[st] || 0), 0)])) });
@@ -210,14 +268,14 @@ router.post("/leads/:id/:action", wrap(async (req, res) => {
 }));
 
 router.post("/approve-all", wrap(async (req, res) => {
-  const r = await OutreachLead.updateMany({ status: "draft", subject: { $ne: "" } }, { $set: { status: "approved" } });
+  const r = await OutreachLead.updateMany({ status: "draft", subject: { $ne: "" }, ...byCampaign(req.body?.campaign) }, { $set: { status: "approved" } });
   res.json({ approved: r.modifiedCount });
 }));
 
 /** Preview what a send would do, without scheduling. */
 router.get("/send-preview", wrap(async (req, res) => {
   const mailboxes = await OutreachMailbox.find({ active: true }).lean();
-  const approved = await OutreachLead.countDocuments({ status: "approved" });
+  const approved = await OutreachLead.countDocuments({ status: "approved", ...byCampaign(req.query.campaign) });
   const rooms = [];
   for (const mb of mailboxes) {
     const scheduled = await OutreachLead.countDocuments({ mailbox: mb._id, status: { $in: ["scheduled", "sending"] } });
@@ -227,9 +285,9 @@ router.get("/send-preview", wrap(async (req, res) => {
 }));
 
 router.post("/send", wrap(async (req, res) => {
-  const { spreadHours, maxPerMailbox } = req.body || {};
+  const { spreadHours, maxPerMailbox, campaign } = req.body || {};
   if (!(Number(spreadHours) > 0)) throw bad("Pick how long to spread the emails over.");
-  res.json(await scheduleApproved({ spreadHours, maxPerMailbox }));
+  res.json(await scheduleApproved({ spreadHours, maxPerMailbox, campaign: byCampaign(campaign).campaign }));
 }));
 
 router.post("/unschedule-all", wrap(async (req, res) => {
@@ -249,25 +307,27 @@ function rangeOf(q) {
 
 router.get("/sent", wrap(async (req, res) => {
   const { from, to } = rangeOf(req.query);
-  const q = { sentAt: { $gte: from, $lte: to } };
+  const q = { sentAt: { $gte: from, $lte: to }, ...byCampaign(req.query.campaign) };
   if (req.query.status && req.query.status !== "all") q.status = req.query.status;
   if (isId(req.query.mailbox)) q.mailbox = req.query.mailbox;
   const s = String(req.query.q || "").trim().toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   if (s) q.$or = [{ email: { $regex: s } }, { domain: { $regex: s } }, { subject: { $regex: s, $options: "i" } }];
   const page = Math.max(0, Number(req.query.page) || 0);
-  const [rows, total] = await Promise.all([OutreachLead.find(q).sort({ sentAt: -1 }).skip(page * 50).limit(50).lean(), OutreachLead.countDocuments(q)]);
+  const [rows, total] = await Promise.all([OutreachLead.find(q).sort({ sentAt: -1 }).skip(page * 50).limit(50).populate("campaign", "name source").lean(), OutreachLead.countDocuments(q)]);
   res.json({ rows, total, page, pageSize: 50 });
 }));
 
 router.get("/stats", wrap(async (req, res) => {
   const { from, to } = rangeOf(req.query);
   const inRange = { $gte: from, $lte: to };
-  const [leads, followUps, mailboxes, pipeline, optouts] = await Promise.all([
-    OutreachLead.find({ sentAt: inRange }).select("status sentAt mailbox reply.kind").lean(),
-    OutreachLead.find({ "followUp.sentAt": inRange }).select("followUp.sentAt mailbox").lean(),
+  const camp = byCampaign(req.query.campaign);
+  const [leads, followUps, mailboxes, pipeline, optouts, campaigns] = await Promise.all([
+    OutreachLead.find({ sentAt: inRange, ...camp }).select("status sentAt mailbox campaign reply.kind").lean(),
+    OutreachLead.find({ "followUp.sentAt": inRange, ...camp }).select("followUp.sentAt mailbox").lean(),
     OutreachMailbox.find().lean(),
-    OutreachLead.aggregate([{ $group: { _id: "$status", n: { $sum: 1 } } }]),
+    OutreachLead.aggregate([{ $match: camp }, { $group: { _id: "$status", n: { $sum: 1 } } }]),
     OutreachOptout.countDocuments({ createdAt: inRange }),
+    OutreachCampaign.find().select("name source").lean(),
   ]);
   const count = (fn) => leads.filter(fn).length;
   const sent = leads.length;
@@ -304,7 +364,25 @@ router.get("/stats", wrap(async (req, res) => {
       };
     })
   );
+  // Sources compared: emails sent in these dates, grouped by campaign.
+  const groups = new Map();
+  for (const l of leads) {
+    const k = String(l.campaign || "none");
+    const g = groups.get(k) || { sent: 0, replied: 0, bounced: 0, optedOut: 0 };
+    g.sent++;
+    if (l.status === "replied") g.replied++;
+    if (l.status === "bounced") g.bounced++;
+    if (l.status === "optout") g.optedOut++;
+    groups.set(k, g);
+  }
+  const perCampaign = [...groups.entries()]
+    .map(([k, g]) => {
+      const c = campaigns.find((x) => String(x._id) === k);
+      return { _id: k, name: c?.name || "No campaign", source: c?.source || "", ...g, replyRate: g.sent ? g.replied / g.sent : 0, bounceRate: g.sent ? g.bounced / g.sent : 0 };
+    })
+    .sort((a, b) => b.sent - a.sent);
   res.json({
+    perCampaign,
     range: { from, to },
     totals: {
       sent,

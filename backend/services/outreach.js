@@ -7,11 +7,13 @@
  */
 import dns from "dns/promises";
 import nodemailer from "nodemailer";
-import { OutreachLead, OutreachMailbox, OutreachOptout, outreachSettings } from "../models/Outreach.js";
+import { OutreachCampaign, OutreachLead, OutreachMailbox, OutreachOptout, outreachSettings } from "../models/Outreach.js";
 import Startup from "../models/Startup.js";
 import User from "../models/User.js";
 import { encryptCode, decryptCode } from "./crypto.js";
 import { askJSON, readSite } from "./siteReader.js";
+import Seat from "../models/Seat.js";
+import { hiddenStartupIds } from "./hidden.js";
 
 const HOUR = 3600e3;
 const DAY = 24 * HOUR;
@@ -134,7 +136,7 @@ export async function addOptout(email, reason) {
  * Skips: bad rows, opted out, already contacted (same email or same company), already on SoloSaaS,
  * and domains with no mail server (would bounce).
  */
-export async function importLeads(text, addedBy) {
+export async function importLeads(text, addedBy, campaign = null) {
   const rows = String(text || "")
     .split(/\r?\n/)
     .map((l) => l.trim())
@@ -174,7 +176,7 @@ export async function importLeads(text, addedBy) {
       skip("That email's domain can't receive mail");
       continue;
     }
-    await OutreachLead.create({ website: /^https?:\/\//i.test(site) ? site : `https://${domain}`, domain, email, addedBy });
+    await OutreachLead.create({ website: /^https?:\/\//i.test(site) ? site : `https://${domain}`, domain, email, addedBy, campaign });
     result.added++;
   }
   return result;
@@ -182,16 +184,92 @@ export async function importLeads(text, addedBy) {
 
 /* ───────────── Research + draft ───────────── */
 
-function draftPrompt(lead, settings, senderName) {
+/** Startups with seats founders can claim right now (what an email may honestly point to). */
+async function toolsOnSoloSaaS() {
+  const hidden = await hiddenStartupIds();
+  const ids = await Seat.distinct("startupId", { status: "approved" });
+  const list = await Startup.find({ _id: { $in: ids, $nin: hidden }, status: "active" }).select("name category offers tagline").limit(40).lean();
+  return list.map((s) => ({ name: s.name, category: s.category || "", helpsWith: s.offers || [], what: s.tagline || "" }));
+}
+
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const shuffle = (a) => [...a].sort(() => Math.random() - 0.5);
+
+/**
+ * A random shape for one email, so a batch never shares one template: paragraph count and
+ * sizes, order of points, greeting, opening move, close and subject style all vary.
+ */
+export function emailShape() {
+  const paragraphs = 3 + Math.floor(Math.random() * 4); // 3-6
+  const sizes = Array.from({ length: paragraphs }, () => pick([1, 1, 2, 2, 3]));
+  if (!sizes.includes(1)) sizes[Math.floor(Math.random() * sizes.length)] = 1; // at least one one-liner
+  // Enough sentences to cover every point.
+  while (sizes.reduce((x, n) => x + n, 0) < 6) {
+    const i = Math.floor(Math.random() * sizes.length);
+    if (sizes[i] < 3) sizes[i]++;
+  }
+  const middle = shuffle(["the observation about their product", "the mission", "why it's relevant to them", "how little it takes"]);
+  return {
+    sizes,
+    order: middle,
+    greeting: pick(["Hi {first},", "Hey {first},", "{first},", "Hi {first} —", "no greeting, start directly"]),
+    opening: pick([
+      "open with a short, plain observation about what their product does",
+      "open with a question about their product or their users",
+      "open with the mission in one short line, then connect it to them",
+      "open with a specific detail (a feature, a plan, or who it's for) and why it caught your eye",
+      "open with one sentence on what founders like them usually struggle with, tied to their product",
+      "open with the reason you're writing, in one direct sentence",
+    ]),
+    close: pick([
+      "end with a one-line pointer to solosaas.co",
+      "end with a light question, then a short pointer to solosaas.co",
+      "mention solosaas.co in the second-to-last paragraph and end with a short, friendly line",
+      "end with the pointer to solosaas.co and an offer to answer anything",
+    ]),
+    subject: pick([
+      "their product name plus a few lowercase words",
+      "a short lowercase phrase about the idea, without their name",
+      "a tiny question (3-5 words)",
+      "their product name and 'founders'",
+      "a plain phrase about what they'd get",
+    ]),
+    words: pick([75, 90, 105, 120, 135]),
+  };
+}
+
+function shapeText(sh, firstName) {
+  const greet = sh.greeting.startsWith("no greeting") ? "No greeting: start directly with the first sentence." : `Greeting: "${sh.greeting.replace("{first}", firstName || "there")}"${firstName ? "" : ' (no first name known, so "there" or drop the name)'}.`;
+  return `Shape for THIS email (follow it exactly; it is different for every email):
+- ${sh.sizes.length} paragraphs with these sentence counts, in order: ${sh.sizes.join(", ")}.
+- Order of points in the middle: ${sh.order.join(" → ")}. Merge points into one paragraph where the counts require it.
+- ${greet}
+- Opening move: ${sh.opening}.
+- Close: ${sh.close}.
+- Subject style: ${sh.subject}.
+- Length: about ${sh.words} words.`;
+}
+
+function draftPrompt(lead, settings, senderName, tools = [], source = "", recent = [], shape = emailShape()) {
   const r = lead.research || {};
   const local = lead.email.split("@")[0];
+  const first = /^[a-z]{2,15}$/i.test(local) && !/^(hi|hello|hey|info|team|support|contact|founder|founders|admin|sales|mail|help|office|ceo)$/i.test(local) ? local[0].toUpperCase() + local.slice(1).toLowerCase() : "";
+  const where = source
+    ? `\nWhere we found them: ${source}. Mention it once, naturally, early in the email (not always the very first words), as how you came across their product. Vary how you say it.`
+    : "\nDon't say where we found them.";
+  const avoid = recent.length
+    ? `\nOther emails in this batch already used these subjects and openings. Do NOT reuse their wording, hooks, sentence patterns or phrases like "came across", "I'm trying to", "about 45 seconds" if they appear below. Write this one differently:\n${recent.map((x) => `- "${x.subject}" / "${x.opening}"`).join("\n")}`
+    : "";
   return `${settings.guidance}
+${where}
+
+${shapeText(shape, first)}
+${avoid}
 
 Follow-up instructions:
 ${settings.followUpGuidance}
 
 Write as ${senderName || "the founder of SoloSaaS"}. Do not add a signature, sign-off name, unsubscribe line or address: those are added later.
-If the recipient's first name is obvious from their email address ("${local}"), greet them by it; otherwise start with "Hi there" or no greeting.
 
 Research about their product (only use what is here):
 ${JSON.stringify(
@@ -203,19 +281,41 @@ ${JSON.stringify(
     problem: r.problem,
     audience: r.audience,
     features: r.features,
+    category: r.category,
+    idealCustomers: r.icp,
+    toolCategoriesTheyNeed: r.needs,
+    techStack: r.stack,
+    integrations: r.integrations,
+    hasFreePlan: r.hasFreePlan,
     plans: r.plans,
   },
   null,
   1
 )}
 
+Tools founders offer on SoloSaaS right now (only name these, and only if they fit):
+${tools.length ? JSON.stringify(tools.filter((t) => t.name.toLowerCase() !== String(r.name || "").toLowerCase()), null, 1) : "(none listed yet: don't name any tools)"}
+
 Return JSON only: {"subject": string, "body": string, "followUp": string}. Use \\n for line breaks.`;
 }
 
 export async function draftLead(lead, mailboxName = "") {
-  const settings = await outreachSettings();
-  const out = await askJSON(draftPrompt(lead, settings, mailboxName), "outreach-draft");
+  const [settings, tools, campaign, recentDocs] = await Promise.all([
+    outreachSettings(),
+    toolsOnSoloSaaS(),
+    lead.campaign ? OutreachCampaign.findById(lead.campaign).select("source").lean() : null,
+    // The latest drafts in the same campaign (or overall), so this one doesn't echo them.
+    OutreachLead.find({ _id: { $ne: lead._id }, body: { $ne: "" }, ...(lead.campaign ? { campaign: lead.campaign } : {}) })
+      .sort({ updatedAt: -1 })
+      .limit(8)
+      .select("subject body")
+      .lean(),
+  ]);
+  const recent = recentDocs.map((d) => ({ subject: d.subject, opening: String(d.body).split(/\n+/).filter((l) => l.trim() && !/^(hi|hey|hello)\b/i.test(l.trim())).slice(0, 1).join(" ").slice(0, 160) }));
+  const out = await askJSON(draftPrompt(lead, settings, mailboxName, tools, campaign?.source || "", recent), "outreach-draft");
   if (!out?.subject || !out?.body) throw new Error("Couldn't write a draft. Try again.");
+  // The model sometimes writes literal "\n"; turn those into real line breaks.
+  for (const k of ["subject", "body", "followUp"]) if (typeof out[k] === "string") out[k] = out[k].replace(/\\n/g, "\n");
   return {
     subject: String(out.subject).trim().slice(0, 120),
     body: String(out.body).trim().slice(0, 3000),
@@ -233,6 +333,13 @@ async function researchOne(lead) {
       problem: site.problem,
       audience: site.audience,
       features: (site.features || []).slice(0, 5),
+      category: site.category || "",
+      icp: site.icp || [],
+      needs: site.needs || [],
+      offers: site.offers || [],
+      stack: (site.stack || []).map((t) => t.name).slice(0, 15),
+      integrations: (site.integrations || []).slice(0, 10),
+      hasFreePlan: site.hasFreePlan,
       plans: (site.plans || []).map((p) => ({ name: p.name, monthlyPrice: p.monthlyPrice, currency: p.currency })).slice(0, 5),
       logoUrl: site.logoUrl || "",
     };
@@ -278,11 +385,11 @@ export function randomTimes(n, windowMs, start = Date.now() + 60e3) {
  * Schedule approved emails. Each mailbox takes at most `maxPerMailbox` in this window and never goes
  * past its 24-hour cap (counting what it already sent and has scheduled). The rest stay approved.
  */
-export async function scheduleApproved({ spreadHours, maxPerMailbox, leadIds = null }) {
+export async function scheduleApproved({ spreadHours, maxPerMailbox, leadIds = null, campaign = null }) {
   const windowMs = Math.max(0.25, Math.min(72, Number(spreadHours) || 1)) * HOUR;
   const mailboxes = await OutreachMailbox.find({ active: true }).lean();
   if (!mailboxes.length) throw new Error("Add a mailbox first.");
-  const q = { status: "approved", ...(leadIds?.length ? { _id: { $in: leadIds } } : {}) };
+  const q = { status: "approved", ...(leadIds?.length ? { _id: { $in: leadIds } } : {}), ...(campaign ? { campaign } : {}) };
   const leads = await OutreachLead.find(q).sort({ updatedAt: 1 }).lean();
 
   // How many each mailbox can take now.
