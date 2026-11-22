@@ -131,7 +131,7 @@ mongoose.connect(config.mongoUri).then(() => {
     };
   };
   const sendTick = once(sendDue);
-  const researchTick = once(() => processNewLeads(3));
+  const researchTick = once(() => processNewLeads());
   const replyTick = once(checkReplies);
   cron.schedule("* * * * *", () => {
     sendTick();

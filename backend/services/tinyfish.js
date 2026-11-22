@@ -60,11 +60,25 @@ async function withKey(fn) {
       lastErr = err;
       if (!isRetryableKeyError(err)) throw err;
       const s = statusOf(err);
-      cooldownUntil.set(k.apiKey, Date.now() + (s === 429 ? 60_000 : 60 * 60_000));
+      const retryAfter = Number(err?.headers?.["retry-after"] || err?.response?.headers?.["retry-after"] || 0);
+      const rate = s === 429 || /rate.?limit|too many/i.test(String(err?.message || ""));
+      cooldownUntil.set(k.apiKey, Date.now() + (rate ? Math.min(10 * 60, Math.max(30, retryAfter || 60)) * 1000 : 60 * 60_000));
       console.warn(`[tinyfish] key ${k.label} ${s || "error"}: ${err.message} — trying the next key`);
     }
   }
-  throw lastErr || new Error("All TinyFish keys are cooling down");
+  // Every key is resting (rate limit or quota). Callers that can wait should try again later.
+  // The message can reach founders (sign-up reads their site), so keep it friendly; details go to the log.
+  console.warn(`[tinyfish] all keys resting${lastErr ? `: ${lastErr.message}` : ""}`);
+  throw Object.assign(new Error("We're reading a lot of websites right now. Please try again in a minute."), { code: "KEYS_COOLING" });
+}
+
+/** How many usable keys we have (for sizing parallel work). */
+export async function keyCount() {
+  try {
+    return (await loadPool()).length;
+  } catch {
+    return 0;
+  }
 }
 
 /**
@@ -96,6 +110,7 @@ export async function fetchPages(urls, { format = "markdown", links = false, ima
         console.warn(`[tinyfish] could not fetch ${e.url || "?"}: ${e.error || e.message || JSON.stringify(e)}`);
       }
     } catch (err) {
+      if (err.code === "KEYS_COOLING") throw err; // let the caller retry later instead of treating the site as broken
       console.warn(`[tinyfish] fetch failed for ${batch.join(", ")}: ${err.message}`);
     }
   }

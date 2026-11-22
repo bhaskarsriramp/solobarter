@@ -49,7 +49,7 @@ function vertexUrl() {
   return `https://${host}/v1/projects/${project}/locations/${location}/publishers/google/models/${model}:generateContent`;
 }
 
-export async function askJSON(prompt, label) {
+export async function askJSON(prompt, label, attempt = 0) {
   const t = Date.now();
   try {
     const res = await fetch(vertexUrl(), {
@@ -62,6 +62,11 @@ export async function askJSON(prompt, label) {
       signal: AbortSignal.timeout(90_000),
     });
     const body = await res.json().catch(() => ({}));
+    if ((res.status === 429 || res.status === 503) && attempt < 2) {
+      // Rate limited or busy: wait and try again (10s, then 30s).
+      await new Promise((r) => setTimeout(r, attempt ? 30_000 : 10_000));
+      return askJSON(prompt, label, attempt + 1);
+    }
     if (!res.ok) throw new Error(`${res.status} ${body?.error?.message || ""}`);
     const text = (body?.candidates?.[0]?.content?.parts || []).map((x) => x.text || "").join("").trim()
       .replace(/^```(?:json)?s*|s*```$/g, "");

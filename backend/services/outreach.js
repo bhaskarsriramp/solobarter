@@ -12,6 +12,7 @@ import Startup from "../models/Startup.js";
 import User from "../models/User.js";
 import { encryptCode, decryptCode } from "./crypto.js";
 import { askJSON, readSite } from "./siteReader.js";
+import { keyCount } from "./tinyfish.js";
 import Seat from "../models/Seat.js";
 import { hiddenStartupIds } from "./hidden.js";
 
@@ -375,22 +376,47 @@ async function researchOne(lead) {
     lead.followUp.body = d.followUp;
     lead.status = "draft";
     lead.error = "";
+    lead.retryAfter = null;
   } catch (err) {
-    lead.status = "research_failed";
-    lead.error = String(err.message || err).slice(0, 300);
+    if (err.code === "KEYS_COOLING") {
+      // Not the site's fault: back in line, tried again in a minute or two.
+      lead.status = "new";
+      lead.retryAfter = new Date(Date.now() + 90_000);
+      lead.error = "Waiting: TinyFish limit reached, retrying shortly.";
+    } else {
+      lead.status = "research_failed";
+      lead.error = String(err.message || err).slice(0, 300);
+    }
   }
   await lead.save();
 }
 
 /** Worker: research and draft a few new leads at a time. */
-export async function processNewLeads(limit = 3) {
+/**
+ * Worker: research and draft new leads, several at once. Two sites per TinyFish key, up to 6
+ * (TinyFish allows 150 URLs/min per key; one site is about 5 URLs). Each slot keeps taking the
+ * next lead until the queue is empty or ~50s have passed, so one tick never runs into the next.
+ */
+export async function processNewLeads() {
   const stale = new Date(Date.now() - 15 * 60e3);
   await OutreachLead.updateMany({ status: "researching", updatedAt: { $lt: stale } }, { $set: { status: "new" } });
-  for (let i = 0; i < limit; i++) {
-    const lead = await OutreachLead.findOneAndUpdate({ status: "new" }, { $set: { status: "researching" } }, { sort: { createdAt: 1 }, new: true });
-    if (!lead) break;
-    await researchOne(lead);
-  }
+  const slots = Math.max(1, Math.min(6, (await keyCount()) * 2));
+  const until = Date.now() + 50_000;
+  const next = () =>
+    OutreachLead.findOneAndUpdate(
+      { status: "new", $or: [{ retryAfter: null }, { retryAfter: { $lte: new Date() } }] },
+      { $set: { status: "researching" } },
+      { sort: { createdAt: 1 }, new: true }
+    );
+  await Promise.all(
+    Array.from({ length: slots }, async () => {
+      while (Date.now() < until) {
+        const lead = await next();
+        if (!lead) return;
+        await researchOne(lead);
+      }
+    })
+  );
 }
 
 /* ───────────── Scheduling ───────────── */

@@ -68,6 +68,7 @@ const leadSchema = new Schema(
     },
     error: { type: String, default: "" },
     tries: { type: Number, default: 0 },
+    retryAfter: { type: Date, default: null }, // waiting for TinyFish keys to rest
     addedBy: { type: String, default: "" },
     campaign: { type: Schema.Types.ObjectId, ref: "OutreachCampaign", default: null, index: true },
   },
