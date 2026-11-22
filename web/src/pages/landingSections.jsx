@@ -118,7 +118,7 @@ export function HowItWorks() {
 <article style={{ background: "#ffffff", borderRadius: "26px", padding: "26px 22px 22px", display: "flex", flexDirection: "column", boxShadow: "0 1px 2px rgba(0,0,0,0.04)" }}>
 <div className="mono" style={{ display: "flex", alignItems: "center", gap: "10px", fontSize: "13px", letterSpacing: "0.12em", color: "#404040" }}><span style={{ width: "14px", height: "14px", borderRadius: "3px", background: "#10b981" }}></span>REVIEW</div>
 <h3 style={{ margin: "18px 0 0", fontSize: "26px", lineHeight: "1.15", letterSpacing: "-0.02em", fontWeight: "600" }}>We verify every code by hand</h3>
-<p style={{ margin: "10px 0 0", fontSize: "15.5px", lineHeight: "1.6", color: "#525252" }}>Checked in your billing tool, never redeemed. Usually live within 4 hours.</p>
+<p style={{ margin: "10px 0 0", fontSize: "15.5px", lineHeight: "1.6", color: "#525252" }}>We check every code by hand, without redeeming it. No Stripe or billing access needed. Usually live within 4 hours.</p>
 <div className="scene" style={{ marginTop: "22px" }}>
 <div className="scene-bg bg-b" aria-hidden="true"></div>
 <div aria-hidden="true" style={{ position: "relative" }}>

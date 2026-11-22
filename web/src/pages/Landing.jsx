@@ -77,6 +77,9 @@ function FounderPost({ post }) {
   );
 }
 
+/** Turn back on once real founders' quotes replace the samples above. */
+const SHOW_VOICES = false;
+
 function FounderVoices() {
   return (
     <section id="founder-voices" aria-labelledby="voices-title" className="gutter border-t border-neutral-200 bg-neutral-50 py-16 sm:py-24">
@@ -174,7 +177,11 @@ const FAQS = [
   },
   {
     q: "Can I cash out credits? What does it cost?",
-    a: "Credits only buy tools on SoloSaaS; they can't be turned into cash. Offering seats and claiming tools are both free right now.",
+    a: "Credits only buy tools on SoloSaaS; they can't be turned into cash. Listing seats is always free. Your first claim is free too. After that, each claim has a 10% fee, or get Lifetime once and skip fees.",
+  },
+  {
+    q: "My tool costs me money per user (AI, API calls). Is this worth it?",
+    a: "You decide how many seats and for how long. One seat for one month is enough to start. You can also claim before anyone claims yours, down to −$200. Your seats pause once you've earned $300 of credits, so you never give away more than you can spend.",
   },
   {
     q: "Why do I need an email at my startup's domain?",
@@ -383,7 +390,8 @@ export default function Landing() {
       <SeeInAction />
       <CreditsSection />
       <TrustSection />
-      <FounderVoices />
+      {/* Founder voices hidden until there are real quotes (the sample "@demo_" posts read as "nobody uses this yet"). */}
+      {SHOW_VOICES && <FounderVoices />}
       <ProductPreview />
 
       {/* ── FAQ ── */}
