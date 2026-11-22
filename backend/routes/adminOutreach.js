@@ -6,7 +6,7 @@ import express from "express";
 import mongoose from "mongoose";
 import { requireAuth } from "./auth.js";
 import { OutreachLead, OutreachMailbox, OutreachOptout, OutreachSettings, outreachSettings } from "../models/Outreach.js";
-import { PRESETS, addOptout, capFor, draftLead, importLeads, scheduleApproved, sealPassword, sentLast24h, testMailbox, warmupCap } from "../services/outreach.js";
+import { PRESETS, addOptout, capFor, draftLead, importLeads, scheduleApproved, sealPassword, sendLeadNow, sendTestCopy, sentLast24h, testMailbox, warmupCap } from "../services/outreach.js";
 
 const router = express.Router();
 router.use(requireAuth, (req, res, next) => (req.user?.role === "admin" ? next() : res.status(403).json({ error: "Admin access required" })));
@@ -158,6 +158,29 @@ const MOVES = {
   retry: { from: ["research_failed"], set: { status: "new", error: "" } },
   resend: { from: ["failed"], set: { status: "approved", error: "", tries: 0 } },
 };
+
+/* Testing helpers: a copy to any address (lead unchanged), or send to the founder right now. */
+router.post("/leads/:id/test", wrap(async (req, res) => {
+  const to = String(req.body?.to || "").trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(to)) throw bad("Enter the address to send the test to.");
+  const lead = isId(req.params.id) && (await OutreachLead.findById(req.params.id).lean());
+  if (!lead?.subject) throw bad("There's no draft to send yet.");
+  const mb = isId(req.body?.mailboxId) ? await OutreachMailbox.findById(req.body.mailboxId).lean() : await OutreachMailbox.findOne({ active: true }).lean();
+  if (!mb) throw bad("Add a mailbox first.");
+  try {
+    await sendTestCopy(lead, mb, to);
+  } catch (err) {
+    throw bad(`Couldn't send: ${err.message}`);
+  }
+  res.json({ ok: true, from: mb.email });
+}));
+
+router.post("/leads/:id/send-now", wrap(async (req, res) => {
+  if (!isId(req.params.id) || !isId(req.body?.mailboxId)) throw bad("Pick a mailbox.");
+  const lead = await sendLeadNow(req.params.id, req.body.mailboxId);
+  if (lead.status !== "sent") throw bad(lead.error ? `Couldn't send: ${lead.error}` : "Couldn't send it. Check the mailbox.");
+  res.json({ lead });
+}));
 
 router.post("/leads/:id/:action", wrap(async (req, res) => {
   const { id, action } = req.params;

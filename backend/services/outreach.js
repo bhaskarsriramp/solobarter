@@ -346,6 +346,29 @@ async function mailboxFailed(mb, err) {
   return { msg, auth };
 }
 
+/** Testing: send this lead's email exactly as it would go out, to another address. The lead doesn't change. */
+export async function sendTestCopy(lead, mb, to) {
+  const settings = await outreachSettings();
+  await deliver(mb, { to, subject: lead.subject, text: fullBody(lead.body, settings, mb) });
+}
+
+/**
+ * Send one lead to the founder right now from the given mailbox (skips the spread window).
+ * Goes through the normal sender, so opt-outs, follow-up scheduling and errors behave the same.
+ */
+export async function sendLeadNow(leadId, mailboxId) {
+  const mb = await OutreachMailbox.findOne({ _id: mailboxId, active: true }).lean();
+  if (!mb) throw Object.assign(new Error("Pick an active mailbox."), { status: 400 });
+  const due = new Date(Date.now() - 1000);
+  const r = await OutreachLead.updateOne(
+    { _id: leadId, status: { $in: ["draft", "approved", "scheduled"] }, subject: { $ne: "" } },
+    { $set: { status: "scheduled", mailbox: mb._id, fromEmail: mb.email, scheduledAt: due } }
+  );
+  if (!r.matchedCount) throw Object.assign(new Error("This email can't be sent now."), { status: 400 });
+  await sendDue();
+  return OutreachLead.findById(leadId).lean();
+}
+
 /** Worker: send first emails and follow-ups that are due. */
 export async function sendDue() {
   const settings = await outreachSettings();

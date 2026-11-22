@@ -179,7 +179,76 @@ function ImportBox({ onDone }) {
   );
 }
 
-function LeadCard({ lead, onChange }) {
+/** Testing: send a copy to yourself, or send to the founder right away. */
+function TestSend({ lead, mailboxes, onChange }) {
+  const active = mailboxes.filter((m) => m.active);
+  const [to, setTo] = useState(() => {
+    try {
+      return localStorage.getItem("outreach-test-to") || "";
+    } catch {
+      return "";
+    }
+  });
+  const [mb, setMb] = useState(active[0]?._id || "");
+  const [busy, setBusy] = useState("");
+  const [msg, setMsg] = useState(null);
+  const [confirm, setConfirm] = useState(false);
+  useEffect(() => {
+    if (!mb && active[0]) setMb(active[0]._id);
+  }, [active, mb]);
+  if (!active.length) return null;
+  const test = async () => {
+    setBusy("test");
+    setMsg(null);
+    try {
+      localStorage.setItem("outreach-test-to", to.trim());
+    } catch {}
+    try {
+      const r = await api(`/outreach/leads/${lead._id}/test`, { method: "POST", body: { to, mailboxId: mb } });
+      setMsg({ ok: true, text: `Test sent to ${to.trim()} from ${r.from}. The founder got nothing.` });
+    } catch (e) {
+      setMsg({ ok: false, text: e.message });
+    } finally {
+      setBusy("");
+    }
+  };
+  return (
+    <div className="rounded-xl border border-dashed border-neutral-300 p-3 space-y-2">
+      <div className="text-xs font-medium text-neutral-600">Testing</div>
+      <div className="flex flex-wrap items-center gap-2">
+        <select value={mb} onChange={(e) => setMb(e.target.value)} className="h-9 rounded-lg border border-neutral-300 px-2 text-sm bg-white">
+          {active.map((m) => (
+            <option key={m._id} value={m._id}>
+              From {m.email}
+            </option>
+          ))}
+        </select>
+        <input value={to} onChange={(e) => setTo(e.target.value)} placeholder="you@yourmail.com" className="h-9 w-56 rounded-lg border border-neutral-300 px-3 text-sm" />
+        <button onClick={test} disabled={!!busy || !to.trim()} className={ghost}>
+          {busy === "test" && <Loader2 className="w-4 h-4 animate-spin" />} Send test to me
+        </button>
+        <button onClick={() => setConfirm(true)} disabled={!!busy} className={ghost}>
+          <Send className="w-3.5 h-3.5" /> Send to founder now
+        </button>
+      </div>
+      {msg && <p className={`text-xs ${msg.ok ? "text-emerald-700" : "text-red-600"}`}>{msg.text}</p>}
+      <Confirm
+        open={confirm}
+        title={`Send to ${lead.email} now?`}
+        cta="Send now"
+        onClose={() => setConfirm(false)}
+        onConfirm={async () => {
+          await api(`/outreach/leads/${lead._id}/send-now`, { method: "POST", body: { mailboxId: mb } });
+          onChange();
+        }}
+      >
+        This goes to the real founder straight away from {active.find((m) => m._id === mb)?.email}, skipping the send window. It counts toward that mailbox's daily cap and shows in Sent.
+      </Confirm>
+    </div>
+  );
+}
+
+function LeadCard({ lead, onChange, mailboxes = [] }) {
   const [open, setOpen] = useState(lead.status === "draft");
   const [subject, setSubject] = useState(lead.subject);
   const [body, setBody] = useState(lead.body);
@@ -253,6 +322,7 @@ function LeadCard({ lead, onChange }) {
               </div>
             </>
           )}
+          {editable && lead.subject && <TestSend lead={lead} mailboxes={mailboxes} onChange={onChange} />}
           {err && <p className="text-sm text-red-600">{err}</p>}
           <div className="flex flex-wrap gap-2">
             {lead.status === "draft" && (
@@ -434,6 +504,7 @@ function Queue() {
   const { data, error, reload } = useApi(`/outreach/leads?group=${group}&q=${encodeURIComponent(q)}`);
   const [sendOpen, setSendOpen] = useState(false);
   const [confirm, setConfirm] = useState(null);
+  const mbs = useApi("/outreach/mailboxes");
   // Keep the "Reading sites" list fresh while it works.
   useEffect(() => {
     if (!data?.counts?.working) return undefined;
@@ -476,7 +547,7 @@ function Queue() {
       ) : (
         <div className="space-y-2">
           {data.rows.map((l) => (
-            <LeadCard key={l._id + l.status} lead={l} onChange={reload} />
+            <LeadCard key={l._id + l.status} lead={l} onChange={reload} mailboxes={mbs.data?.mailboxes || []} />
           ))}
         </div>
       )}
