@@ -652,7 +652,11 @@ export default function Matches({ startup, pool }) {
   const myNeeds = useMemo(() => [...new Set([...(startup?.chosenNeeds || []), ...(startup?.needs || [])])], [startup]);
 
   // Best match first (the score is used for order only, never shown).
-  const sorted = useMemo(() => [...matches].sort((a, b) => (b.score || 0) - (a.score || 0)), [matches]);
+  // Already claimed go last; otherwise best match first.
+  const sorted = useMemo(
+    () => [...matches].sort((a, b) => Number(!!a.partner.pool?.claimed) - Number(!!b.partner.pool?.claimed) || (b.score || 0) - (a.score || 0)),
+    [matches]
+  );
   const shown = useMemo(() => (filter === "All" ? sorted : sorted.filter((m) => (m.partner.offers || []).includes(filter))), [sorted, filter]);
   const filters = ["All", ...myNeeds.filter((n) => matches.some((m) => (m.partner.offers || []).includes(n)))];
   const canTrade = !!startup?.verified;

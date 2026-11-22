@@ -81,11 +81,13 @@ async function withPool(cards, viewer, { comingSoon = false } = {}) {
     out.push(c);
   }
   // Claimable first, "coming soon" next, already claimed last (stable, so each list keeps its own order otherwise).
-  const late = (c) => (c.partner.pool?.claimed ? 2 : Number(c._soon ?? c.partner.pool.seatsLeft === 0));
   out.sort((a, b) => late(a) - late(b));
   for (const c of out) delete c._soon;
   return out;
 }
+
+/** Claimable first (0), "coming soon" next (1), already claimed last (2). */
+const late = (c) => (c.partner.pool?.claimed ? 2 : Number(c._soon ?? c.partner.pool?.seatsLeft === 0));
 
 /** Who is browsing: can they see seat details yet? */
 async function viewerOf(startupId) {
@@ -261,7 +263,9 @@ router.get("/discover", requireAuth, async (req, res) => {
       .lean();
 
     const cards = await withPool(list.map((s) => discoverCard(me, s)), await viewerOf(me._id), { comingSoon: true });
-    return res.json({ recent: cards.slice(0, 24), all: [...cards].sort((a, b) => a.partner.name.localeCompare(b.partner.name)) });
+    // Browse all: A to Z within each group, so claimed startups still come after the ones you can claim.
+    const all = [...cards].sort((a, b) => late(a) - late(b) || a.partner.name.localeCompare(b.partner.name));
+    return res.json({ recent: cards.slice(0, 24), all });
   } catch (err) {
     console.error("[matches] /discover error:", err);
     return res.status(500).json({ error: "Failed to load startups" });
