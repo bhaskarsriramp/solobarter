@@ -1,8 +1,8 @@
 import { createPortal } from "react-dom";
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowRight, Check, Clock, Coins, Layers, Loader2, Sparkles, X } from "lucide-react";
-import { StartupLogo } from "./trade";
+import { ArrowRight, Check, Clock, Coins, Layers, Loader2, ShieldAlert, Sparkles, X } from "lucide-react";
+import { StartupLogo, timeLeft } from "./trade";
 import { Sk, SkRegion } from "./Skeleton";
 import { countryHint, money, pay } from "./pay";
 
@@ -191,6 +191,69 @@ export function ClaimDialog({ partner, offer: chosen, pool, onClose }) {
     );
   }
 
+  // Claiming paused: someone reported a code or seat this founder gave, or SoloSaaS put a hold on.
+  if (data?.blocked) {
+    const b = data.blocked;
+    const go = (path) => {
+      onClose();
+      navigate(path);
+    };
+    return (
+      <Sheet open onClose={onClose} label="Claiming is paused" full>
+        <div className="w-11 h-11 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
+          <ShieldAlert className="w-5 h-5" />
+        </div>
+        {b.kind === "hold" ? (
+          <>
+            <h2 className="mt-4 text-xl font-semibold tracking-tight">Claiming is paused on your account</h2>
+            <p className="mt-2 text-[15px] leading-relaxed text-neutral-600">
+              {b.reason || "A code or seat you gave wasn't fixed in time."} Until this is sorted out, you can't claim {partner.name} or any other tool. Your seats stay live.
+            </p>
+            <p className="mt-3 text-[15px] leading-relaxed text-neutral-600">Write to us and we'll look at it with you. Once it's resolved, claiming opens again.</p>
+            <button
+              onClick={() => go("/contact")}
+              className="mt-6 w-full h-11 rounded-lg bg-neutral-950 text-white text-sm font-medium hover:bg-neutral-800 inline-flex items-center justify-center gap-2"
+            >
+              Contact SoloSaaS <ArrowRight className="w-4 h-4" />
+            </button>
+          </>
+        ) : (
+          <>
+            <h2 className="mt-4 text-xl font-semibold tracking-tight">Fix your reported {b.claims.length === 1 ? "code" : "codes"} first</h2>
+            <p className="mt-2 text-[15px] leading-relaxed text-neutral-600">
+              {b.claims.length === 1 ? "A founder who claimed one of your seats says it doesn't work." : `${b.claims.length} founders who claimed your seats say they don't work.`} Claiming is paused
+              while this is being resolved. Send a working code or restore their access, and you can claim {partner.name} straight away.
+            </p>
+            <ul className="mt-5 divide-y divide-neutral-100 rounded-xl border border-neutral-200">
+              {b.claims.map((c) => (
+                <li key={c._id} className="flex items-center gap-3 px-4 py-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-medium truncate">
+                      {c.claimer} · {c.plan} · {c.months} {c.months === 1 ? "month" : "months"}
+                    </div>
+                    <div className="text-xs text-neutral-500">
+                      {c.what === "code" ? "Code reported" : "Seat reported as stopped working"}
+                      {c.fixBy ? ` · ${timeLeft(c.fixBy)} left to fix` : " · SoloSaaS is reviewing"}
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => go(`/claims/${c._id}`)}
+                    className="h-9 px-3.5 rounded-lg bg-neutral-950 text-white text-sm font-medium hover:bg-neutral-800 shrink-0"
+                  >
+                    Fix it
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-4 text-xs leading-relaxed text-neutral-500">
+              If it isn't fixed in time, the founder gets their credits back and claiming stays paused until SoloSaaS reviews your account.
+            </p>
+          </>
+        )}
+      </Sheet>
+    );
+  }
+
   const offers = data?.offers || [];
   const offer = offers[pick];
   const balance = data?.me?.balanceCents ?? pool?.balanceCents ?? 0;
@@ -224,6 +287,8 @@ export function ClaimDialog({ partner, offer: chosen, pool, onClose }) {
       const d = await res.json().catch(() => ({}));
       if (!res.ok) {
         if (d.claimId) return navigate(`/claims/${d.claimId}`);
+        // Paused while one of their own codes is reported (or held by SoloSaaS): show why instead.
+        if (d.code === "claims_blocked") return setData((cur) => ({ ...(cur || {}), blocked: d.blocked }));
         // The fee changed since the dialog opened (e.g. the monthly limit was reached): show the new price.
         if (d.code === "fee") reload();
         throw new Error(d.error || "Couldn't claim this seat.");

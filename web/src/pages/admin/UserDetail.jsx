@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Ban, Circle, Clock, Crown, ExternalLink, Globe, LogOut, Monitor, Pause, Play, Smartphone, Trash2, Wallet, ShieldCheck, Loader2 } from "lucide-react";
+import { ArrowLeft, Ban, Circle, Clock, Crown, ExternalLink, Globe, LogOut, Monitor, Pause, Play, Smartphone, Trash2, Wallet, ShieldCheck, Loader2, Hand } from "lucide-react";
 import { StartupLogo } from "../../components/trade";
 import { Sheet } from "../../components/pool";
 import { Sk, SkRow } from "../../components/Skeleton";
@@ -44,6 +44,7 @@ export default function UserDetail() {
   const s = info.data?.startup;
   const st = info.data?.stats;
 
+  const [holdReason, setHoldReason] = useState("");
   const act = async (action, body = {}) => {
     const r = await api(`/users/${id}/action`, { method: "POST", body: { action, ...body } });
     if (r.deleted) {
@@ -102,6 +103,7 @@ export default function UserDetail() {
                   {u.status === "banned" ? <Badge tone="bad">Banned</Badge> : u.verified ? <Badge tone="ok">Verified</Badge> : <Badge tone="warn">Not verified</Badge>}
                   {s?.lifetimeAt && <Badge tone="info">Lifetime{s.lifetimeBy === "admin" ? " (granted)" : ""}</Badge>}
                   {s && s.status !== "active" && <Badge tone="warn">Startup {s.status}</Badge>}
+                  {s?.claimBlock && <Badge tone="bad">{s.claimBlock.kind === "hold" ? "Claims paused" : "Claims paused: open report"}</Badge>}
                 </div>
                 {s && (
                   <div className="mt-1 text-sm text-neutral-600">
@@ -164,6 +166,28 @@ export default function UserDetail() {
       {u && (
         <Card title="Controls" sub={u.role === "admin" ? "Admin accounts can't be banned or deleted here." : "Every action is recorded in this founder's timeline with your email."}>
           {notice && <p className="mb-3 text-sm text-emerald-700">{notice}</p>}
+          {s?.claimBlock && (
+            <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
+              {s.claimBlock.kind === "hold" ? (
+                <>
+                  <b>Claiming is paused</b>
+                  {s.claimHold?.by ? ` (by ${s.claimHold.by}, ${ago(s.claimHold.at)})` : ""}: {s.claimBlock.reason || "no reason given"}. Only you can lift it.
+                </>
+              ) : (
+                <>
+                  <b>Claiming is paused until their reported {s.claimBlock.claims.length === 1 ? "code is" : "codes are"} fixed.</b> This lifts by itself when they send a working code
+                  or restore access:
+                  <ul className="mt-1.5 space-y-0.5">
+                    {s.claimBlock.claims.map((c) => (
+                      <li key={c._id}>
+                        · {c.claimer} reported their {c.what} ({c.plan} · {c.months} mo){c.fixBy ? `, fix by ${dateTime(c.fixBy)}` : ", waiting for you in Seat reports"}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </div>
+          )}
           <div className="flex flex-wrap gap-2">
             <Ctl icon={LogOut} onClick={() => setDialog("signout")}>Sign out everywhere</Ctl>
             {u.role !== "admin" &&
@@ -175,6 +199,13 @@ export default function UserDetail() {
             {s && (s.status === "paused" ? <Ctl icon={Play} onClick={() => setDialog("activate")}>Activate startup</Ctl> : s.status === "active" ? <Ctl icon={Pause} onClick={() => setDialog("pause")}>Pause startup</Ctl> : null)}
             {s && (s.lifetimeAt ? <Ctl icon={Crown} onClick={() => setDialog("revoke_lifetime")}>Remove Lifetime</Ctl> : <Ctl icon={Crown} onClick={() => setDialog("grant_lifetime")}>Grant Lifetime</Ctl>)}
             {s && <Ctl icon={Wallet} onClick={() => setDialog("adjust")}>Adjust credits</Ctl>}
+            {s &&
+              u.role !== "admin" &&
+              (s.claimHold ? (
+                <Ctl icon={Hand} onClick={() => setDialog("lift_claims_hold")}>Lift claim pause</Ctl>
+              ) : (
+                <Ctl icon={Hand} tone="bad" onClick={() => setDialog("hold_claims")}>Pause claiming</Ctl>
+              ))}
             {u.role !== "admin" && (
               <Ctl icon={Trash2} tone="bad" onClick={() => setDialog("delete")}>
                 Delete account
@@ -250,6 +281,19 @@ export default function UserDetail() {
           </Confirm>
           <Confirm open={dialog === "activate"} title={`Activate ${s?.name}?`} cta="Activate" onClose={() => setDialog(null)} onConfirm={() => act("activate")}>
             The startup shows on SoloSaaS again and can claim.
+          </Confirm>
+          <Confirm open={dialog === "hold_claims"} title={`Pause claiming for ${s?.name}?`} cta="Pause claiming" danger onClose={() => setDialog(null)} onConfirm={() => act("hold_claims", { reason: holdReason })}>
+            They can still sign in, offer seats and be claimed, but Claim now shows them why they can't claim, with this reason. It stays until you lift it.
+            <textarea
+              value={holdReason}
+              onChange={(e) => setHoldReason(e.target.value)}
+              rows={3}
+              placeholder="Reason they'll see, e.g. A code you gave didn't work. Email us to sort it out."
+              className="mt-3 w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm text-neutral-950 focus:outline-none focus:border-neutral-950"
+            />
+          </Confirm>
+          <Confirm open={dialog === "lift_claims_hold"} title={`Lift the claim pause on ${s?.name}?`} cta="Lift pause" onClose={() => setDialog(null)} onConfirm={() => act("lift_claims_hold")}>
+            {s?.name} can claim again straight away{s?.claimBlock?.kind === "reported" ? ", once their open reports are fixed" : ""}. Reason it was paused: {s?.claimHold?.reason || "none given"}.
           </Confirm>
           <Confirm open={dialog === "grant_lifetime"} title="Grant Lifetime?" cta="Grant" onClose={() => setDialog(null)} onConfirm={() => act("grant_lifetime")}>
             {s?.name} gets Lifetime without paying: no claim fees, up to 10 claims a month. It doesn't use up one of the 100 paid deals.

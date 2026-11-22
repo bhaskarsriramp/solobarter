@@ -10,7 +10,7 @@ import { encryptCode, decryptCode } from "../services/crypto.js";
 import { swapPlans } from "../services/plans.js";
 import { getWalletBalance, recordLedgerTxn } from "../services/fees.js";
 import { addCredit, creditBalance, enrollment, isPaused, offersFor, poolSummary, seatValueCents } from "../services/credits.js";
-import { CURE_HOURS, REPORT_HOURS, LAPSE_RESTORE_HOURS, canReportLapse, hoursFromNow, lapseRefundCents, settleClaim, termEndsAt, unusedMonths } from "../services/claims.js";
+import { CURE_HOURS, REPORT_HOURS, LAPSE_RESTORE_HOURS, canReportLapse, claimBlock, hoursFromNow, lapseRefundCents, settleClaim, termEndsAt, unusedMonths } from "../services/claims.js";
 import { notifyCodeReplaced, notifyCodeReported, notifyLapseReported, notifyLapseRestored, notifySeatClaimed } from "../services/poolEmails.js";
 import { logEvent } from "../models/UserEvent.js";
 import { isHiddenStartup } from "../services/hidden.js";
@@ -260,7 +260,7 @@ router.get("/offers/:startupId", async (req, res) => {
     if (!giver || (await isHiddenStartup(giver._id))) return res.status(404).json({ error: "Startup not found." });
     const me = req.startup;
     const currency = currencyFor(detectCountry(req, req.query.country_hint));
-    const [offers, giverBalance, summary, first, usage, walletCents, lifetime] = await Promise.all([
+    const [offers, giverBalance, summary, first, usage, walletCents, lifetime, blocked] = await Promise.all([
       offersFor([giver._id]),
       creditBalance(giver._id),
       poolSummary(me._id),
@@ -268,6 +268,7 @@ router.get("/offers/:startupId", async (req, res) => {
       lifetimeUsage(me),
       getWalletBalance(me._id),
       lifetimeOffer(currency),
+      claimBlock(me._id),
     ]);
     const paused = isPaused(giverBalance);
     const list = paused ? [] : offers.get(String(giver._id))?.offers || [];
@@ -284,6 +285,7 @@ router.get("/offers/:startupId", async (req, res) => {
       offers: priced,
       me: summary,
       billing: { on, currency, first, walletCents, usage, lifetime: on ? lifetime : null },
+      blocked,
     });
   } catch (err) {
     return res.status(500).json({ error: "Failed to load offers" });
@@ -313,6 +315,21 @@ export async function claimSeat(me, { giverId, planName, months: rawMonths }, { 
         body: {
           error: enroll.pending ? "Your seats are being reviewed. You can claim as soon as one is approved." : "Offer at least one seat of your product before claiming.",
           code: "not_enrolled",
+        },
+      };
+    }
+
+    const blocked = await claimBlock(me._id);
+    if (blocked) {
+      return {
+        status: 423,
+        body: {
+          error:
+            blocked.kind === "hold"
+              ? "Claiming is paused on your account. Contact SoloSaaS to sort it out."
+              : "One of your codes was reported as not working. Fix it first, then you can claim again.",
+          code: "claims_blocked",
+          blocked,
         },
       };
     }

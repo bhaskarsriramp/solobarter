@@ -13,6 +13,7 @@ const FILTERS = [
   ["no_startup", "No startup"],
   ["paying", "Paid"],
   ["lifetime", "Lifetime"],
+  ["held", "Claims paused"],
   ["inactive", "Inactive 14d+"],
   ["banned", "Banned"],
 ];
@@ -86,6 +87,7 @@ export default function Users() {
                     {u.role === "admin" && <Badge tone="dark">Admin</Badge>}
                     {u.status === "banned" ? <Badge tone="bad">Banned</Badge> : u.verified ? <Badge tone="ok">Verified</Badge> : <Badge tone="warn">Not verified</Badge>}
                     {u.startup?.lifetime && <Badge tone="info">Lifetime</Badge>}
+                    {u.startup?.held && <Badge tone="bad">Claims paused</Badge>}
                   </div>
                 </td>
                 <td className="px-3 py-3">

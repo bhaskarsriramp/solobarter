@@ -62,10 +62,51 @@ export async function refundClaim(claimId, by = "system") {
   }
   await Seat.updateOne({ _id: claim.seat }, { $set: { status: "rejected", rejectReason: "Reported as not working" } });
   await Startup.updateOne({ _id: claim.giver }, { $inc: { "stats.reported": 1 } });
+  await holdClaims(claim.giver, "A code you gave didn't work and no working code was sent in time.", { by, claimId: claim._id });
 
   const claimer = await Startup.findById(claim.claimer).lean();
   if (claimer && giver) notifyRefunded(claim, claimer, giver);
   return claim;
+}
+
+/* ───────────── Claiming paused for founders with unresolved reports ───────────── */
+
+/**
+ * Why this founder can't claim right now, or null if they can.
+ *  - "reported": someone reported a code or seat they gave, and it's inside its fix window.
+ *    Lifts by itself once they send a working code / restore access (or the window ends).
+ *  - "hold": a report was never fixed, or SoloSaaS paused them. Only an admin lifts it.
+ */
+export async function claimBlock(startupId) {
+  const [me, open] = await Promise.all([
+    Startup.findById(startupId).select("claimHold").lean(),
+    Claim.find({ giver: startupId, $or: [{ state: "disputed" }, { state: "done", "lapse.status": "open" }] })
+      .populate("claimer", "name")
+      .select("claimer state plan months cureBy lapse")
+      .sort({ updatedAt: -1 })
+      .limit(10)
+      .lean(),
+  ]);
+  if (me?.claimHold?.on) return { kind: "hold", reason: me.claimHold.reason || "", at: me.claimHold.at };
+  if (open.length) {
+    return {
+      kind: "reported",
+      claims: open.map((c) => ({
+        _id: c._id,
+        claimer: c.claimer?.name || "A founder",
+        what: c.state === "disputed" ? "code" : "seat",
+        plan: c.plan?.name || "",
+        months: c.months,
+        fixBy: c.state === "disputed" ? c.cureBy : c.lapse?.restoreBy || null,
+      })),
+    };
+  }
+  return null;
+}
+
+/** Pause claiming for a founder whose reported code or seat was never fixed. Admins lift it. */
+export async function holdClaims(startupId, reason, { by = "system", claimId = null } = {}) {
+  await Startup.updateOne({ _id: startupId }, { $set: { claimHold: { on: true, reason, at: new Date(), by, claimId } } });
 }
 
 /* ───────────── Seat stopped working later in the plan ───────────── */
@@ -122,6 +163,7 @@ export async function refundLapse(claimId, by = "system") {
     await addCredit({ startupId: claim.giver, type: "clawback", amount: -cents, claimId: claim._id, description: `Taken back: ${what} stopped working` });
   }
   await Startup.updateOne({ _id: claim.giver }, { $inc: { "stats.lapsed": 1 } });
+  await holdClaims(claim.giver, "A seat you gave stopped working before its plan ended and access wasn't restored.", { by, claimId: claim._id });
   const claimer = await Startup.findById(claim.claimer).lean();
   if (claimer && giver) notifyLapseRefunded(claim, claimer, giver);
   return claim;

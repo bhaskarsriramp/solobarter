@@ -72,6 +72,17 @@ const StartupSchema = new Schema(
     passUntil: { type: Date, default: null },
     // Lifetime deal (services/billing.js): bought once, no claim fees up to the monthly limit.
     lifetimeAt: { type: Date, default: null },
+    // Claiming paused: set automatically when a reported code or seat is never fixed, or by an admin.
+    // Only an admin lifts it. (Open reports also pause claiming, but those lift on their own; see services/claims.js.)
+    claimHold: {
+      on: { type: Boolean, default: false },
+      reason: { type: String, default: "" },
+      at: { type: Date, default: null },
+      by: { type: String, default: "" },
+      claimId: { type: Schema.Types.ObjectId, ref: "Claim", default: null },
+      liftedAt: { type: Date, default: null },
+      liftedBy: { type: String, default: "" },
+    },
     lifetimePaymentId: { type: String, default: "" },
     stats: {
       completed: { type: Number, default: 0 },

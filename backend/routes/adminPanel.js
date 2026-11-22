@@ -27,7 +27,7 @@ import UserEvent from "../models/UserEvent.js";
 import UserVisit from "../models/UserVisit.js";
 import { creditBalances, creditBalance } from "../services/credits.js";
 import { getWalletBalance } from "../services/fees.js";
-import { settleClaim, refundClaim, refundLapse, dismissLapse, termEndsAt, unusedMonths, lapseRefundCents } from "../services/claims.js";
+import { settleClaim, refundClaim, refundLapse, dismissLapse, termEndsAt, unusedMonths, lapseRefundCents, claimBlock, holdClaims } from "../services/claims.js";
 import { banAccount, unbanAccount, signOutEverywhere, setStartupStatus, setLifetime, deleteAccount, openClaimsFor } from "../services/accounts.js";
 import { addCredit } from "../services/credits.js";
 import { logEvent } from "../models/UserEvent.js";
@@ -161,7 +161,7 @@ router.get("/overview", async (req, res) => {
 
 /* ───────────── Users ───────────── */
 
-const USER_FILTERS = ["all", "online", "verified", "unverified", "no_startup", "lifetime", "paying", "banned", "inactive"];
+const USER_FILTERS = ["all", "online", "verified", "unverified", "no_startup", "lifetime", "paying", "held", "banned", "inactive"];
 const USER_SORTS = ["newest", "active", "time", "claims", "credits"];
 
 router.get("/users", async (req, res) => {
@@ -175,7 +175,7 @@ router.get("/users", async (req, res) => {
     const users = await User.find({}).select("-passwordHash").sort({ createdAt: -1 }).limit(5000).lean();
     const sIds = users.map((u) => u.startupId).filter(Boolean);
     const [startups, seatRows, made, given, balances, paidRows] = await Promise.all([
-      Startup.find({ _id: { $in: sIds } }).select("name domain logoUrl status verified lifetimeAt").lean(),
+      Startup.find({ _id: { $in: sIds } }).select("name domain logoUrl status verified lifetimeAt claimHold").lean(),
       Seat.aggregate([{ $match: { startupId: { $in: sIds } } }, { $group: { _id: { s: "$startupId", st: "$status" }, n: { $sum: 1 } } }]),
       Claim.aggregate([{ $match: { claimer: { $in: sIds } } }, { $group: { _id: "$claimer", n: { $sum: 1 } } }]),
       Claim.aggregate([{ $match: { giver: { $in: sIds } } }, { $group: { _id: "$giver", n: { $sum: 1 } } }]),
@@ -208,7 +208,7 @@ router.get("/users", async (req, res) => {
         visits: u.visitCount || 0,
         activeSeconds: u.activeSeconds || 0,
         client: u.client?.browser ? { browser: u.client.browser, os: u.client.os, device: u.client.device, country: u.client.country } : null,
-        startup: s ? { _id: s._id, name: s.name, domain: s.domain, logoUrl: s.logoUrl, status: s.status, lifetime: !!s.lifetimeAt } : null,
+        startup: s ? { _id: s._id, name: s.name, domain: s.domain, logoUrl: s.logoUrl, status: s.status, lifetime: !!s.lifetimeAt, held: !!s.claimHold?.on } : null,
         seats: seats.get(k) || {},
         claimsMade: madeM.get(k)?.n || 0,
         claimsGiven: givenM.get(k)?.n || 0,
@@ -228,6 +228,7 @@ router.get("/users", async (req, res) => {
       no_startup: (r) => !r.startup,
       lifetime: (r) => r.startup?.lifetime,
       paying: (r) => r.payments > 0,
+      held: (r) => !!r.startup?.held,
       banned: (r) => r.status === "banned",
       inactive: (r) => !r.lastActiveAt || now - new Date(r.lastActiveAt) > 14 * DAY,
     };
@@ -266,7 +267,7 @@ router.get("/users/:id", async (req, res) => {
     if (!u) return;
     const sid = u.startupId;
     const s = sid ? await Startup.findById(sid).lean() : null;
-    const [seatRows, made, given, open, credits, wallet, paid, mails, wants, linksSent] = await Promise.all([
+    const [seatRows, made, given, open, credits, wallet, paid, mails, wants, linksSent, block] = await Promise.all([
       sid ? Seat.aggregate([{ $match: { startupId: sid } }, { $group: { _id: "$status", n: { $sum: 1 } } }]) : [],
       sid ? Claim.countDocuments({ claimer: sid }) : 0,
       sid ? Claim.countDocuments({ giver: sid }) : 0,
@@ -277,6 +278,7 @@ router.get("/users/:id", async (req, res) => {
       MailLog.countDocuments({ to: u.email }),
       sid ? Want.countDocuments({ by: sid }) : 0,
       UserEvent.countDocuments({ user: u._id, kind: "link_sent" }),
+      sid ? claimBlock(sid) : null,
     ]);
     return res.json({
       user: {
@@ -314,6 +316,8 @@ router.get("/users/:id", async (req, res) => {
             quality: s.quality,
             stats: s.stats,
             createdAt: s.createdAt,
+            claimHold: s.claimHold?.on ? s.claimHold : null,
+            claimBlock: block,
           }
         : null,
       stats: {
@@ -482,7 +486,7 @@ router.get("/users/:id/records", async (req, res) => {
 
 /* ───────────── Controls ───────────── */
 
-const ACTIONS = ["ban", "unban", "signout", "pause", "activate", "grant_lifetime", "revoke_lifetime", "adjust_credits", "delete"];
+const ACTIONS = ["ban", "unban", "signout", "pause", "activate", "grant_lifetime", "revoke_lifetime", "adjust_credits", "hold_claims", "lift_claims_hold", "delete"];
 
 /** POST /api/admin/users/:id/action { action, reason?, blockEmail?, blockDomain?, amountDollars?, note?, confirm? } */
 router.post("/users/:id/action", async (req, res) => {
@@ -494,7 +498,7 @@ router.post("/users/:id/action", async (req, res) => {
     if (String(u._id) === String(req.user._id) && ["ban", "delete", "signout"].includes(action)) return res.status(400).json({ error: "You can't do that to your own admin account." });
     if (u.role === "admin" && ["ban", "delete"].includes(action)) return res.status(400).json({ error: "Admin accounts can't be banned or deleted here." });
     const startup = u.startupId ? await Startup.findById(u.startupId).lean() : null;
-    const needStartup = ["pause", "activate", "grant_lifetime", "revoke_lifetime", "adjust_credits"];
+    const needStartup = ["pause", "activate", "grant_lifetime", "revoke_lifetime", "adjust_credits", "hold_claims", "lift_claims_hold"];
     if (needStartup.includes(action) && !startup) return res.status(400).json({ error: "This account has no startup." });
 
     if (action === "ban") await banAccount(req.user, u, { reason: String(req.body?.reason || ""), blockEmail: !!req.body?.blockEmail, blockDomain: !!req.body?.blockDomain });
@@ -510,6 +514,13 @@ router.post("/users/:id/action", async (req, res) => {
       const note = String(req.body?.note || "Adjustment by SoloSaaS").slice(0, 200);
       await addCredit({ startupId: startup._id, type: "adjust", amount: cents, description: note });
       logEvent({ user: u._id, startup: startup._id, kind: "admin_action", text: `Adjusted credits by ${dollars(cents)}: ${note}`, meta: { by: req.user.email } });
+    } else if (action === "hold_claims") {
+      const reason = String(req.body?.reason || "").trim().slice(0, 300) || "Paused by SoloSaaS while we look into a report.";
+      await holdClaims(startup._id, reason, { by: `admin (${req.user.email})` });
+      logEvent({ user: u._id, startup: startup._id, kind: "admin_action", text: `Paused claiming: ${reason}`, meta: { by: req.user.email } });
+    } else if (action === "lift_claims_hold") {
+      await Startup.updateOne({ _id: startup._id }, { $set: { "claimHold.on": false, "claimHold.liftedAt": new Date(), "claimHold.liftedBy": req.user.email } });
+      logEvent({ user: u._id, startup: startup._id, kind: "admin_action", text: "Lifted the pause on claiming", meta: { by: req.user.email } });
     } else if (action === "delete") {
       if (String(req.body?.confirm || "").trim().toLowerCase() !== u.email) return res.status(400).json({ error: "Type the account's email to confirm." });
       const r = await deleteAccount(req.user, { user: u });

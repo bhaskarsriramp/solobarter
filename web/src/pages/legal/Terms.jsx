@@ -65,6 +65,10 @@ export default function Terms() {
             You will not cancel, downgrade or otherwise take back access you gave through a claimed seat, except for a real breach of your own
             product's terms by that user.
           </LI>
+          <LI>
+            While a code or seat you gave is reported as not working, you can't claim other seats until you fix it. If it isn't fixed in time,
+            claiming stays paused on your account until {BRAND} reviews it.
+          </LI>
         </List>
         <P>
           Every seat is reviewed before anyone can claim it. We test the code at your own checkout the way a customer would, and stop before
