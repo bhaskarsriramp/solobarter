@@ -7,6 +7,8 @@ import { rescoreStartupMatches } from "../services/match.js";
 import { swapPlans, durationsFor } from "../services/plans.js";
 import { enrollment, poolInfoFor } from "../services/credits.js";
 import Want from "../models/Want.js";
+import Claim from "../models/Claim.js";
+import { termEndsAt } from "../services/claims.js";
 import { hiddenStartupIds } from "../services/hidden.js";
 import { isSampleDomain } from "../services/samples.js";
 
@@ -18,17 +20,35 @@ import { isSampleDomain } from "../services/samples.js";
  *   the blur on the card can't be read around. Cards with live seats come first.
  * - An enrolled founder sees startups with claimable seats, plus (where comingSoon is asked
  *   for) startups that haven't offered seats yet, with how many founders want them.
+ * - A startup the viewer has a claim from (still within its plan length) shows as "Claimed",
+ *   in every list, even with no seats left, and goes to the end of the list.
  * Startups paused at the credit ceiling are left out for everyone.
  */
 async function withPool(cards, viewer, { comingSoon = false } = {}) {
   const ids = cards.map((c) => c.partner._id);
-  const [info, wantRows, mine] = await Promise.all([
+  const [info, wantRows, mine, myClaims] = await Promise.all([
     poolInfoFor(ids),
     Want.aggregate([{ $match: { startupId: { $in: ids } } }, { $group: { _id: "$startupId", n: { $sum: 1 } } }]),
     viewer.id ? Want.find({ by: viewer.id, startupId: { $in: ids } }).select("startupId").lean() : [],
+    viewer.id
+      ? Claim.find({ claimer: viewer.id, giver: { $in: ids }, state: { $in: ["active", "disputed", "done"] }, "lapse.status": { $ne: "refunded" } })
+          .select("giver state plan months createdAt")
+          .sort({ createdAt: -1 })
+          .lean()
+      : [],
   ]);
   const wants = new Map(wantRows.map((r) => [String(r._id), r.n]));
   const wantedByMe = new Set(mine.map((w) => String(w.startupId)));
+  // The newest claim per startup, while its plan is still running (after that the card is claimable again).
+  const claimedFrom = new Map();
+  const now = Date.now();
+  for (const cl of myClaims) {
+    const g = String(cl.giver);
+    if (claimedFrom.has(g)) continue;
+    const endsAt = termEndsAt(cl);
+    if (cl.state === "done" && endsAt.getTime() < now) continue;
+    claimedFrom.set(g, { claimId: cl._id, state: cl.state, planName: cl.plan?.name || "", months: cl.months, endsAt });
+  }
 
   const out = [];
   for (const c of cards) {
@@ -50,12 +70,18 @@ async function withPool(cards, viewer, { comingSoon = false } = {}) {
       out.push(c);
       continue;
     }
+    const claimed = claimedFrom.get(id);
+    if (claimed) {
+      c.partner.pool = { claimed, seatsLeft: p.seatsLeft, offers: [] };
+      out.push(c);
+      continue;
+    }
     if (soon && !comingSoon) continue;
     c.partner.pool = soon ? { comingSoon: true, seatsLeft: 0, offers: [], wantCount: wants.get(id) || 0, wantedByMe: wantedByMe.has(id) } : p;
     out.push(c);
   }
-  // Claimable first, "coming soon" after (stable, so each list keeps its own order otherwise).
-  const late = (c) => Number(c._soon ?? c.partner.pool.seatsLeft === 0);
+  // Claimable first, "coming soon" next, already claimed last (stable, so each list keeps its own order otherwise).
+  const late = (c) => (c.partner.pool?.claimed ? 2 : Number(c._soon ?? c.partner.pool.seatsLeft === 0));
   out.sort((a, b) => late(a) - late(b));
   for (const c of out) delete c._soon;
   return out;

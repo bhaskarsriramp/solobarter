@@ -161,6 +161,45 @@ function LockedCard({ p, bg, onUnlock }) {
   );
 }
 
+const CLAIM_STATE_TEXT = { active: "Check the code works", disputed: "Code reported, waiting for a new one", done: "Active" };
+
+/** A startup the founder has already claimed from: no second "Claim now" while that plan runs. */
+function ClaimedCard({ p, bg }) {
+  const navigate = useNavigate();
+  const c = p.pool.claimed;
+  const until = c.endsAt ? new Date(c.endsAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "";
+  return (
+    <article className={`h-full rounded-2xl border p-5 sm:p-6 flex flex-col transition ${CARD_BG[bg]}`}>
+      <CardHead
+        p={p}
+        right={
+          <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
+            <Check className="w-3.5 h-3.5" strokeWidth={2.5} /> Claimed
+          </span>
+        }
+      />
+      {p.tagline && <p className="mt-4 text-[15px] leading-relaxed text-neutral-600 line-clamp-2">{p.tagline}</p>}
+      <div className="mt-5 rounded-xl bg-white border border-neutral-200 p-4 text-sm">
+        <div className="text-xs text-neutral-500">You claimed</div>
+        <div className="mt-0.5 font-semibold">
+          {c.planName} · {c.months} {c.months === 1 ? "month" : "months"}
+        </div>
+        <div className="mt-1 text-xs text-neutral-500">{c.state === "done" ? `Active until ${until}` : CLAIM_STATE_TEXT[c.state]}</div>
+      </div>
+      <div className="flex-1" />
+      <footer className="mt-5 pt-5 border-t border-neutral-100 flex items-center gap-3">
+        <div className="mr-auto min-w-0 text-xs text-neutral-500">Your code is on the claim page</div>
+        <button
+          onClick={() => navigate(`/claims/${c.claimId}`)}
+          className="h-10 px-4 rounded-lg border border-neutral-300 bg-white text-sm font-medium text-neutral-950 hover:border-neutral-950 transition inline-flex items-center gap-1.5 shrink-0"
+        >
+          View claim <ArrowUpRight className="w-4 h-4" />
+        </button>
+      </footer>
+    </article>
+  );
+}
+
 /** A startup that joined but hasn't offered seats, seen by a founder who has. */
 function ComingSoonCard({ p, bg, onWant }) {
   const [busy, setBusy] = useState(false);
@@ -306,6 +345,7 @@ function MatchCard({ m, onClaim, onUnlock, onWant, canTrade, bg = "white" }) {
   const features = (offer && p.planFeatures?.[offer.planName]?.length ? p.planFeatures[offer.planName] : p.features) || [];
 
   if (p.pool?.locked) return <LockedCard p={p} bg={bg} onUnlock={onUnlock} />;
+  if (p.pool?.claimed) return <ClaimedCard p={p} bg={bg} />;
   if (p.pool?.comingSoon) return <ComingSoonCard p={p} bg={bg} onWant={onWant} />;
 
   return (

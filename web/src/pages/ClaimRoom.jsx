@@ -144,7 +144,7 @@ export default function ClaimRoom({ refreshPool }) {
             {isClaimer ? `You claimed this from ${c.giver.name}` : `${c.claimer.name} claimed one of your seats`} · {creditText(c.valueCents)} credits
           </p>
         </div>
-        <Badge status={claimBadge(c)} map={CLAIM_STATUS} />
+        {claimBadge(c) !== "active" && <Badge status={claimBadge(c)} map={CLAIM_STATUS} />}
       </div>
 
       {/* ── Claimer ── */}
@@ -157,11 +157,18 @@ export default function ClaimRoom({ refreshPool }) {
                 <code className="flex-1 min-w-0 break-all rounded-lg bg-neutral-50 border border-neutral-200 px-3.5 py-2.5 font-mono-geist text-[15px]">{c.code}</code>
                 <CopyButton text={c.code} />
               </div>
-              {c.redeemUrl && (
-                <a href={c.redeemUrl} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline">
-                  Redeem at {c.redeemUrl.replace(/^https?:\/\//, "")} <ArrowUpRight className="w-3.5 h-3.5" />
-                </a>
-              )}
+              {(() => {
+                const url = c.redeemUrl || c.giver.website || (c.giver.domain ? `https://${c.giver.domain}` : "");
+                if (!url) return null;
+                return (
+                  <p className="mt-3 text-sm leading-relaxed text-neutral-600">
+                    Apply this code at checkout or when choosing a plan on{" "}
+                    <a href={url} target="_blank" rel="noreferrer" className="font-medium text-brand-700 hover:underline inline-flex items-center gap-0.5 break-all">
+                      {url.replace(/^https?:\/\//, "").replace(/\/$/, "")} <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
+                    </a>
+                  </p>
+                );
+              })()}
             </section>
           )}
 
