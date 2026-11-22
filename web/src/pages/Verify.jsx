@@ -7,10 +7,12 @@ export default function Verify({ onLoginSuccess }) {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const token = searchParams.get("t") || "";
+  // A sign-in link for an existing account (forgot password): no sign-up wording, no terms box again.
+  const returning = searchParams.get("r") === "1";
 
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
-  const [agreed, setAgreed] = useState(false);
+  const [agreed, setAgreed] = useState(returning);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -62,11 +64,13 @@ export default function Verify({ onLoginSuccess }) {
           <span className="w-5 h-5 rounded-full bg-brand-600 text-white flex items-center justify-center">
             <Check className="w-3 h-3" strokeWidth={3} />
           </span>
-          Email confirmed
+          {returning ? "Signed in by email" : "Email confirmed"}
         </div>
 
-        <h1 className="mt-5 text-3xl sm:text-[34px] leading-tight font-semibold tracking-[-0.03em]">Set your password</h1>
-        <p className="mt-2 text-[15px] text-neutral-500">You'll use it with your work email to sign in.</p>
+        <h1 className="mt-5 text-3xl sm:text-[34px] leading-tight font-semibold tracking-[-0.03em]">{returning ? "Choose a new password" : "Set your password"}</h1>
+        <p className="mt-2 text-[15px] text-neutral-500">
+          {returning ? "Your old password stops working, and other devices are signed out." : "You'll use it with your work email to sign in."}
+        </p>
 
         <form onSubmit={handleSubmit} noValidate className="mt-8">
           <label htmlFor="new-password" className="text-sm font-medium">Password</label>
@@ -97,7 +101,7 @@ export default function Verify({ onLoginSuccess }) {
             At least 8 characters
           </p>
 
-          <label className="mt-7 flex items-start gap-3 cursor-pointer select-none">
+          {!returning && <label className="mt-7 flex items-start gap-3 cursor-pointer select-none">
             <input
               type="checkbox"
               checked={agreed}
@@ -116,7 +120,7 @@ export default function Verify({ onLoginSuccess }) {
               . Seats are offered and claimed between founders; SoloSaaS verifies founders and checks codes, but isn't responsible if a product
               changes or shuts down. Credits only buy tools here and can't be cashed out.
             </span>
-          </label>
+          </label>}
 
           {error && (
             <div className="mt-6 rounded-lg border border-red-200 bg-red-50 px-3.5 py-3 text-sm text-red-700">

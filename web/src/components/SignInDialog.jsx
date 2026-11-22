@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Loader2, X } from "lucide-react";
+import { ArrowLeft, Loader2, Mail, X } from "lucide-react";
 import { LogoMark } from "./Logo";
 
 export default function SignInDialog({ open, onClose, onSuccess }) {
@@ -7,11 +7,15 @@ export default function SignInDialog({ open, onClose, onSuccess }) {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [forgot, setForgot] = useState(false); // "Forgot password?": email a sign-in link instead
+  const [sent, setSent] = useState(false);
   const emailRef = useRef(null);
 
   useEffect(() => {
     if (!open) return;
     setError("");
+    setForgot(false);
+    setSent(false);
     const t = setTimeout(() => emailRef.current?.focus(), 30);
     const onKey = (e) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
@@ -23,8 +27,28 @@ export default function SignInDialog({ open, onClose, onSuccess }) {
 
   if (!open) return null;
 
+  const sendLink = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch("/api/auth/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim(), mode: "signin" }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "We couldn't send the link. Try again.");
+      setSent(true);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const submit = async (e) => {
     e.preventDefault();
+    if (forgot) return sendLink();
     setBusy(true);
     setError("");
     try {
@@ -61,8 +85,24 @@ export default function SignInDialog({ open, onClose, onSuccess }) {
         </button>
 
         <LogoMark className="w-8 h-8 text-neutral-950" />
-        <h2 className="mt-4 text-xl font-semibold tracking-tight">Welcome back</h2>
-        <p className="mt-1 text-sm text-neutral-500">Sign in to explore tools and manage your seats.</p>
+        <h2 className="mt-4 text-xl font-semibold tracking-tight">{forgot ? "Forgot your password?" : "Welcome back"}</h2>
+        <p className="mt-1 text-sm text-neutral-500">
+          {forgot ? "We'll email you a link to sign in and choose a new password." : "Sign in to explore tools and manage your seats."}
+        </p>
+
+        {sent ? (
+          <div className="mt-6 rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-4 text-sm text-emerald-900">
+            <div className="flex items-center gap-2 font-semibold">
+              <Mail className="w-4 h-4" /> Check your inbox
+            </div>
+            <p className="mt-1.5 leading-relaxed">
+              If <strong className="font-semibold">{email.trim()}</strong> has an account, a sign-in link is on its way. It works for 10 minutes. Check spam too.
+            </p>
+            <button onClick={() => { setForgot(false); setSent(false); }} className="mt-3 text-sm font-medium underline underline-offset-2">
+              Back to sign in
+            </button>
+          </div>
+        ) : (
 
         <form onSubmit={submit} className="mt-6 space-y-3">
           <input
@@ -75,15 +115,17 @@ export default function SignInDialog({ open, onClose, onSuccess }) {
             onChange={(e) => setEmail(e.target.value)}
             className="w-full h-11 px-3.5 rounded-lg border border-neutral-300 text-sm placeholder-neutral-400 focus:outline-none focus:border-brand-600"
           />
-          <input
-            type="password"
-            required
-            autoComplete="current-password"
-            placeholder="Password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="w-full h-11 px-3.5 rounded-lg border border-neutral-300 text-sm placeholder-neutral-400 focus:outline-none focus:border-brand-600"
-          />
+          {!forgot && (
+            <input
+              type="password"
+              required
+              autoComplete="current-password"
+              placeholder="Password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="w-full h-11 px-3.5 rounded-lg border border-neutral-300 text-sm placeholder-neutral-400 focus:outline-none focus:border-brand-600"
+            />
+          )}
           {error && <p className="text-sm text-red-600">{error}</p>}
           <button
             type="submit"
@@ -91,9 +133,19 @@ export default function SignInDialog({ open, onClose, onSuccess }) {
             className="w-full h-11 rounded-lg bg-brand-600 text-white text-sm font-medium hover:bg-brand-700 transition disabled:opacity-60 inline-flex items-center justify-center gap-2"
           >
             {busy && <Loader2 className="w-4 h-4 animate-spin" />}
-            Sign in
+            {forgot ? "Email me a sign-in link" : "Sign in"}
           </button>
+          {forgot ? (
+            <button type="button" onClick={() => { setForgot(false); setError(""); }} className="w-full h-9 text-sm text-neutral-500 hover:text-neutral-950 inline-flex items-center justify-center gap-1.5">
+              <ArrowLeft className="w-3.5 h-3.5" /> Back to sign in
+            </button>
+          ) : (
+            <button type="button" onClick={() => { setForgot(true); setError(""); }} className="block text-sm text-neutral-500 hover:text-neutral-950 underline-offset-2 hover:underline">
+              Forgot password?
+            </button>
+          )}
         </form>
+        )}
 
         <p className="mt-5 text-xs text-neutral-500">
           New here?{" "}

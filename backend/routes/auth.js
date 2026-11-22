@@ -15,6 +15,7 @@ import {
   hashToken,
   signToken,
   verifyToken,
+  normalizeDomain,
 } from "../services/emailAuth.js";
 import { sendEmail } from "../services/mail.js";
 import { magicLinkEmail } from "../services/mailTemplates.js";
@@ -78,6 +79,8 @@ router.post("/start", limit({ name: "link-ip", max: 10, windowMs: 15 * MIN, mess
       AuthLink.countDocuments({ ip: req.ip || "", createdAt: { $gt: new Date(now - 24 * HOUR) } }),
     ]);
     if (toEmail >= 3) {
+      // Same answer as always for sign-in links, so the limit can't reveal which emails have accounts.
+      if (req.body?.mode === "signin") return res.json({ ok: true, message: "If that email has an account, a sign-in link is on its way." });
       return res.status(429).json({ error: "We've already sent a few links to this address. Check your inbox (and spam), or try again in an hour.", code: "rate_limited" });
     }
     if (fromIp >= 30) {
@@ -105,11 +108,25 @@ router.post("/start", limit({ name: "link-ip", max: 10, windowMs: 15 * MIN, mess
       }
     }
 
+    const existingUser = await User.findOne({ email: cleanEmail });
+
+    // "Forgot password" and "Email me a sign-in link" (a website that's already on SoloSaaS):
+    // only an existing account gets a link, and, for a website, only the account that holds it.
+    // The answer is the same either way, so nobody can find out which emails have accounts.
+    if (req.body?.mode === "signin") {
+      const generic = { ok: true, message: "If that email has an account, a sign-in link is on its way." };
+      if (!existingUser || existingUser.status === "banned") return res.json(generic);
+      const wantDomain = typeof req.body?.domain === "string" ? normalizeDomain(req.body.domain) : "";
+      if (wantDomain) {
+        const owned = existingUser.startupId ? await Startup.findById(existingUser.startupId).select("domain").lean() : null;
+        if (owned?.domain !== wantDomain) return res.json(generic);
+      }
+    }
+
     const token = generateToken(32);
     const tokenHash = hashToken(token);
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
 
-    const existingUser = await User.findOne({ email: cleanEmail });
     const purpose = existingUser ? "reset" : "signup";
 
     await AuthLink.create({
@@ -123,12 +140,12 @@ router.post("/start", limit({ name: "link-ip", max: 10, windowMs: 15 * MIN, mess
     });
 
     const appUrl = config.appUrl;
-    const magicLink = `${appUrl}/account/verify?t=${token}`;
+    const magicLink = `${appUrl}/account/verify?t=${token}${purpose === "reset" ? "&r=1" : ""}`;
 
     const mail = magicLinkEmail({ link: magicLink, domain: draftDomain, isNew: purpose === "signup" });
     await sendEmail({ to: cleanEmail, ...mail, template: "magic_link", ref: draftId || "" });
 
-    return res.json({ ok: true, message: "Check your inbox for a magic link" });
+    return res.json({ ok: true, message: req.body?.mode === "signin" ? "If that email has an account, a sign-in link is on its way." : "Check your inbox for a magic link" });
   } catch (err) {
     console.error("[auth] /start error:", err);
     return res.status(500).json({ error: "Failed to initiate sign-in" });

@@ -5,6 +5,7 @@ import ProfileDialog from "../components/ProfileDialog";
 import SignUpDialog from "../components/SignUpDialog";
 import { ArrowRight, Check, Loader2, Plus } from "lucide-react";
 import { HeroVisual, HowItWorks, SeeInAction, CreditsSection, TrustSection, ProductPreview } from "./landingSections";
+import ClaimedDialog from "../components/ClaimedDialog";
 
 /* ───────────────────────── helpers ───────────────────────── */
 
@@ -201,6 +202,7 @@ export default function Landing() {
   const [scanResult, setScanResult] = useState(null);
   const [scanId, setScanId] = useState(null); // shared: for watching the scan
   const [draftId, setDraftId] = useState(null); // private to this visitor: edits and sign-up
+  const [claimedDomain, setClaimedDomain] = useState(""); // the pasted website already has an account
   const [error, setError] = useState("");
 
   const [profileOpen, setProfileOpen] = useState(false);
@@ -255,8 +257,7 @@ export default function Landing() {
 
       if (data.alreadyClaimed) {
         setScanning(false);
-        setError("This startup is already on SoloSaaS. Sign in to continue.");
-        window.dispatchEvent(new Event("open-signin"));
+        setClaimedDomain(data.domain);
         return;
       }
 
@@ -439,6 +440,7 @@ export default function Landing() {
         onClose={() => setProfileOpen(false)}
         onSubmit={handleProfileSubmit}
       />
+      {claimedDomain && <ClaimedDialog domain={claimedDomain} onClose={() => setClaimedDomain("")} />}
       <SignUpDialog
         open={signUpOpen}
         domain={scanResult?.domain || ""}
