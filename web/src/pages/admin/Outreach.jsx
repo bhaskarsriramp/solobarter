@@ -1,0 +1,950 @@
+import React, { useEffect, useMemo, useState } from "react";
+import { ChevronDown, Loader2, Plus, RefreshCw, Send, Trash2 } from "lucide-react";
+import { Sheet } from "../../components/pool";
+import { api, useApi, PageHead, Card, Stat, Badge, Chips, Segmented, Empty, ErrorNote, SkCards, ColumnChart, Table, Confirm, num, dateTime, ago } from "./ui";
+
+/**
+ * Founder outreach. Paste rows of website + email → we read each site and draft an email →
+ * you review and approve → Send spreads them over the window you pick, across your mailboxes.
+ */
+const TABS = [
+  ["overview", "Overview"],
+  ["queue", "Queue"],
+  ["sent", "Sent"],
+  ["mailboxes", "Mailboxes"],
+  ["settings", "Settings"],
+];
+const pct = (x) => `${Math.round((x || 0) * 1000) / 10}%`;
+const input = "w-full h-10 rounded-lg border border-neutral-300 px-3 text-sm bg-white focus:outline-none focus:border-neutral-950";
+const area = "w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm bg-white focus:outline-none focus:border-neutral-950";
+const btn = "h-9 px-3.5 rounded-lg text-sm font-medium inline-flex items-center gap-1.5 disabled:opacity-40";
+const dark = `${btn} bg-neutral-950 text-white hover:bg-neutral-800`;
+const ghost = `${btn} border border-neutral-200 bg-white hover:bg-neutral-50`;
+
+const STATUS = {
+  new: ["Waiting", ""],
+  researching: ["Reading site", "info"],
+  research_failed: ["Couldn't read site", "bad"],
+  draft: ["Draft", "warn"],
+  approved: ["Approved", "info"],
+  scheduled: ["Scheduled", "info"],
+  sending: ["Sending", "info"],
+  sent: ["Sent", ""],
+  replied: ["Replied", "ok"],
+  bounced: ["Bounced", "bad"],
+  optout: ["Opted out", "warn"],
+  failed: ["Failed", "bad"],
+  skipped: ["Skipped", ""],
+};
+const StatusBadge = ({ s }) => <Badge tone={STATUS[s]?.[1]}>{STATUS[s]?.[0] || s}</Badge>;
+
+/* ───────────── Date range (7d / 28d / custom) ───────────── */
+
+function useRange() {
+  const [range, setRange] = useState("7d");
+  const today = new Date().toISOString().slice(0, 10);
+  const [from, setFrom] = useState(new Date(Date.now() - 7 * 86400e3).toISOString().slice(0, 10));
+  const [to, setTo] = useState(today);
+  const qs = range === "custom" ? `from=${from}&to=${to}` : `range=${range}`;
+  const picker = (
+    <div className="flex flex-wrap items-center gap-2">
+      <Segmented options={[["7d", "Last 7 days"], ["28d", "Last 28 days"], ["custom", "Custom"]]} value={range} onChange={setRange} />
+      {range === "custom" && (
+        <div className="flex items-center gap-1.5 text-sm">
+          <input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} className="h-9 rounded-lg border border-neutral-300 px-2" />
+          <span className="text-neutral-400">to</span>
+          <input type="date" value={to} min={from} max={today} onChange={(e) => setTo(e.target.value)} className="h-9 rounded-lg border border-neutral-300 px-2" />
+        </div>
+      )}
+    </div>
+  );
+  return { qs, picker };
+}
+
+/* ───────────── Overview ───────────── */
+
+function Overview() {
+  const { qs, picker } = useRange();
+  const { data: d, error, reload } = useApi(`/outreach/stats?${qs}`);
+  const p = d?.pipeline || {};
+  return (
+    <div className="space-y-5">
+      {picker}
+      {error && <ErrorNote message={error} onRetry={reload} />}
+      {!d ? (
+        <SkCards />
+      ) : (
+        <>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <Stat label="Emails sent" value={num(d.totals.sent)} sub={`+ ${num(d.totals.followUps)} follow-ups`} />
+            <Stat label="Replied" value={num(d.totals.replied)} sub={`${pct(d.totals.replyRate)} reply rate`} tone="text-emerald-700" />
+            <Stat label="Bounced" value={num(d.totals.bounced)} sub={`${pct(d.totals.bounceRate)} · keep under 3%`} tone={d.totals.bounceRate > 0.03 ? "text-red-600" : ""} />
+            <Stat label="Opted out" value={num(d.totals.optedOut)} sub="Never emailed again" />
+          </div>
+          <Card title="Emails per day" sub="First emails and follow-ups, all mailboxes">
+            <ColumnChart data={d.perDay} label="Emails per day" />
+          </Card>
+          <Card title="Mailboxes" sub="In the selected dates. Today = last 24 hours against its cap." flush>
+            <Table head={["Mailbox", "Sent", "Follow-ups", "Replied", "Bounced", "Opted out", "Today", "Health"]}>
+              {d.perMailbox.map((m) => (
+                <tr key={m._id}>
+                  <td className="px-3 py-2.5 font-medium">{m.email}</td>
+                  <td className="px-3 py-2.5 tabular-nums">{num(m.sent)}</td>
+                  <td className="px-3 py-2.5 tabular-nums">{num(m.followUps)}</td>
+                  <td className="px-3 py-2.5 tabular-nums">{num(m.replied)}</td>
+                  <td className="px-3 py-2.5 tabular-nums">
+                    {num(m.bounced)} <span className="text-neutral-400">({pct(m.bounceRate)})</span>
+                  </td>
+                  <td className="px-3 py-2.5 tabular-nums">{num(m.optedOut)}</td>
+                  <td className="px-3 py-2.5 tabular-nums">
+                    {m.sent24}/{m.cap}
+                  </td>
+                  <td className="px-3 py-2.5">
+                    {!m.active ? (
+                      <Badge tone="bad" title={m.pausedReason}>Paused</Badge>
+                    ) : m.lastError ? (
+                      <Badge tone="warn" title={m.lastError}>Check</Badge>
+                    ) : m.bounceRate > 0.03 ? (
+                      <Badge tone="warn">High bounces</Badge>
+                    ) : (
+                      <Badge tone="ok">Good</Badge>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </Table>
+            {!d.perMailbox.length && <p className="px-5 pb-5 text-sm text-neutral-500">No mailboxes yet.</p>}
+          </Card>
+          <Card title="Right now">
+            <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-neutral-600">
+              <span>Reading sites: <b className="text-neutral-950">{num((p.new || 0) + (p.researching || 0))}</b></span>
+              <span>Drafts to review: <b className="text-neutral-950">{num(p.draft)}</b></span>
+              <span>Approved: <b className="text-neutral-950">{num(p.approved)}</b></span>
+              <span>Scheduled: <b className="text-neutral-950">{num(p.scheduled)}</b></span>
+              <span>Problems: <b className="text-neutral-950">{num((p.research_failed || 0) + (p.failed || 0))}</b></span>
+            </div>
+          </Card>
+        </>
+      )}
+    </div>
+  );
+}
+
+/* ───────────── Queue ───────────── */
+
+function ImportBox({ onDone }) {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [res, setRes] = useState(null);
+  const [err, setErr] = useState("");
+  const go = async () => {
+    setBusy(true);
+    setErr("");
+    try {
+      const r = await api("/outreach/leads/import", { method: "POST", body: { text } });
+      setRes(r);
+      if (r.added) setText("");
+      onDone();
+    } catch (e) {
+      setErr(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card title="Add founders" sub="One per line: website, email. We read each site, then write a draft for you to review.">
+      <textarea value={text} onChange={(e) => setText(e.target.value)} rows={4} placeholder={"heyclipo.com, founder@heyclipo.com\nhttps://citecheck.ai  anna@citecheck.ai"} className={`${area} font-mono-geist`} />
+      <div className="mt-2 flex items-center gap-3">
+        <button onClick={go} disabled={busy || !text.trim()} className={dark}>
+          {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />} Add
+        </button>
+        {err && <span className="text-sm text-red-600">{err}</span>}
+        {res && (
+          <span className="text-sm text-neutral-600">
+            Added {res.added}
+            {res.skipped.length ? `, skipped ${res.skipped.length}` : ""}.
+          </span>
+        )}
+      </div>
+      {res?.skipped?.length > 0 && (
+        <ul className="mt-2 text-xs text-neutral-500 space-y-0.5 max-h-32 overflow-y-auto">
+          {res.skipped.map((s, i) => (
+            <li key={i}>
+              <span className="font-mono-geist">{s.line}</span>: {s.why}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+function LeadCard({ lead, onChange }) {
+  const [open, setOpen] = useState(lead.status === "draft");
+  const [subject, setSubject] = useState(lead.subject);
+  const [body, setBody] = useState(lead.body);
+  const [fu, setFu] = useState(lead.followUp?.body || "");
+  const [fuOn, setFuOn] = useState(lead.followUp?.enabled !== false);
+  const [busy, setBusy] = useState("");
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    setSubject(lead.subject);
+    setBody(lead.body);
+    setFu(lead.followUp?.body || "");
+  }, [lead.subject, lead.body, lead.followUp?.body]);
+  const editable = ["draft", "approved", "scheduled"].includes(lead.status);
+  const dirty = subject !== lead.subject || body !== lead.body || fu !== (lead.followUp?.body || "") || fuOn !== (lead.followUp?.enabled !== false);
+  const run = async (name, fn) => {
+    setBusy(name);
+    setErr("");
+    try {
+      await fn();
+      onChange();
+    } catch (e) {
+      setErr(e.message);
+    } finally {
+      setBusy("");
+    }
+  };
+  const save = () => api(`/outreach/leads/${lead._id}`, { method: "PATCH", body: { subject, body, followUpBody: fu, followUpEnabled: fuOn } });
+  const act = (a) => api(`/outreach/leads/${lead._id}/${a}`, { method: "POST" });
+  const r = lead.research || {};
+  return (
+    <div className="rounded-2xl border border-neutral-200 bg-white">
+      <button onClick={() => setOpen((o) => !o)} className="w-full flex items-center gap-3 px-4 py-3 text-left">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="font-medium truncate">{r.name || lead.domain}</span>
+            <StatusBadge s={lead.status} />
+            {lead.status === "scheduled" && <span className="text-xs text-neutral-500">{dateTime(lead.scheduledAt)} from {lead.fromEmail}</span>}
+          </div>
+          <div className="text-xs text-neutral-500 truncate">
+            {lead.email} · {lead.domain}
+            {lead.subject ? ` · “${lead.subject}”` : ""}
+          </div>
+        </div>
+        <ChevronDown className={`w-4 h-4 text-neutral-400 transition ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && (
+        <div className="px-4 pb-4 border-t border-neutral-100 pt-3 space-y-3">
+          {lead.error && <p className="text-sm text-red-600">{lead.error}</p>}
+          {r.description && (
+            <p className="text-xs text-neutral-500 leading-relaxed">
+              <b className="text-neutral-700">What we read:</b> {r.description}
+              {r.plans?.length ? ` · Plans: ${r.plans.map((p) => `${p.name}${p.monthlyPrice ? ` ${p.currency === "INR" ? "₹" : "$"}${p.monthlyPrice}/mo` : ""}`).join(", ")}` : ""}
+            </p>
+          )}
+          {editable && (
+            <>
+              <label className="block text-xs font-medium text-neutral-600">
+                Subject
+                <input value={subject} onChange={(e) => setSubject(e.target.value)} className={`${input} mt-1`} />
+              </label>
+              <label className="block text-xs font-medium text-neutral-600">
+                Email
+                <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={Math.min(14, Math.max(6, body.split("\n").length + 1))} className={`${area} mt-1 leading-relaxed`} />
+              </label>
+              <p className="text-[11px] text-neutral-400 -mt-1">Signature, opt-out line and address are added when it's sent (Settings).</p>
+              <div>
+                <label className="flex items-center gap-2 text-xs font-medium text-neutral-600">
+                  <input type="checkbox" checked={fuOn} onChange={(e) => setFuOn(e.target.checked)} /> Follow-up if no reply
+                </label>
+                {fuOn && <textarea value={fu} onChange={(e) => setFu(e.target.value)} rows={3} className={`${area} mt-1`} />}
+              </div>
+            </>
+          )}
+          {err && <p className="text-sm text-red-600">{err}</p>}
+          <div className="flex flex-wrap gap-2">
+            {lead.status === "draft" && (
+              <button
+                onClick={() =>
+                  run("approve", async () => {
+                    if (dirty) await save();
+                    await act("approve");
+                  })
+                }
+                disabled={!!busy}
+                className={dark}
+              >
+                {busy === "approve" && <Loader2 className="w-4 h-4 animate-spin" />} {dirty ? "Save & approve" : "Approve"}
+              </button>
+            )}
+            {editable && dirty && (
+              <button onClick={() => run("save", save)} disabled={!!busy} className={ghost}>
+                Save
+              </button>
+            )}
+            {["draft", "approved"].includes(lead.status) && (
+              <button onClick={() => run("redraft", () => act("redraft"))} disabled={!!busy} className={ghost}>
+                {busy === "redraft" ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />} Rewrite
+              </button>
+            )}
+            {lead.status === "approved" && (
+              <button onClick={() => run("un", () => act("unapprove"))} disabled={!!busy} className={ghost}>
+                Back to drafts
+              </button>
+            )}
+            {lead.status === "scheduled" && (
+              <button onClick={() => run("un", () => act("unschedule"))} disabled={!!busy} className={ghost}>
+                Unschedule
+              </button>
+            )}
+            {lead.status === "research_failed" && (
+              <button onClick={() => run("retry", () => act("retry"))} disabled={!!busy} className={ghost}>
+                Try again
+              </button>
+            )}
+            {lead.status === "failed" && (
+              <button onClick={() => run("resend", () => act("resend"))} disabled={!!busy} className={ghost}>
+                Back to approved
+              </button>
+            )}
+            {lead.status === "skipped" ? (
+              <button onClick={() => run("restore", () => act("restore"))} disabled={!!busy} className={ghost}>
+                Restore
+              </button>
+            ) : (
+              ["draft", "approved", "research_failed", "failed", "new"].includes(lead.status) && (
+                <button onClick={() => run("skip", () => act("skip"))} disabled={!!busy} className={`${btn} text-neutral-500 hover:bg-neutral-100`}>
+                  Skip
+                </button>
+              )
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const SPREADS = [
+  ["1", "1H"],
+  ["3", "3H"],
+  ["5", "5H"],
+  ["custom", "Custom"],
+];
+
+function SendDialog({ open, onClose, onDone }) {
+  const { data: pv } = useApi(open ? "/outreach/send-preview" : null);
+  const [spread, setSpread] = useState("3");
+  const [custom, setCustom] = useState("8");
+  const [max, setMax] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [done, setDone] = useState(null);
+  useEffect(() => {
+    if (open) {
+      setDone(null);
+      setErr("");
+    }
+  }, [open]);
+  const hours = spread === "custom" ? Number(custom) : Number(spread);
+  const maxN = max === "" ? null : Math.max(0, Math.round(Number(max) || 0));
+  const plan = useMemo(() => {
+    if (!pv) return null;
+    const per = pv.mailboxes.map((m) => ({ ...m, take: Math.min(m.room, maxN ?? m.room) }));
+    const capacity = per.reduce((a, m) => a + m.take, 0);
+    const total = Math.min(pv.approved, capacity);
+    const busiest = Math.max(0, ...per.map((m) => Math.min(m.take, Math.ceil(total / Math.max(1, per.filter((x) => x.take).length)))));
+    return { per, total, waiting: pv.approved - total, gap: busiest ? Math.round((hours * 60) / busiest) : 0 };
+  }, [pv, maxN, hours]);
+  const go = async () => {
+    setBusy(true);
+    setErr("");
+    try {
+      setDone(await api("/outreach/send", { method: "POST", body: { spreadHours: hours, maxPerMailbox: maxN ?? undefined } }));
+      onDone();
+    } catch (e) {
+      setErr(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Sheet open={open} onClose={onClose} label="Send approved emails">
+      <h2 className="text-lg font-semibold tracking-tight pr-8">Send approved emails</h2>
+      {done ? (
+        <div className="mt-3 text-sm text-neutral-700 space-y-2">
+          <p>
+            Scheduled <b>{done.scheduled}</b> over the next {hours} {hours === 1 ? "hour" : "hours"}.
+            {done.waiting ? ` ${done.waiting} stay approved for the next batch.` : ""}
+          </p>
+          <ul className="text-xs text-neutral-500">
+            {done.perMailbox.map((m) => (
+              <li key={m.email}>
+                {m.email}: {m.scheduled}
+              </li>
+            ))}
+          </ul>
+          <button onClick={onClose} className={`${dark} mt-2`}>
+            Done
+          </button>
+        </div>
+      ) : !pv ? (
+        <div className="mt-4 h-24 rounded-xl bg-neutral-50 animate-pulse" />
+      ) : (
+        <div className="mt-3 space-y-4 text-sm">
+          <div>
+            <div className="text-xs font-medium text-neutral-600 mb-1.5">Spread over</div>
+            <Segmented options={SPREADS} value={spread} onChange={setSpread} />
+            {spread === "custom" && (
+              <label className="mt-2 flex items-center gap-2">
+                <input type="number" min="0.5" max="72" step="0.5" value={custom} onChange={(e) => setCustom(e.target.value)} className={`${input} w-24`} /> hours
+              </label>
+            )}
+          </div>
+          <label className="block">
+            <span className="text-xs font-medium text-neutral-600">Max emails per mailbox in this window</span>
+            <input type="number" min="0" value={max} onChange={(e) => setMax(e.target.value)} placeholder="As many as its daily cap allows" className={`${input} mt-1.5`} />
+          </label>
+          <div className="rounded-xl border border-neutral-200 divide-y divide-neutral-100">
+            {plan.per.map((m) => (
+              <div key={m.email} className="flex justify-between px-3 py-2 text-xs">
+                <span className="text-neutral-700">{m.email}</span>
+                <span className="text-neutral-500 tabular-nums">
+                  up to <b className="text-neutral-950">{m.take}</b> · {m.room} left of {m.cap}/day
+                </span>
+              </div>
+            ))}
+            {!plan.per.length && <div className="px-3 py-2 text-xs text-red-600">No active mailboxes.</div>}
+          </div>
+          <p className="text-neutral-600">
+            <b className="text-neutral-950">{plan.total}</b> of {pv.approved} approved will go out over {hours || "?"} {hours === 1 ? "hour" : "hours"}, at random times
+            {plan.gap ? `, about one every ${plan.gap} min per mailbox` : ""}.{plan.waiting > 0 ? ` ${plan.waiting} wait for the next batch.` : ""}
+          </p>
+          {plan.gap > 0 && plan.gap < 4 && <p className="text-xs text-amber-700">That's fast for one mailbox. A longer window looks more natural.</p>}
+          {err && <p className="text-red-600">{err}</p>}
+          <div className="flex justify-end gap-2">
+            <button onClick={onClose} className={`${btn} text-neutral-600 hover:bg-neutral-100`}>
+              Cancel
+            </button>
+            <button onClick={go} disabled={busy || !plan.total || !(hours > 0)} className={dark}>
+              {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />} Schedule {plan.total}
+            </button>
+          </div>
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+function Queue() {
+  const [group, setGroup] = useState("review");
+  const [q, setQ] = useState("");
+  const { data, error, reload } = useApi(`/outreach/leads?group=${group}&q=${encodeURIComponent(q)}`);
+  const [sendOpen, setSendOpen] = useState(false);
+  const [confirm, setConfirm] = useState(null);
+  // Keep the "Reading sites" list fresh while it works.
+  useEffect(() => {
+    if (!data?.counts?.working) return undefined;
+    const t = setInterval(reload, 15000);
+    return () => clearInterval(t);
+  }, [data?.counts?.working, reload]);
+  const c = data?.counts || {};
+  return (
+    <div className="space-y-5">
+      <ImportBox onDone={reload} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Chips
+          options={[["review", "To review"], ["working", "Reading sites"], ["approved", "Approved"], ["scheduled", "Scheduled"], ["problems", "Problems"], ["skipped", "Skipped"]]}
+          value={group}
+          onChange={setGroup}
+          counts={c}
+        />
+        <div className="flex gap-2">
+          {group === "review" && c.review > 0 && (
+            <button onClick={() => setConfirm("approve")} className={ghost}>
+              Approve all {c.review}
+            </button>
+          )}
+          {group === "scheduled" && c.scheduled > 0 && (
+            <button onClick={() => setConfirm("unschedule")} className={ghost}>
+              Unschedule all
+            </button>
+          )}
+          <button onClick={() => setSendOpen(true)} disabled={!c.approved} className={dark}>
+            <Send className="w-4 h-4" /> Send approved ({c.approved || 0})
+          </button>
+        </div>
+      </div>
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search email or website" className={`${input} max-w-xs`} />
+      {error && <ErrorNote message={error} onRetry={reload} />}
+      {!data ? (
+        <div className="h-40 rounded-2xl border border-neutral-200 animate-pulse bg-neutral-50" />
+      ) : !data.rows.length ? (
+        <Empty>{group === "review" ? "No drafts waiting. Add founders above." : "Nothing here."}</Empty>
+      ) : (
+        <div className="space-y-2">
+          {data.rows.map((l) => (
+            <LeadCard key={l._id + l.status} lead={l} onChange={reload} />
+          ))}
+        </div>
+      )}
+      <SendDialog open={sendOpen} onClose={() => setSendOpen(false)} onDone={reload} />
+      <Confirm
+        open={confirm === "approve"}
+        title={`Approve all ${c.review} drafts?`}
+        cta="Approve all"
+        onClose={() => setConfirm(null)}
+        onConfirm={async () => {
+          await api("/outreach/approve-all", { method: "POST" });
+          reload();
+        }}
+      >
+        They'll be ready to send. Reading a few first is a good idea: one odd email can cost a domain.
+      </Confirm>
+      <Confirm
+        open={confirm === "unschedule"}
+        title="Unschedule everything?"
+        cta="Unschedule"
+        onClose={() => setConfirm(null)}
+        onConfirm={async () => {
+          await api("/outreach/unschedule-all", { method: "POST" });
+          reload();
+        }}
+      >
+        Scheduled emails go back to Approved. Nothing already sent is affected.
+      </Confirm>
+    </div>
+  );
+}
+
+/* ───────────── Sent ───────────── */
+
+function Sent() {
+  const { qs, picker } = useRange();
+  const [status, setStatus] = useState("all");
+  const [q, setQ] = useState("");
+  const [page, setPage] = useState(0);
+  const [open, setOpen] = useState(null);
+  useEffect(() => setPage(0), [qs, status, q]);
+  const { data, error, reload } = useApi(`/outreach/sent?${qs}&status=${status}&q=${encodeURIComponent(q)}&page=${page}`);
+  return (
+    <div className="space-y-4">
+      {picker}
+      <div className="flex flex-wrap items-center gap-3">
+        <Chips options={[["all", "All"], ["sent", "No reply yet"], ["replied", "Replied"], ["bounced", "Bounced"], ["optout", "Opted out"]]} value={status} onChange={setStatus} />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search email, website or subject" className={`${input} max-w-xs`} />
+      </div>
+      {error && <ErrorNote message={error} onRetry={reload} />}
+      {!data ? (
+        <div className="h-40 rounded-2xl border border-neutral-200 animate-pulse bg-neutral-50" />
+      ) : !data.rows.length ? (
+        <Empty>No emails sent in these dates.</Empty>
+      ) : (
+        <>
+          <p className="text-xs text-neutral-500">{num(data.total)} emails</p>
+          <Table head={["To", "From", "Subject", "Sent", "Follow-up", "Status"]}>
+            {data.rows.map((l) => (
+              <React.Fragment key={l._id}>
+                <tr onClick={() => setOpen(open === l._id ? null : l._id)} className="cursor-pointer hover:bg-neutral-50">
+                  <td className="px-3 py-2.5">
+                    <div className="font-medium">{l.email}</div>
+                    <div className="text-xs text-neutral-500">{l.research?.name || l.domain}</div>
+                  </td>
+                  <td className="px-3 py-2.5 text-xs text-neutral-600">{l.fromEmail}</td>
+                  <td className="px-3 py-2.5 max-w-[240px] truncate">{l.subject}</td>
+                  <td className="px-3 py-2.5 text-xs whitespace-nowrap">{dateTime(l.sentAt)}</td>
+                  <td className="px-3 py-2.5 text-xs whitespace-nowrap">
+                    {l.followUp?.status === "sent" ? `Sent ${ago(l.followUp.sentAt)}` : l.followUp?.status === "pending" ? `Due ${dateTime(l.followUp.dueAt)}` : "—"}
+                  </td>
+                  <td className="px-3 py-2.5">
+                    <StatusBadge s={l.status} />
+                    {l.reply?.kind === "auto" && <span className="ml-1 text-[11px] text-neutral-400">auto-reply</span>}
+                  </td>
+                </tr>
+                {open === l._id && (
+                  <tr>
+                    <td colSpan={6} className="px-4 py-4 bg-neutral-50">
+                      <div className="grid md:grid-cols-2 gap-4 text-sm">
+                        <div>
+                          <div className="text-xs font-medium text-neutral-500 mb-1">What we sent</div>
+                          <div className="font-medium">{l.subject}</div>
+                          <pre className="mt-1 whitespace-pre-wrap font-sans text-neutral-700 leading-relaxed">{l.body}</pre>
+                          {l.followUp?.status === "sent" && (
+                            <>
+                              <div className="text-xs font-medium text-neutral-500 mt-3 mb-1">Follow-up</div>
+                              <pre className="whitespace-pre-wrap font-sans text-neutral-700">{l.followUp.body}</pre>
+                            </>
+                          )}
+                        </div>
+                        <div>
+                          <div className="text-xs font-medium text-neutral-500 mb-1">Their reply</div>
+                          {l.reply?.at ? (
+                            <>
+                              <div className="text-xs text-neutral-500">
+                                {l.reply.from} · {dateTime(l.reply.at)}
+                              </div>
+                              <p className="mt-1 text-neutral-800">{l.reply.snippet || "(no text)"}</p>
+                              <p className="mt-2 text-xs text-neutral-400">Reply from {l.fromEmail} in your mail app.</p>
+                            </>
+                          ) : (
+                            <p className="text-neutral-500">No reply yet.</p>
+                          )}
+                          {!["optout", "bounced"].includes(l.status) && (
+                            <button
+                              onClick={async (e) => {
+                                e.stopPropagation();
+                                await api(`/outreach/leads/${l._id}/optout`, { method: "POST" });
+                                reload();
+                              }}
+                              className={`${ghost} mt-3`}
+                            >
+                              Don't email again
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                )}
+              </React.Fragment>
+            ))}
+          </Table>
+          {data.total > data.pageSize && (
+            <div className="flex items-center gap-2 text-sm">
+              <button disabled={page === 0} onClick={() => setPage(page - 1)} className={ghost}>
+                Previous
+              </button>
+              <span className="text-neutral-500">
+                Page {page + 1} of {Math.ceil(data.total / data.pageSize)}
+              </span>
+              <button disabled={(page + 1) * data.pageSize >= data.total} onClick={() => setPage(page + 1)} className={ghost}>
+                Next
+              </button>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+/* ───────────── Mailboxes ───────────── */
+
+const tenDaysAgo = () => new Date(Date.now() - 10 * 86400e3).toISOString().slice(0, 10);
+
+function MailboxForm({ presets, initial, onSaved, onCancel }) {
+  const editing = !!initial;
+  const [f, setF] = useState(
+    initial
+      ? { fromName: initial.fromName, dailyCap: initial.dailyCap || "", startedAt: String(initial.startedAt || "").slice(0, 10), password: "" }
+      : { email: "", fromName: "", preset: "zoho_in", smtpHost: "", smtpPort: 465, imapHost: "", imapPort: 993, password: "", startedAt: tenDaysAgo(), dailyCap: "" }
+  );
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const save = async () => {
+    setBusy(true);
+    setErr("");
+    try {
+      const body = { ...f, dailyCap: f.dailyCap === "" ? 0 : Number(f.dailyCap) };
+      if (body.preset !== "custom") delete body.smtpHost;
+      if (editing && !body.password) delete body.password;
+      await (editing ? api(`/outreach/mailboxes/${initial._id}`, { method: "PATCH", body }) : api("/outreach/mailboxes", { method: "POST", body }));
+      onSaved();
+    } catch (e) {
+      setErr(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="space-y-3 text-sm">
+      {!editing && (
+        <>
+          <label className="block">
+            <span className="text-xs font-medium text-neutral-600">Email address</span>
+            <input value={f.email} onChange={set("email")} placeholder="sam@yourdomain.com" className={`${input} mt-1`} />
+          </label>
+          <label className="block">
+            <span className="text-xs font-medium text-neutral-600">Provider</span>
+            <select value={f.preset} onChange={set("preset")} className={`${input} mt-1`}>
+              {Object.entries(presets).map(([k, p]) => (
+                <option key={k} value={k}>
+                  {p.label}
+                </option>
+              ))}
+              <option value="custom">Other (enter servers)</option>
+            </select>
+          </label>
+          {f.preset === "custom" && (
+            <div className="grid grid-cols-[1fr_90px] gap-2">
+              <input value={f.smtpHost} onChange={set("smtpHost")} placeholder="SMTP server" className={input} />
+              <input value={f.smtpPort} onChange={set("smtpPort")} placeholder="465" className={input} />
+              <input value={f.imapHost} onChange={set("imapHost")} placeholder="IMAP server (for replies)" className={input} />
+              <input value={f.imapPort} onChange={set("imapPort")} placeholder="993" className={input} />
+            </div>
+          )}
+        </>
+      )}
+      <label className="block">
+        <span className="text-xs font-medium text-neutral-600">Sender name</span>
+        <input value={f.fromName} onChange={set("fromName")} placeholder="Sam Lee" className={`${input} mt-1`} />
+      </label>
+      <label className="block">
+        <span className="text-xs font-medium text-neutral-600">{editing ? "New app password (leave empty to keep)" : "App password"}</span>
+        <input type="password" autoComplete="new-password" value={f.password} onChange={set("password")} className={`${input} mt-1`} />
+        <span className="text-[11px] text-neutral-400">Stored encrypted. It's never shown again.</span>
+      </label>
+      <div className="grid grid-cols-2 gap-2">
+        <label className="block">
+          <span className="text-xs font-medium text-neutral-600">Started sending on</span>
+          <input type="date" value={f.startedAt} onChange={set("startedAt")} className={`${input} mt-1`} />
+        </label>
+        <label className="block">
+          <span className="text-xs font-medium text-neutral-600">Daily cap</span>
+          <input type="number" min="0" value={f.dailyCap} onChange={set("dailyCap")} placeholder="Auto (warm-up)" className={`${input} mt-1`} />
+        </label>
+      </div>
+      <p className="text-[11px] text-neutral-400">Auto cap by age: 8/day in week 1, 12 in week 2, 16 in week 3, 22 in week 4, then 30.</p>
+      {err && <p className="text-red-600">{err}</p>}
+      <div className="flex justify-end gap-2">
+        <button onClick={onCancel} className={`${btn} text-neutral-600 hover:bg-neutral-100`}>
+          Cancel
+        </button>
+        <button onClick={save} disabled={busy} className={dark}>
+          {busy && <Loader2 className="w-4 h-4 animate-spin" />} {editing ? "Save" : "Test & add"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function Mailboxes() {
+  const { data, error, reload } = useApi("/outreach/mailboxes");
+  const [form, setForm] = useState(null); // "new" | mailbox
+  const [del, setDel] = useState(null);
+  const [tests, setTests] = useState({});
+  const test = async (mb) => {
+    setTests((t) => ({ ...t, [mb._id]: "…" }));
+    try {
+      const { check } = await api(`/outreach/mailboxes/${mb._id}/test`, { method: "POST" });
+      setTests((t) => ({ ...t, [mb._id]: check.smtp === true && check.imap === true ? "Sending and replies OK" : [check.smtp !== true && `Sending: ${check.smtp}`, check.imap !== true && `Replies: ${check.imap}`].filter(Boolean).join(" · ") }));
+    } catch (e) {
+      setTests((t) => ({ ...t, [mb._id]: e.message }));
+    }
+    reload();
+  };
+  const toggle = async (mb) => {
+    await api(`/outreach/mailboxes/${mb._id}`, { method: "PATCH", body: { active: !mb.active } });
+    reload();
+  };
+  return (
+    <div className="space-y-4">
+      <div className="flex justify-between items-center gap-3">
+        <p className="text-sm text-neutral-500">Use an app password, not the account password. Replies are read from each inbox; nothing is added to the emails you send.</p>
+        <button onClick={() => setForm("new")} className={dark}>
+          <Plus className="w-4 h-4" /> Add mailbox
+        </button>
+      </div>
+      {error && <ErrorNote message={error} onRetry={reload} />}
+      {!data ? (
+        <div className="h-32 rounded-2xl border border-neutral-200 animate-pulse bg-neutral-50" />
+      ) : !data.mailboxes.length ? (
+        <Empty>No mailboxes yet. Add one to start sending.</Empty>
+      ) : (
+        <div className="grid md:grid-cols-2 gap-3">
+          {data.mailboxes.map((mb) => (
+            <div key={mb._id} className="rounded-2xl border border-neutral-200 bg-white p-4">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="font-medium truncate">{mb.email}</div>
+                  <div className="text-xs text-neutral-500">
+                    {mb.fromName || "No sender name"} · {mb.smtpHost}
+                  </div>
+                </div>
+                {mb.active ? <Badge tone="ok">Active</Badge> : <Badge tone="bad">Paused</Badge>}
+              </div>
+              <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+                <div className="rounded-lg bg-neutral-50 py-2">
+                  <div className="text-lg font-semibold tabular-nums">{mb.sent24}</div>
+                  <div className="text-[11px] text-neutral-500">last 24h</div>
+                </div>
+                <div className="rounded-lg bg-neutral-50 py-2">
+                  <div className="text-lg font-semibold tabular-nums">{mb.cap}</div>
+                  <div className="text-[11px] text-neutral-500">{mb.dailyCap ? "daily cap" : "auto cap"}</div>
+                </div>
+                <div className="rounded-lg bg-neutral-50 py-2">
+                  <div className="text-lg font-semibold tabular-nums">{mb.scheduled}</div>
+                  <div className="text-[11px] text-neutral-500">scheduled</div>
+                </div>
+              </div>
+              {mb.pausedReason && <p className="mt-2 text-xs text-red-600">{mb.pausedReason}</p>}
+              {mb.lastError && <p className="mt-2 text-xs text-amber-700">Last problem ({ago(mb.lastErrorAt)}): {mb.lastError}</p>}
+              <p className="mt-2 text-[11px] text-neutral-400">Replies checked {mb.imapHost ? ago(mb.imapCheckedAt) : "— no IMAP server"}</p>
+              {tests[mb._id] && <p className="mt-1 text-xs text-neutral-600">{tests[mb._id]}</p>}
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button onClick={() => test(mb)} className={ghost}>
+                  Test
+                </button>
+                <button onClick={() => setForm(mb)} className={ghost}>
+                  Edit
+                </button>
+                <button onClick={() => toggle(mb)} className={ghost}>
+                  {mb.active ? "Pause" : "Resume"}
+                </button>
+                <button onClick={() => setDel(mb)} className={`${btn} text-red-600 hover:bg-red-50`}>
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      <Sheet open={!!form} onClose={() => setForm(null)} label="Mailbox">
+        <h2 className="text-lg font-semibold tracking-tight pr-8 mb-3">{form === "new" ? "Add a mailbox" : `Edit ${form?.email || ""}`}</h2>
+        {form && (
+          <MailboxForm
+            presets={data?.presets || {}}
+            initial={form === "new" ? null : form}
+            onCancel={() => setForm(null)}
+            onSaved={() => {
+              setForm(null);
+              reload();
+            }}
+          />
+        )}
+      </Sheet>
+      <Confirm
+        open={!!del}
+        title={`Remove ${del?.email}?`}
+        cta="Remove"
+        danger
+        onClose={() => setDel(null)}
+        onConfirm={async () => {
+          await api(`/outreach/mailboxes/${del._id}`, { method: "DELETE" });
+          reload();
+        }}
+      >
+        Its scheduled emails go back to Approved. The history of what it sent stays.
+      </Confirm>
+    </div>
+  );
+}
+
+/* ───────────── Settings ───────────── */
+
+function Settings() {
+  const { data, error, reload } = useApi("/outreach/settings");
+  const opt = useApi("/outreach/optouts");
+  const [f, setF] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [newOpt, setNewOpt] = useState("");
+  useEffect(() => {
+    if (data) setF(data);
+  }, [data]);
+  if (error) return <ErrorNote message={error} onRetry={reload} />;
+  if (!f) return <div className="h-40 rounded-2xl border border-neutral-200 animate-pulse bg-neutral-50" />;
+  const set = (k) => (e) => {
+    setSaved(false);
+    setF({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
+  };
+  const save = async () => {
+    setBusy(true);
+    try {
+      setF(await api("/outreach/settings", { method: "PUT", body: f }));
+      setSaved(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="space-y-5">
+      <Card title="How drafts are written" sub="Instructions for the first email. Changes apply to new drafts and Rewrite.">
+        <textarea value={f.guidance} onChange={set("guidance")} rows={14} className={`${area} leading-relaxed`} />
+      </Card>
+      <Card title="Follow-up">
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={f.followUpEnabled} onChange={set("followUpEnabled")} /> Send one follow-up if there's no reply after
+          <input type="number" min="1" max="14" value={f.followUpDays} onChange={set("followUpDays")} className="h-8 w-16 rounded-lg border border-neutral-300 px-2" /> days
+        </label>
+        <textarea value={f.followUpGuidance} onChange={set("followUpGuidance")} rows={3} className={`${area} mt-3`} />
+      </Card>
+      <Card title="Added to every email" sub="{name} is the mailbox's sender name, {first} its first name.">
+        <div className="space-y-3">
+          <label className="block text-xs font-medium text-neutral-600">
+            Signature
+            <textarea value={f.signature} onChange={set("signature")} rows={3} className={`${area} mt-1`} />
+          </label>
+          <label className="block text-xs font-medium text-neutral-600">
+            Opt-out line
+            <input value={f.optoutLine} onChange={set("optoutLine")} className={`${input} mt-1`} />
+          </label>
+          <label className="block text-xs font-medium text-neutral-600">
+            Postal address (required by US law for cold email)
+            <input value={f.postalAddress} onChange={set("postalAddress")} placeholder="Company name, street, city, country" className={`${input} mt-1`} />
+          </label>
+        </div>
+      </Card>
+      <div className="flex items-center gap-3">
+        <button onClick={save} disabled={busy} className={dark}>
+          {busy && <Loader2 className="w-4 h-4 animate-spin" />} Save settings
+        </button>
+        {saved && <span className="text-sm text-emerald-700">Saved</span>}
+      </div>
+      <Card title="Never email" sub="Shared by every mailbox. Bounces and people who ask to stop are added automatically.">
+        <div className="flex gap-2">
+          <input value={newOpt} onChange={(e) => setNewOpt(e.target.value)} placeholder="email@domain.com or domain.com" className={`${input} max-w-xs`} />
+          <button
+            onClick={async () => {
+              await api("/outreach/optouts", { method: "POST", body: { value: newOpt } });
+              setNewOpt("");
+              opt.reload();
+            }}
+            disabled={!newOpt.trim()}
+            className={ghost}
+          >
+            Add
+          </button>
+        </div>
+        <ul className="mt-3 divide-y divide-neutral-100 text-sm max-h-72 overflow-y-auto">
+          {(opt.data || []).map((o) => (
+            <li key={o._id} className="flex items-center justify-between py-2">
+              <span>
+                {o.email || `*@${o.domain}`} <span className="text-xs text-neutral-400">· {o.reason} · {ago(o.createdAt)}</span>
+              </span>
+              <button
+                onClick={async () => {
+                  await api(`/outreach/optouts/${o._id}`, { method: "DELETE" });
+                  opt.reload();
+                }}
+                className="text-xs text-neutral-500 hover:text-red-600"
+              >
+                Remove
+              </button>
+            </li>
+          ))}
+          {opt.data && !opt.data.length && <li className="py-2 text-neutral-500">Nobody yet.</li>}
+        </ul>
+      </Card>
+    </div>
+  );
+}
+
+export default function Outreach() {
+  const [tab, setTab] = useState(() => {
+    try {
+      return sessionStorage.getItem("outreach-tab") || "overview";
+    } catch {
+      return "overview";
+    }
+  });
+  useEffect(() => {
+    try {
+      sessionStorage.setItem("outreach-tab", tab);
+    } catch {}
+  }, [tab]);
+  return (
+    <div className="space-y-5">
+      <PageHead title="Outreach" sub="Write to founders from your mailboxes, a few at a time, and track what comes back." />
+      <Segmented options={TABS} value={tab} onChange={setTab} />
+      {tab === "overview" && <Overview />}
+      {tab === "queue" && <Queue />}
+      {tab === "sent" && <Sent />}
+      {tab === "mailboxes" && <Mailboxes />}
+      {tab === "settings" && <Settings />}
+    </div>
+  );
+}

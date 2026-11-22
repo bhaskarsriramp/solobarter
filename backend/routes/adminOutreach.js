@@ -1,0 +1,317 @@
+/**
+ * Admin: founder outreach. Mounted at /api/admin/outreach, admins only.
+ * Mailbox app passwords are write-only: stored encrypted, never sent back.
+ */
+import express from "express";
+import mongoose from "mongoose";
+import { requireAuth } from "./auth.js";
+import { OutreachLead, OutreachMailbox, OutreachOptout, OutreachSettings, outreachSettings } from "../models/Outreach.js";
+import { PRESETS, addOptout, capFor, draftLead, importLeads, scheduleApproved, sealPassword, sentLast24h, testMailbox, warmupCap } from "../services/outreach.js";
+
+const router = express.Router();
+router.use(requireAuth, (req, res, next) => (req.user?.role === "admin" ? next() : res.status(403).json({ error: "Admin access required" })));
+
+const DAY = 86400000;
+const isId = (v) => mongoose.isValidObjectId(String(v || ""));
+const wrap = (fn) => async (req, res) => {
+  try {
+    await fn(req, res);
+  } catch (err) {
+    if (!err.status) console.error("[outreach]", req.method, req.path, err);
+    res.status(err.status || 500).json({ error: err.status ? err.message : "Something went wrong." });
+  }
+};
+const bad = (message) => Object.assign(new Error(message), { status: 400 });
+
+/* ───────────── Mailboxes ───────────── */
+
+async function mailboxView(mb) {
+  const [sent24, scheduled] = await Promise.all([sentLast24h(mb._id), OutreachLead.countDocuments({ mailbox: mb._id, status: { $in: ["scheduled", "sending"] } })]);
+  const { pass, ...rest } = mb;
+  return { ...rest, hasPassword: !!pass?.codeEnc, cap: capFor(mb), autoCap: warmupCap(mb.startedAt), sent24, scheduled };
+}
+
+router.get("/mailboxes", wrap(async (req, res) => {
+  const list = await OutreachMailbox.find().sort({ createdAt: 1 }).lean();
+  res.json({ mailboxes: await Promise.all(list.map(mailboxView)), presets: PRESETS });
+}));
+
+function mailboxFields(b, creating) {
+  const out = {};
+  if (creating || b.email !== undefined) {
+    const email = String(b.email || "").trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email)) throw bad("Enter a valid email address.");
+    out.email = email;
+  }
+  const preset = PRESETS[b.preset];
+  if (preset) Object.assign(out, { smtpHost: preset.smtpHost, smtpPort: preset.smtpPort, imapHost: preset.imapHost, imapPort: preset.imapPort });
+  for (const k of ["smtpHost", "imapHost"]) if (b[k] !== undefined && !preset) out[k] = String(b[k]).trim();
+  for (const k of ["smtpPort", "imapPort"]) if (b[k] !== undefined && !preset) out[k] = Number(b[k]) || undefined;
+  if (b.fromName !== undefined) out.fromName = String(b.fromName).trim().slice(0, 60);
+  if (b.dailyCap !== undefined) out.dailyCap = Math.max(0, Math.min(200, Math.round(Number(b.dailyCap) || 0)));
+  if (b.startedAt) out.startedAt = new Date(b.startedAt);
+  if (b.password) out.pass = sealPassword(b.password);
+  if (creating && !out.smtpHost) throw bad("Pick a provider or enter the SMTP server.");
+  if (creating && !out.pass) throw bad("Enter the app password.");
+  return out;
+}
+
+router.post("/mailboxes", wrap(async (req, res) => {
+  const fields = mailboxFields(req.body || {}, true);
+  if (await OutreachMailbox.exists({ email: fields.email })) throw bad("That mailbox is already added.");
+  const check = await testMailbox(fields);
+  if (check.smtp !== true) throw bad(`Couldn't sign in to send: ${check.smtp}`);
+  const mb = await OutreachMailbox.create(fields);
+  res.json({ mailbox: await mailboxView(mb.toObject()), check });
+}));
+
+router.patch("/mailboxes/:id", wrap(async (req, res) => {
+  if (!isId(req.params.id)) throw bad("Bad id");
+  const b = req.body || {};
+  const fields = mailboxFields(b, false);
+  delete fields.email;
+  if (b.active !== undefined) {
+    fields.active = !!b.active;
+    if (fields.active) fields.pausedReason = "";
+  }
+  const mb = await OutreachMailbox.findByIdAndUpdate(req.params.id, { $set: fields }, { new: true }).lean();
+  if (!mb) throw bad("Mailbox not found");
+  // Paused: scheduled emails go back to Approved so another mailbox can take them.
+  if (fields.active === false) await OutreachLead.updateMany({ mailbox: mb._id, status: "scheduled" }, { $set: { status: "approved", mailbox: null, scheduledAt: null } });
+  res.json({ mailbox: await mailboxView(mb) });
+}));
+
+router.post("/mailboxes/:id/test", wrap(async (req, res) => {
+  const mb = isId(req.params.id) && (await OutreachMailbox.findById(req.params.id).lean());
+  if (!mb) throw bad("Mailbox not found");
+  const check = await testMailbox(mb);
+  await OutreachMailbox.updateOne({ _id: mb._id }, { $set: check.smtp === true && check.imap === true ? { lastError: "" } : { lastError: [check.smtp, check.imap].filter((x) => x !== true).join(" · "), lastErrorAt: new Date() } });
+  res.json({ check });
+}));
+
+router.delete("/mailboxes/:id", wrap(async (req, res) => {
+  if (!isId(req.params.id)) throw bad("Bad id");
+  await OutreachLead.updateMany({ mailbox: req.params.id, status: "scheduled" }, { $set: { status: "approved", mailbox: null, scheduledAt: null } });
+  await OutreachMailbox.deleteOne({ _id: req.params.id });
+  res.json({ ok: true });
+}));
+
+/* ───────────── Settings ───────────── */
+
+router.get("/settings", wrap(async (req, res) => res.json(await outreachSettings())));
+router.put("/settings", wrap(async (req, res) => {
+  const b = req.body || {};
+  const set = {};
+  for (const k of ["guidance", "followUpGuidance", "signature", "optoutLine", "postalAddress"]) if (b[k] !== undefined) set[k] = String(b[k]).slice(0, 6000);
+  if (b.followUpEnabled !== undefined) set.followUpEnabled = !!b.followUpEnabled;
+  if (b.followUpDays !== undefined) set.followUpDays = Math.max(1, Math.min(14, Number(b.followUpDays) || 4));
+  await outreachSettings();
+  res.json(await OutreachSettings.findOneAndUpdate({ key: "main" }, { $set: set }, { new: true }).lean());
+}));
+
+/* ───────────── Leads ───────────── */
+
+router.post("/leads/import", wrap(async (req, res) => res.json(await importLeads(req.body?.text, req.user.email))));
+
+const GROUPS = {
+  working: ["new", "researching"],
+  review: ["draft"],
+  approved: ["approved"],
+  scheduled: ["scheduled", "sending"],
+  problems: ["research_failed", "failed"],
+  skipped: ["skipped"],
+};
+
+router.get("/leads", wrap(async (req, res) => {
+  const group = GROUPS[req.query.group] ? req.query.group : "review";
+  const q = { status: { $in: GROUPS[group] } };
+  const s = String(req.query.q || "").trim().toLowerCase();
+  if (s) q.$or = [{ email: { $regex: s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") } }, { domain: { $regex: s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") } }];
+  const sort = group === "scheduled" ? { scheduledAt: 1 } : { createdAt: 1 };
+  const [rows, counts] = await Promise.all([
+    OutreachLead.find(q).sort(sort).limit(300).lean(),
+    OutreachLead.aggregate([{ $group: { _id: "$status", n: { $sum: 1 } } }]),
+  ]);
+  const by = Object.fromEntries(counts.map((c) => [c._id, c.n]));
+  res.json({ rows, counts: Object.fromEntries(Object.entries(GROUPS).map(([g, sts]) => [g, sts.reduce((a, st) => a + (by[st] || 0), 0)])) });
+}));
+
+router.patch("/leads/:id", wrap(async (req, res) => {
+  if (!isId(req.params.id)) throw bad("Bad id");
+  const b = req.body || {};
+  const set = {};
+  if (b.subject !== undefined) set.subject = String(b.subject).slice(0, 160);
+  if (b.body !== undefined) set.body = String(b.body).slice(0, 4000);
+  if (b.followUpBody !== undefined) set["followUp.body"] = String(b.followUpBody).slice(0, 2000);
+  if (b.followUpEnabled !== undefined) set["followUp.enabled"] = !!b.followUpEnabled;
+  const lead = await OutreachLead.findOneAndUpdate({ _id: req.params.id, status: { $in: ["draft", "approved", "scheduled"] } }, { $set: set }, { new: true }).lean();
+  if (!lead) throw bad("This email can't be edited any more.");
+  res.json({ lead });
+}));
+
+const MOVES = {
+  approve: { from: ["draft"], set: { status: "approved" } },
+  unapprove: { from: ["approved"], set: { status: "draft" } },
+  skip: { from: ["draft", "approved", "research_failed", "failed", "new"], set: { status: "skipped" } },
+  restore: { from: ["skipped"], set: { status: "draft" } },
+  unschedule: { from: ["scheduled"], set: { status: "approved", mailbox: null, scheduledAt: null } },
+  retry: { from: ["research_failed"], set: { status: "new", error: "" } },
+  resend: { from: ["failed"], set: { status: "approved", error: "", tries: 0 } },
+};
+
+router.post("/leads/:id/:action", wrap(async (req, res) => {
+  const { id, action } = req.params;
+  if (!isId(id)) throw bad("Bad id");
+  if (action === "redraft") {
+    const lead = await OutreachLead.findOne({ _id: id, status: { $in: ["draft", "approved"] } });
+    if (!lead?.research) throw bad("Nothing to redraft.");
+    const mb = await OutreachMailbox.findOne({ active: true }).select("fromName").lean();
+    const d = await draftLead(lead, mb?.fromName);
+    Object.assign(lead, { subject: d.subject, body: d.body, status: "draft" });
+    lead.followUp.body = d.followUp;
+    await lead.save();
+    return res.json({ lead });
+  }
+  if (action === "optout") {
+    const lead = await OutreachLead.findById(id);
+    if (!lead) throw bad("Not found");
+    await addOptout(lead.email, `marked by ${req.user.email}`);
+    await OutreachLead.updateOne({ _id: id }, { $set: { status: "optout", "followUp.status": "cancelled" } });
+    return res.json({ ok: true });
+  }
+  const move = MOVES[action];
+  if (!move) throw bad("Unknown action");
+  const lead = await OutreachLead.findOneAndUpdate({ _id: id, status: { $in: move.from } }, { $set: move.set }, { new: true }).lean();
+  if (!lead) throw bad("That email has already moved on.");
+  res.json({ lead });
+}));
+
+router.post("/approve-all", wrap(async (req, res) => {
+  const r = await OutreachLead.updateMany({ status: "draft", subject: { $ne: "" } }, { $set: { status: "approved" } });
+  res.json({ approved: r.modifiedCount });
+}));
+
+/** Preview what a send would do, without scheduling. */
+router.get("/send-preview", wrap(async (req, res) => {
+  const mailboxes = await OutreachMailbox.find({ active: true }).lean();
+  const approved = await OutreachLead.countDocuments({ status: "approved" });
+  const rooms = [];
+  for (const mb of mailboxes) {
+    const scheduled = await OutreachLead.countDocuments({ mailbox: mb._id, status: { $in: ["scheduled", "sending"] } });
+    rooms.push({ email: mb.email, cap: capFor(mb), room: Math.max(0, capFor(mb) - (await sentLast24h(mb._id)) - scheduled) });
+  }
+  res.json({ approved, mailboxes: rooms });
+}));
+
+router.post("/send", wrap(async (req, res) => {
+  const { spreadHours, maxPerMailbox } = req.body || {};
+  if (!(Number(spreadHours) > 0)) throw bad("Pick how long to spread the emails over.");
+  res.json(await scheduleApproved({ spreadHours, maxPerMailbox }));
+}));
+
+router.post("/unschedule-all", wrap(async (req, res) => {
+  const r = await OutreachLead.updateMany({ status: "scheduled" }, { $set: { status: "approved", mailbox: null, scheduledAt: null } });
+  res.json({ moved: r.modifiedCount });
+}));
+
+/* ───────────── Sent log + stats ───────────── */
+
+function rangeOf(q) {
+  const to = q.to ? new Date(`${q.to}T23:59:59.999Z`) : new Date();
+  const days = { "7d": 7, "28d": 28, "90d": 90 }[q.range] || 0;
+  const from = q.from ? new Date(`${q.from}T00:00:00Z`) : new Date(to.getTime() - (days || 7) * DAY);
+  if (!(from < to)) throw bad("The start date must be before the end date.");
+  return { from, to };
+}
+
+router.get("/sent", wrap(async (req, res) => {
+  const { from, to } = rangeOf(req.query);
+  const q = { sentAt: { $gte: from, $lte: to } };
+  if (req.query.status && req.query.status !== "all") q.status = req.query.status;
+  if (isId(req.query.mailbox)) q.mailbox = req.query.mailbox;
+  const s = String(req.query.q || "").trim().toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  if (s) q.$or = [{ email: { $regex: s } }, { domain: { $regex: s } }, { subject: { $regex: s, $options: "i" } }];
+  const page = Math.max(0, Number(req.query.page) || 0);
+  const [rows, total] = await Promise.all([OutreachLead.find(q).sort({ sentAt: -1 }).skip(page * 50).limit(50).lean(), OutreachLead.countDocuments(q)]);
+  res.json({ rows, total, page, pageSize: 50 });
+}));
+
+router.get("/stats", wrap(async (req, res) => {
+  const { from, to } = rangeOf(req.query);
+  const inRange = { $gte: from, $lte: to };
+  const [leads, followUps, mailboxes, pipeline, optouts] = await Promise.all([
+    OutreachLead.find({ sentAt: inRange }).select("status sentAt mailbox reply.kind").lean(),
+    OutreachLead.find({ "followUp.sentAt": inRange }).select("followUp.sentAt mailbox").lean(),
+    OutreachMailbox.find().lean(),
+    OutreachLead.aggregate([{ $group: { _id: "$status", n: { $sum: 1 } } }]),
+    OutreachOptout.countDocuments({ createdAt: inRange }),
+  ]);
+  const count = (fn) => leads.filter(fn).length;
+  const sent = leads.length;
+  const replied = count((l) => l.status === "replied");
+  const bounced = count((l) => l.status === "bounced");
+  const optedOut = count((l) => l.status === "optout");
+
+  // Emails per day (first emails + follow-ups), filling empty days.
+  const days = [];
+  for (let d = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth(), from.getUTCDate())); d <= to; d = new Date(d.getTime() + DAY)) days.push(d.toISOString().slice(0, 10));
+  const perDay = Object.fromEntries(days.map((d) => [d, 0]));
+  for (const l of leads) perDay[l.sentAt.toISOString().slice(0, 10)] = (perDay[l.sentAt.toISOString().slice(0, 10)] || 0) + 1;
+  for (const l of followUps) perDay[l.followUp.sentAt.toISOString().slice(0, 10)] = (perDay[l.followUp.sentAt.toISOString().slice(0, 10)] || 0) + 1;
+
+  const perMailbox = await Promise.all(
+    mailboxes.map(async (mb) => {
+      const mine = leads.filter((l) => String(l.mailbox) === String(mb._id));
+      const n = mine.length;
+      const b = mine.filter((l) => l.status === "bounced").length;
+      return {
+        _id: mb._id,
+        email: mb.email,
+        active: mb.active,
+        pausedReason: mb.pausedReason,
+        lastError: mb.lastError,
+        sent: n,
+        followUps: followUps.filter((l) => String(l.mailbox) === String(mb._id)).length,
+        replied: mine.filter((l) => l.status === "replied").length,
+        bounced: b,
+        optedOut: mine.filter((l) => l.status === "optout").length,
+        bounceRate: n ? b / n : 0,
+        cap: capFor(mb),
+        sent24: await sentLast24h(mb._id),
+      };
+    })
+  );
+  res.json({
+    range: { from, to },
+    totals: {
+      sent,
+      followUps: followUps.length,
+      replied,
+      bounced,
+      optedOut,
+      optoutsAdded: optouts,
+      replyRate: sent ? replied / sent : 0,
+      bounceRate: sent ? bounced / sent : 0,
+    },
+    perDay: days.map((d) => ({ day: d, n: perDay[d] || 0 })),
+    perMailbox,
+    pipeline: Object.fromEntries(pipeline.map((p) => [p._id, p.n])),
+  });
+}));
+
+/* ───────────── Opt-outs ───────────── */
+
+router.get("/optouts", wrap(async (req, res) => res.json(await OutreachOptout.find().sort({ createdAt: -1 }).limit(500).lean())));
+router.post("/optouts", wrap(async (req, res) => {
+  const v = String(req.body?.value || "").trim().toLowerCase();
+  if (!v) throw bad("Enter an email or a domain.");
+  if (v.includes("@")) await addOptout(v, `added by ${req.user.email}`);
+  else await OutreachOptout.updateOne({ domain: v, email: "" }, { $setOnInsert: { domain: v, email: "", reason: `added by ${req.user.email}` } }, { upsert: true });
+  res.json({ ok: true });
+}));
+router.delete("/optouts/:id", wrap(async (req, res) => {
+  if (isId(req.params.id)) await OutreachOptout.deleteOne({ _id: req.params.id });
+  res.json({ ok: true });
+}));
+
+export default router;

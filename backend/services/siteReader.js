@@ -49,7 +49,7 @@ function vertexUrl() {
   return `https://${host}/v1/projects/${project}/locations/${location}/publishers/google/models/${model}:generateContent`;
 }
 
-async function askJSON(prompt, label) {
+export async function askJSON(prompt, label) {
   const t = Date.now();
   try {
     const res = await fetch(vertexUrl(), {

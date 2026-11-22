@@ -1,11 +1,12 @@
 import React, { useEffect } from "react";
 import { NavLink, Navigate, Route, Routes } from "react-router-dom";
-import { Activity as ActivityIcon, BarChart3, ClipboardCheck, CreditCard, Flag, Globe, Mail, Rocket, Ticket, Users as UsersIcon } from "lucide-react";
+import { Activity as ActivityIcon, BarChart3, ClipboardCheck, CreditCard, Flag, Globe, Mail, Rocket, Send, Ticket, Users as UsersIcon } from "lucide-react";
 import Overview from "./Overview";
 import Users from "./Users";
 import UserDetail from "./UserDetail";
 import { Payments, Scans, Emails, Activity } from "./Lists";
 import Reports from "./Reports";
+import Outreach from "./Outreach";
 import { SeatCodes, StartupsTab, ClaimsTab } from "../Admin";
 
 /**
@@ -23,6 +24,7 @@ const NAV = [
   { to: "/admin/payments", label: "Payments", icon: CreditCard },
   { to: "/admin/scans", label: "Website checks", icon: Globe },
   { to: "/admin/emails", label: "Emails", icon: Mail },
+  { to: "/admin/outreach", label: "Outreach", icon: Send },
 ];
 
 const linkCls = ({ isActive }) =>
@@ -65,6 +67,7 @@ export default function AdminApp() {
             <Route path="payments" element={<Payments />} />
             <Route path="scans" element={<Scans />} />
             <Route path="emails" element={<Emails />} />
+            <Route path="outreach" element={<Outreach />} />
             <Route path="*" element={<Navigate to="/admin" replace />} />
           </Routes>
         </main>

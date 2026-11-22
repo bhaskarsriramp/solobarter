@@ -7,6 +7,7 @@ import Startup from "./models/Startup.js";
 import Ban from "./models/Ban.js";
 import Claim from "./models/Claim.js";
 import { settleClaim, refundClaim, refundLapse } from "./services/claims.js";
+import { sendDue, processNewLeads, checkReplies } from "./services/outreach.js";
 
 
 async function checkDeadlines() {
@@ -118,6 +119,25 @@ mongoose.connect(config.mongoUri).then(() => {
     checkDeadlines().catch(console.error);
     checkClaims().catch(console.error);
   });
+
+  // Founder outreach: send what's due every minute; research new rows; read replies every 10 minutes.
+  // Each job skips a tick if the previous run is still going.
+  const once = (fn) => {
+    let busy = false;
+    return () => {
+      if (busy) return;
+      busy = true;
+      fn().catch((e) => console.error("[outreach]", e.message)).finally(() => (busy = false));
+    };
+  };
+  const sendTick = once(sendDue);
+  const researchTick = once(() => processNewLeads(3));
+  const replyTick = once(checkReplies);
+  cron.schedule("* * * * *", () => {
+    sendTick();
+    researchTick();
+  });
+  cron.schedule("*/10 * * * *", replyTick);
 
   // Run on startup
   checkDeadlines().catch(console.error);

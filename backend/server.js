@@ -14,6 +14,7 @@ import adminRoutes from "./routes/admin.js";
 import poolRoutes, { MAX_MONTHS } from "./routes/pool.js";
 import billingRoutes from "./routes/billing.js";
 import adminPanelRoutes from "./routes/adminPanel.js";
+import adminOutreachRoutes from "./routes/adminOutreach.js";
 import activityRoutes from "./routes/activity.js";
 import { REPORT_HOURS, CURE_HOURS } from "./services/claims.js";
 
@@ -74,6 +75,7 @@ app.use("/api/startups", startupRoutes);
 app.use("/api/matches", matchRoutes);
 app.use("/api/trades", tradeRoutes);
 app.use("/api/wallet", walletRoutes);
+app.use("/api/admin/outreach", adminOutreachRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/admin", adminPanelRoutes);
 app.use("/api/activity", activityRoutes);
