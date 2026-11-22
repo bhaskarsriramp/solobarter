@@ -547,19 +547,15 @@ export function BenefitsSection() {
 
           <article className="bn-card">
             <div className="bn-viz" aria-hidden="true">
-              <div style={{ width: "100%", maxWidth: "260px" }}>
-                <div className="bn-flow">
-                  <div className="bn-seat"><div className="bn-k">Your seat</div><div className="mono">••••7KQ2</div></div>
-                  <svg className="bn-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
-                  <div className="bn-earn">Earned<b>+$57</b></div>
-                </div>
-                <div className="bn-gauge"><i /></div>
-                <div className="bn-gauge-l mono"><span>$0</span><span>pauses at $300</span></div>
+              <div className="bn-ui">
+                <div className="bn-row"><span className="bn-tag bn-tag-brand">Picked for you</span><span className="bn-k">Explore</span></div>
+                <div className="bn-row" style={{ marginTop: "10px" }}><span className="bn-co"><span className="bn-logo">F</span><b>FeedPing</b></span></div>
+                <div className="bn-row"><span className="bn-k">You need</span><span className="bn-ok">Feedback ✓</span></div>
               </div>
             </div>
             <div className="bn-body">
-              <h3>Spare seats become budget</h3>
-              <p>A seat you'd never sell costs you almost nothing to give. Each claim earns its full value in credits, and your seats pause at $300 so you never give away more than you can spend.</p>
+              <h3>Seen by founders who need you</h3>
+              <p>Your startup is shown to every verified founder on SoloSaaS. Founders who need what you offer see you first, under "Picked for you".</p>
             </div>
           </article>
 
@@ -577,34 +573,6 @@ export function BenefitsSection() {
             <div className="bn-body">
               <h3>Real founders using your product</h3>
               <p>Each claim puts your product in the hands of a verified founder who chose it. That's real usage, feedback and word of mouth from people who build too.</p>
-            </div>
-          </article>
-
-          <article className="bn-card">
-            <div className="bn-viz" aria-hidden="true">
-              <div className="bn-ui">
-                <div className="bn-row"><span className="bn-tag bn-tag-brand">Picked for you</span><span className="bn-k">Explore</span></div>
-                <div className="bn-row" style={{ marginTop: "10px" }}><span className="bn-co"><span className="bn-logo">F</span><b>FeedPing</b></span></div>
-                <div className="bn-row"><span className="bn-k">Matches what you need</span><span className="bn-ok">Feedback ✓</span></div>
-              </div>
-            </div>
-            <div className="bn-body">
-              <h3>Seen by founders who need you</h3>
-              <p>Your startup is shown to every verified founder on SoloSaaS. Founders who need what you offer see you first, under "Picked for you".</p>
-            </div>
-          </article>
-
-          <article className="bn-card">
-            <div className="bn-viz" aria-hidden="true">
-              <div className="bn-ui">
-                <div className="bn-k" style={{ fontSize: "11px" }}>SoloSaaS · to you</div>
-                <div style={{ marginTop: "4px", fontWeight: 600 }}>Founders want Tasko</div>
-                <div className="bn-count"><b>4</b><span className="bn-k">tapped "I want this"</span></div>
-              </div>
-            </div>
-            <div className="bn-body">
-              <h3>Know who wants your product</h3>
-              <p>Founders can tap "I want this" on your startup even before you offer a seat. We email you each time, with the count, so you know there's demand.</p>
             </div>
           </article>
 
