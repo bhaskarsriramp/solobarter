@@ -33,8 +33,9 @@
 @keyframes s1-cursor{0%,30%{opacity:0;transform:translate(-150px,70px)}38%{opacity:1;transform:translate(-150px,70px)}50%{opacity:1;transform:translate(0,0)}53%{transform:translate(0,0) scale(.85)}56%{transform:translate(0,0) scale(1)}86%{opacity:1}92%,100%{opacity:0;transform:translate(0,0)}}
 .lp .s1-btn{animation:s1-btn 8s ease infinite}
 @keyframes s1-btn{0%,52%{transform:none}54%{transform:scale(.92)}57%,100%{transform:none}}
-.lp .s1-row{animation:s1-row 8s ease infinite;max-height:60px}
-@keyframes s1-row{0%,55%{max-height:0;opacity:0;transform:translateY(-8px)}63%,100%{max-height:60px;opacity:1;transform:none}}
+/* The new seat row keeps its space and only fades/slides in, so the card never changes height (nothing below moves). */
+.lp .s1-row{animation:s1-row 8s ease infinite}
+@keyframes s1-row{0%,55%{opacity:0;transform:translateY(-8px)}63%,100%{opacity:1;transform:none}}
 .lp .s1-old{animation:s1-old 8s ease infinite}
 @keyframes s1-old{0%,58%{opacity:1}63%,100%{opacity:0}}
 .lp .s1-new{animation:s1-new 8s ease infinite}
@@ -98,7 +99,7 @@
 @keyframes count{0%{--n:1}100%{--n:var(--to)}}
 .lp .inview .count-pop{animation:pop 1.8s ease both}
 @keyframes pop{0%,88%{transform:none}94%{transform:scale(1.08)}100%{transform:none}}
-.lp .ia{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:40px;align-items:center}
+.lp .ia{overflow-anchor:none;display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:40px;align-items:center}
 .lp .ia-list{display:flex;flex-direction:column;gap:6px}
 .lp .ia-item{border-radius:16px;padding:14px 16px;background:#ffffff;box-shadow:0 8px 24px -16px rgba(0,0,0,.25)}
 .lp .ia-item .t{display:flex;align-items:center;gap:12px;font-size:16px;font-weight:600;color:#0a0a0a}
@@ -186,6 +187,7 @@
 .lp .ia-toast2{opacity:0;animation:ia-toast2 16s ease infinite}
 @keyframes ia-toast2{0%,88%{opacity:0;transform:translate(-50%,10px)}91%,96%{opacity:1;transform:translate(-50%,0)}99%,100%{opacity:0;transform:translate(-50%,6px)}}
 @media (max-width:960px){
+.lp .ia-list{justify-content:flex-start}
 .lp .ia{grid-template-columns:minmax(0,1fr);gap:24px}
 }
 @media (max-width:560px){

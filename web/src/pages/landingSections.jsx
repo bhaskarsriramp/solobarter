@@ -208,7 +208,9 @@ export function SeeInAction() {
         d.style.setProperty("--dh", dh + "px");
         maxD = Math.max(maxD, dh);
       });
-      list.style.minHeight = Math.ceil(base + maxD + 8) + "px";
+      // A fixed height (not min-height): whatever the descriptions do inside, the list's
+      // footprint never changes, so sections below never move.
+      list.style.height = Math.ceil(base + maxD + 8) + "px";
     };
     fit();
     const ro = "ResizeObserver" in window ? new ResizeObserver(fit) : null;
