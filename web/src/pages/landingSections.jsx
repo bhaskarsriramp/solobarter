@@ -53,13 +53,13 @@ export function HeroVisual() {
 </div>
 </article>
 
-<div className="hide-sm float-a" style={{ position: "absolute", left: "0", top: "70px", width: "236px", background: "#ffffff", border: "1px solid #e5e5e5", borderRadius: "16px", padding: "14px 16px", boxShadow: "0 20px 40px -24px rgba(10,10,10,0.35)" }}>
+<div className="hv-landed float-a" style={{ position: "absolute", left: "0", top: "70px", width: "236px", background: "#ffffff", border: "1px solid #e5e5e5", borderRadius: "16px", padding: "14px 16px", boxShadow: "0 20px 40px -24px rgba(10,10,10,0.35)" }}>
 <div style={{ fontSize: "12px", color: "#737373" }}>Credits</div>
 <div style={{ marginTop: "2px", display: "flex", alignItems: "baseline", gap: "8px" }}><span style={{ fontSize: "28px", fontWeight: "600", letterSpacing: "-0.03em", color: "#047857" }}>+$87</span><span style={{ fontSize: "12px", color: "#737373" }}>landed</span></div>
 <div style={{ marginTop: "8px", fontSize: "12px", lineHeight: "1.5", color: "#525252" }}>FeedPing claimed your Clipo seat and confirmed it works.</div>
 </div>
 
-<div className="hide-sm float-b" style={{ position: "absolute", right: "18px", bottom: "0", display: "flex", alignItems: "center", gap: "10px", background: "#0a0a0a", color: "#ffffff", borderRadius: "14px", padding: "12px 14px", boxShadow: "0 20px 40px -20px rgba(10,10,10,0.5)" }}>
+<div className="hv-hide-small float-b" style={{ position: "absolute", right: "18px", bottom: "0", display: "flex", alignItems: "center", gap: "10px", background: "#0a0a0a", color: "#ffffff", borderRadius: "14px", padding: "12px 14px", boxShadow: "0 20px 40px -20px rgba(10,10,10,0.5)" }}>
 <span style={{ width: "28px", height: "28px", borderRadius: "8px", background: "#047857", display: "flex", alignItems: "center", justifyContent: "center" }}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2.6" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span>
 <span style={{ fontSize: "13px", lineHeight: "1.35" }}><b style={{ fontWeight: "600" }}>2 seats verified</b><br /><span style={{ color: "#a3a3a3" }}>Live for every founder</span></span>
 </div>

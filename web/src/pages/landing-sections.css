@@ -305,3 +305,11 @@
 @media (max-width:960px){.lp .bn-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:620px){.lp #benefits{padding:72px 0!important}.lp .bn-grid{grid-template-columns:minmax(0,1fr)}}
 @media (prefers-reduced-motion: reduce){.lp .bn-card{transition:none}.lp .bn-card:hover{transform:none}}
+
+/* Hero floats on phones: the "+$87 landed" card tucks under the product card (overlapping only its
+   bottom padding); "2 seats verified" is hidden (!important: its inline display:flex would win otherwise).
+   Tablets keep the desktop layout: the card sits right, with room for both floats beside it. */
+@media (max-width:620px){
+.lp .hv-hide-small{display:none!important}
+.lp .hv-landed{position:relative!important;left:auto!important;top:auto!important;width:min(268px,84%)!important;margin:-18px 0 0 14px;z-index:1}
+}
