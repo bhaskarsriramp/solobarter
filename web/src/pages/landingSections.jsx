@@ -165,7 +165,7 @@ export function HowItWorks() {
 <div style={{ fontSize: "11px", color: "#737373" }}>Your code</div>
 <div style={{ marginTop: "6px", height: "34px", display: "flex", alignItems: "center", padding: "0 10px", borderRadius: "10px", background: "#f5f5f5" }}><span className="mono type s3-type" style={{ fontSize: "13px", width: "12ch" }}>CITE-2M-QX41</span></div>
 </div>
-<div className="toast s3-toast" style={{ left: "10px", bottom: "-8px" }}><span style={{ width: "8px", height: "8px", borderRadius: "50%", background: "#8b5cf6" }}></span>48 hours to check it works</div>
+<div className="toast s3-toast" style={{ left: "10px", bottom: "-8px" }}><span style={{ width: "8px", height: "8px", borderRadius: "50%", background: "#8b5cf6" }}></span>24 hours to check it works</div>
 <div className="cursor s3-cursor" style={{ right: "34px", top: "24px" }}><svg width="18" height="18" viewBox="0 0 24 24" fill="#0a0a0a" stroke="#ffffff" strokeWidth="1.5"><path d="M4 2l16 9-7 2-3 7z"></path></svg><span className="you">You</span></div>
 </div>
 </div>
@@ -242,7 +242,7 @@ export function SeeInAction() {
 <button type="button" className="ia-item ia-1" onClick={() => jump(0)}><span className="t"><i>1</i><span>Pick a tool</span></span><span className="d" style={{ display: "block" }}>Browse verified seats picked for your startup and hit Claim now.</span></button>
 <button type="button" className="ia-item ia-2" onClick={() => jump(1)}><span className="t"><i>2</i><span>Confirm the claim</span></span><span className="d" style={{ display: "block" }}>See exactly what it costs and what your balance will be. Nothing moves until you confirm.</span></button>
 <button type="button" className="ia-item ia-3" onClick={() => jump(2)}><span className="t"><i>3</i><span>Get your code</span></span><span className="d" style={{ display: "block" }}>The code is revealed only to you, with the steps to redeem it on the founder's site.</span></button>
-<button type="button" className="ia-item ia-4" onClick={() => jump(3)}><span className="t"><i>4</i><span>Confirm it works</span></span><span className="d" style={{ display: "block" }}>Check the plan is active and tap It works. Not working? Report it within 48 hours and your credits come back.</span></button>
+<button type="button" className="ia-item ia-4" onClick={() => jump(3)}><span className="t"><i>4</i><span>Confirm it works</span></span><span className="d" style={{ display: "block" }}>Check the plan is active and tap It works. Not working? Report it within 24 hours and your credits come back.</span></button>
 </div>
 
 <div className="ia-stage">
@@ -280,7 +280,7 @@ export function SeeInAction() {
 <div className="ia-row"><span style={{ color: "#737373" }}>Cost</span><b className="mono" style={{ fontWeight: "500" }}>78 credits</b></div>
 <div className="ia-row"><span style={{ color: "#737373" }}>Your balance</span><span className="mono">$0 → <b style={{ fontWeight: "600" }}>−$78</b></span></div>
 </div>
-<div style={{ marginTop: "10px", fontSize: "11px", lineHeight: "1.5", color: "#737373", maxWidth: "170px" }}>You get the code right away. 48 hours to report a problem.</div>
+<div style={{ marginTop: "10px", fontSize: "11px", lineHeight: "1.5", color: "#737373", maxWidth: "170px" }}>You get the code right away. 24 hours to report a problem.</div>
 <span style={{ position: "absolute", left: "196px", bottom: "18px", height: "38px", display: "flex", alignItems: "center", fontSize: "12px", color: "#525252" }}>Cancel</span>
 <span className="ia-btn ia-confirm" style={{ right: "18px", bottom: "18px", width: "130px", height: "38px" }}>
 <span className="ia-cf-a" style={{ position: "absolute" }}>Confirm claim</span>
@@ -437,7 +437,7 @@ export function TrustSection() {
 <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
 <div style={{ position: "relative", width: "92px", height: "92px" }}>
 <svg width="92" height="92" viewBox="0 0 92 92" style={{ transform: "rotate(-90deg)" }}><circle cx="46" cy="46" r="38" fill="none" stroke="#262626" strokeWidth="6"></circle><circle className="tv-ring" cx="46" cy="46" r="38" fill="none" stroke="#38bdf8" strokeWidth="6" strokeLinecap="round" strokeDasharray="238.8"></circle></svg>
-<div style={{ position: "absolute", inset: "0", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}><span className="mono" style={{ fontSize: "17px", fontWeight: "500" }}>48h</span><span style={{ fontSize: "10px", color: "#a3a3a3" }}>to report</span></div>
+<div style={{ position: "absolute", inset: "0", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}><span className="mono" style={{ fontSize: "17px", fontWeight: "500" }}>24h</span><span style={{ fontSize: "10px", color: "#a3a3a3" }}>to report</span></div>
 </div>
 <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
 <span className="tv-tag">Reported</span>
@@ -447,7 +447,7 @@ export function TrustSection() {
 </div>
 </div>
 <div style={{ padding: "22px" }}>
-<div style={{ fontSize: "16px", fontWeight: "600" }}>48 hours to report</div>
+<div style={{ fontSize: "16px", fontWeight: "600" }}>24 hours to report</div>
 <p style={{ margin: "8px 0 0", fontSize: "14px", lineHeight: "1.6", color: "#a3a3a3" }}>A broken code? Report it. The founder has 24 hours to fix it, or your credits come back automatically. Seat stops working later? You get the unused months back.</p>
 </div>
 </article>

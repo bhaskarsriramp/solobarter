@@ -170,7 +170,7 @@ const FAQS = [
   },
   {
     q: "What if the code I claim doesn't work?",
-    a: "You see the code straight away and have 48 hours to report it. The founder gets 24 hours to send a working one. If they don't, your credits come back and their seat is removed. If a seat stops working later in the plan, report it from your claim: the founder gets 3 days to restore it, or you get the unused months back in credits.",
+    a: "You see the code straight away and have 24 hours to report it. The founder gets 24 hours to send a working one. If they don't, your credits come back and their seat is removed. If a seat stops working later in the plan, report it from your claim: the founder gets 3 days to restore it, or you get the unused months back in credits.",
   },
   {
     q: "What if nobody claims my seats, or I find nothing to spend on?",

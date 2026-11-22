@@ -39,7 +39,7 @@ export const LEGAL_LINKS = [
  * backend config). The pages show these, so changing POOL_FLOOR or POOL_CEILING on the
  * server changes the Terms with it. The defaults below are only used until it answers.
  */
-const DEFAULT_RULES = { enabled: true, floor: -200, ceiling: 300, reportHours: 48, cureHours: 24, minMonths: 1, maxMonths: 12, feesEnabled: false };
+const DEFAULT_RULES = { enabled: true, floor: -200, ceiling: 300, reportHours: 24, cureHours: 24, minMonths: 1, maxMonths: 12, feesEnabled: false };
 
 export function usePoolRules() {
   const [rules, setRules] = useState(DEFAULT_RULES);

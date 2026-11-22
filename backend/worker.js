@@ -89,7 +89,7 @@ async function checkDeadlines() {
 
 /**
  * Credit Pool deadlines:
- *  - active claims past the 48h report window settle (the claimer pays, the giver earns)
+ *  - active claims past the 24h report window settle (the claimer pays, the giver earns)
  *  - disputed claims past the 24h fix window are refunded to the claimer
  *  - seats reported as stopped working, not restored within 3 days: unused months refunded
  */

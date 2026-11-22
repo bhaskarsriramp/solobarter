@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { LayoutGrid, Ticket, Layers, Coins, Shield, LogOut, CheckCircle, ChevronRight, ArrowRight, User } from "lucide-react";
+import { LayoutGrid, Ticket, Layers, Coins, Shield, ShieldCheck, LogOut, CheckCircle, ChevronRight, ArrowRight, User, Workflow, PlayCircle, HelpCircle } from "lucide-react";
 import Logo from "./Logo";
 import { Sk } from "./Skeleton";
 import SignInDialog from "./SignInDialog";
@@ -78,10 +78,11 @@ function Burger({ open }) {
   );
 }
 
-function DrawerItem({ to, icon: Icon, label, right, active, onClick }) {
+function DrawerItem({ to, href, icon: Icon, label, right, active, onClick }) {
+  const Tag = href ? "a" : Link;
   return (
-    <Link
-      to={to}
+    <Tag
+      {...(href ? { href } : { to })}
       onClick={onClick}
       className={`flex items-center gap-3 px-3 h-14 rounded-xl transition ${active ? "bg-neutral-100" : "hover:bg-neutral-50"}`}
     >
@@ -91,7 +92,7 @@ function DrawerItem({ to, icon: Icon, label, right, active, onClick }) {
       <span className="flex-1 text-[15px] font-medium">{label}</span>
       {right}
       <ChevronRight className="w-4 h-4 text-neutral-400" />
-    </Link>
+    </Tag>
   );
 }
 
@@ -159,6 +160,18 @@ export default function Navbar({ user, startup, pool, onLogout, onLoginSuccess, 
       setTimeout(() => document.getElementById("start-url")?.focus({ preventScroll: true }), 450);
     } else {
       navigate("/#start");
+    }
+  };
+
+  // Drawer links to landing sections: close first (frees the scroll lock), then scroll.
+  const goSection = (id) => (e) => {
+    e.preventDefault();
+    setMenuOpen(false);
+    const jump = () => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (document.getElementById(id)) setTimeout(jump, 320);
+    else {
+      navigate("/");
+      setTimeout(jump, 500);
     }
   };
 
@@ -317,6 +330,17 @@ export default function Navbar({ user, startup, pool, onLogout, onLoginSuccess, 
           </>
         ) : (
           <>
+            <div className="flex-1 overflow-y-auto p-3 space-y-1">
+              {[
+                ["how", Workflow, "How it works"],
+                ["action", PlayCircle, "See it in action"],
+                ["credits", Coins, "Credits"],
+                ["trust", ShieldCheck, "Trust & safety"],
+                ["faq", HelpCircle, "Questions"],
+              ].map(([id, icon, label]) => (
+                <DrawerItem key={id} href={`/#${id}`} icon={icon} label={label} onClick={goSection(id)} />
+              ))}
+            </div>
             <div className="p-4 border-t border-neutral-100 space-y-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
               <a href="/#start" onClick={goStart} className="w-full h-12 rounded-xl bg-brand-600 text-white text-[15px] font-medium inline-flex items-center justify-center gap-2">
                 Get started <ArrowRight className="w-4 h-4" />
@@ -330,6 +354,7 @@ export default function Navbar({ user, startup, pool, onLogout, onLoginSuccess, 
               >
                 Sign in
               </button>
+              <p className="pt-1 text-center text-xs text-neutral-500">Free to list · verified founders only</p>
             </div>
           </>
         )}

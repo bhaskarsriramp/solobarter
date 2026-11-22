@@ -423,7 +423,7 @@ export function ClaimDialog({ partner, offer: chosen, pool, onClose }) {
                 </p>
               ) : (
                 <p className="mt-4 text-sm leading-relaxed text-neutral-500">
-                  You'll see the code straight away. You have 48 hours to report it if it doesn't work. If it's never fixed, your credits{needPay ? " and fee" : ""} come back.
+                  You'll see the code straight away. You have 24 hours to report it if it doesn't work. If it's never fixed, your credits{needPay ? " and fee" : ""} come back.
                 </p>
               )}
 

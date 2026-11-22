@@ -24,7 +24,7 @@ export const credits = (cents) => `$${(Math.abs(cents) / 100).toFixed(cents % 10
 const months = (m) => `${m} ${m === 1 ? "month" : "months"}`;
 
 /** Build one simple email: eyebrow, heading, paragraphs, an optional facts table, one button. */
-export function poolEmail({ eyebrow, heading, paragraphs = [], facts = [], button, footnote = "", to }) {
+export function poolEmail({ eyebrow, heading, amount = "", paragraphs = [], facts = [], button, footnote = "", to }) {
   const factRows = facts
     .map(
       ([k, v]) =>
@@ -47,7 +47,11 @@ export function poolEmail({ eyebrow, heading, paragraphs = [], facts = [], butto
       <tr><td bgcolor="#ffffff" class="px" style="background:#ffffff;border:1px solid #e5e5e5;border-radius:16px;padding:32px;">
         <div style="font-family:${FONT};font-size:16px;font-weight:700;letter-spacing:-0.01em;color:#0a0a0a;"><img src="https://solosaas.co/logo-64.png" width="22" height="22" alt="" style="display:inline-block;vertical-align:-5px;margin-right:6px;border:0;">SoloSaaS</div>
         <div style="margin-top:28px;font-family:${FONT};font-size:13px;font-weight:600;color:${BLUE};">${esc(eyebrow)}</div>
-        <h1 class="h1" style="margin:6px 0 0;font-family:${FONT};font-size:24px;line-height:1.25;font-weight:700;letter-spacing:-0.02em;color:#0a0a0a;">${noAutoLink(heading)}</h1>
+        ${
+          amount
+            ? `<div style="margin:14px 0 4px;font-family:${FONT};font-size:60px;line-height:1;font-weight:800;letter-spacing:-0.04em;color:#0a0a0a;"><span style="color:#059669;">+</span>${esc(amount)}</div>`
+            : `<h1 class="h1" style="margin:6px 0 0;font-family:${FONT};font-size:24px;line-height:1.25;font-weight:700;letter-spacing:-0.02em;color:#0a0a0a;">${noAutoLink(heading)}</h1>`
+        }
         ${paragraphs.map((p) => `<p style="margin:12px 0 0;font-family:${FONT};font-size:15px;line-height:1.55;color:#525252;">${noAutoLink(p)}</p>`).join("")}
         ${factRows ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:20px;border-top:1px solid #eeeeee;border-bottom:1px solid #eeeeee;">${factRows}</table>` : ""}
         ${
@@ -81,11 +85,11 @@ async function ownerEmail(startupId) {
   return user?.email || null;
 }
 
-async function send(startupId, subject, body, template, ref) {
+async function send(startupId, subject, body, template, ref, sender = "proposals") {
   const [to, startup] = await Promise.all([ownerEmail(startupId), Startup.findById(startupId).select("name").lean()]);
   if (!to) return;
   const { html, text } = poolEmail({ ...body, to: startup?.name || "your startup" });
-  await sendEmail({ to, subject, html, text, template, ref: String(ref || ""), sender: "proposals" });
+  await sendEmail({ to, subject, html, text, template, ref: String(ref || ""), sender });
 }
 
 const claimLink = (claim) => `${config.appUrl}/claims/${claim._id}`;
@@ -104,7 +108,7 @@ export function notifySeatClaimed(claim, claimer, giver) {
         heading: `${claimer.name} claimed a ${giver.name} seat`,
         paragraphs: [
           `They now have your code for ${planLine(claim, giver.name)}. You don't need to do anything.`,
-          `Your ${credits(claim.valueCents)} in credits land once they confirm it works, or automatically after 48 hours.`,
+          `Your ${credits(claim.valueCents)} in credits land once they confirm it works, or automatically after 24 hours.`,
         ],
         facts: [
           ["Seat", planLine(claim, giver.name)],
@@ -118,24 +122,41 @@ export function notifySeatClaimed(claim, claimer, giver) {
   );
 }
 
-export function notifyCreditsEarned(claim, giver, paused) {
-  return quiet(
-    send(
-      giver._id,
-      `+${credits(claim.valueCents)} credits landed`,
-      {
+/** "Pro" → "Pro plan"; leaves "Starter Plan" alone. */
+const planName = (claim) => {
+  const n = (claim.plan?.name || "").trim();
+  return !n ? "plan" : /plan$/i.test(n) ? n : `${n} plan`;
+};
+
+/**
+ * Credits earned. Two versions:
+ *  - confirmed: the claimer tapped "It works", so we can say they're using the plan.
+ *  - automatic: no report within the window. We don't know they signed up, so we only say what was earned.
+ */
+export function notifyCreditsEarned(claim, giver, { paused = false, confirmed = false, claimerName = "", balanceCents = null } = {}) {
+  const amount = credits(claim.valueCents);
+  const who = claimerName || "A founder";
+  const pausedLine = paused ? `Your balance reached the ${credits(config.pool.ceilingCents)} limit, so your seats are paused until you spend some credits.` : null;
+  const facts = balanceCents === null ? [] : [["New balance", credits(balanceCents)]];
+  const button = { label: "See your credits", link: `${config.appUrl}/wallet` };
+  const body = confirmed
+    ? {
         eyebrow: "Credits earned",
-        heading: `+${credits(claim.valueCents)} credits landed`,
-        paragraphs: [
-          `A founder confirmed your ${giver.name} seat works. Spend your credits on any tool on SoloSaaS.`,
-          paused ? `Your balance reached the ${credits(config.pool.ceilingCents)} limit, so your seats are paused until you spend some credits.` : null,
-        ].filter(Boolean),
-        button: { label: "Find tools to claim", link: `${config.appUrl}/explore` },
-      },
-      "pool_earned",
-      claim._id
-    )
-  );
+        heading: `${who} is now using ${giver.name} ${planName(claim)}`,
+        amount,
+        paragraphs: [`${who} claimed ${months(claim.months)} of ${giver.name} ${claim.plan?.name || ""} and confirmed it works. The credits are yours to spend on any tool on SoloSaaS.`.replace("  ", " "), pausedLine].filter(Boolean),
+        facts,
+        button,
+      }
+    : {
+        eyebrow: "Credits earned",
+        heading: `You earned ${amount} in credits`,
+        amount,
+        paragraphs: [`Your credits from a ${giver.name} ${claim.plan?.name || ""} seat have landed.`.replace("  ", " ") + ` Use them to claim other founders' tools on SoloSaaS.`, pausedLine].filter(Boolean),
+        facts,
+        button,
+      };
+  return quiet(send(giver._id, body.heading, body, confirmed ? "pool_earned_confirmed" : "pool_earned", claim._id, "confirmation"));
 }
 
 export function notifyCodeReported(claim, claimer, giver) {
@@ -166,7 +187,7 @@ export function notifyCodeReplaced(claim, claimer, giver) {
       {
         eyebrow: "New code",
         heading: `${giver.name} sent you a new code`,
-        paragraphs: ["Open your claim to see it. You have 48 hours to check it works."],
+        paragraphs: ["Open your claim to see it. You have 24 hours to check it works."],
         button: { label: "Open claim", link: claimLink(claim) },
       },
       "pool_replaced",

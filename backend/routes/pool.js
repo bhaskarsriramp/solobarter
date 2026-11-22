@@ -415,7 +415,7 @@ export async function claimSeat(me, { giverId, planName, months: rawMonths }, { 
 
 /**
  * POST /api/pool/claim: claim one seat. Body { giverId, planName, months }.
- * The code is revealed straight away; the claimer has 48h to report a problem.
+ * The code is revealed straight away; the claimer has 24h to report a problem.
  */
 router.post("/claim", async (req, res) => {
   const { status, body } = await claimSeat(req.startup, req.body || {});
@@ -528,7 +528,7 @@ router.post("/claims/:id/works", async (req, res) => {
     const found = await loadClaim(req, res);
     if (!found) return;
     if (found.role !== "claimer") return res.status(403).json({ error: "Only the founder who claimed can confirm." });
-    const done = await settleClaim(found.claim._id, req.startup.name);
+    const done = await settleClaim(found.claim._id, req.startup.name, { confirmed: true });
     if (!done) return res.status(400).json({ error: "This claim is already closed." });
     return res.json({ ok: true, state: done.state });
   } catch (err) {
@@ -545,7 +545,7 @@ router.post("/claims/:id/report", async (req, res) => {
     const { claim, role } = found;
     if (role !== "claimer") return res.status(403).json({ error: "Only the founder who claimed can report." });
     if (claim.state !== "active") return res.status(400).json({ error: "This claim can't be reported now." });
-    if (claim.reportBy && claim.reportBy < new Date()) return res.status(400).json({ error: "The 48-hour window to report has closed." });
+    if (claim.reportBy && claim.reportBy < new Date()) return res.status(400).json({ error: "The 24-hour window to report has closed." });
 
     claim.state = "disputed";
     claim.report = { reason: String(req.body.reason || "Code didn't work").slice(0, 120), note: String(req.body.note || "").slice(0, 500), at: new Date() };

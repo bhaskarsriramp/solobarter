@@ -425,7 +425,7 @@ export default function Seats({ startup, pool, refreshPool }) {
               {[
                 [Layers, "Add codes", "One code per seat, any length from 1 to 12 months."],
                 [Clock, "We verify them by hand", "Without redeeming them, usually within 4 hours. Then they show on your card for every founder."],
-                [Coins, "Earn credits", "When a founder confirms your code works (or after 48 hours), the seat's value lands in your credits."],
+                [Coins, "Earn credits", "When a founder confirms your code works (or after 24 hours), the seat's value lands in your credits."],
                 [ArrowRight, "Spend on any tool", `Claim other startups with your credits. You can start before you earn, down to ${creditText(pool?.floorCents ?? -20000)}.`],
               ].map(([Icon, t, b]) => (
                 <li key={t} className="flex gap-3">

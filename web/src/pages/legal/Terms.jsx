@@ -4,7 +4,7 @@ import { BRAND, ORG, SITE, SUPPORT_EMAIL, usePoolRules, usd } from "./company";
 
 /**
  * Written against what the code enforces: routes/pool.js (seats, claims, reports,
- * replacements), services/credits.js (floor, ceiling, fees), services/claims.js (48h / 24h
+ * replacements), services/credits.js (floor, ceiling, fees), services/claims.js (24h / 24h
  * windows, settle, refund), services/siteCheck.js (website checks). The numbers come from
  * the server's own settings via usePoolRules(), so they cannot drift from the product.
  */

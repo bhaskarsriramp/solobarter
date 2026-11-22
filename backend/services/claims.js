@@ -5,7 +5,7 @@ import { addCredit, countCompleted, creditBalance, isPaused } from "./credits.js
 import { recordLedgerTxn } from "./fees.js";
 import { notifyCreditsEarned, notifyRefunded, notifyLapseRefunded } from "./poolEmails.js";
 
-export const REPORT_HOURS = 48;
+export const REPORT_HOURS = 24;
 export const CURE_HOURS = 24;
 export const hoursFromNow = (h) => new Date(Date.now() + h * 3600 * 1000);
 
@@ -13,7 +13,7 @@ export const hoursFromNow = (h) => new Date(Date.now() + h * 3600 * 1000);
  * Settle a claim: the claimer's hold becomes a spend and the giver earns the credits.
  * Safe to call twice (only one caller can move the claim out of active/disputed).
  */
-export async function settleClaim(claimId, by = "system") {
+export async function settleClaim(claimId, by = "system", { confirmed = false } = {}) {
   const now = new Date();
   const claim = await Claim.findOneAndUpdate(
     { _id: claimId, state: { $in: ["active", "disputed"] } },
@@ -30,8 +30,8 @@ export async function settleClaim(claimId, by = "system") {
   await countCompleted(claim);
 
   if (giver) {
-    const paused = isPaused(await creditBalance(giver._id));
-    notifyCreditsEarned(claim, giver, paused);
+    const balanceCents = await creditBalance(giver._id);
+    notifyCreditsEarned(claim, giver, { paused: isPaused(balanceCents), confirmed, claimerName: claimer?.name || "", balanceCents });
   }
   return claim;
 }

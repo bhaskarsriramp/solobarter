@@ -144,7 +144,7 @@ export default function ClaimRoom({ refreshPool }) {
             {isClaimer ? `You claimed this from ${c.giver.name}` : `${c.claimer.name} claimed one of your seats`} · {creditText(c.valueCents)} credits
           </p>
         </div>
-        {claimBadge(c) !== "active" && <Badge status={claimBadge(c)} map={CLAIM_STATUS} />}
+        {claimBadge(c) !== "active" && !(isClaimer && claimBadge(c) === "done") && <Badge status={claimBadge(c)} map={CLAIM_STATUS} />}
       </div>
 
       {/* ── Claimer ── */}
@@ -233,7 +233,20 @@ export default function ClaimRoom({ refreshPool }) {
           )}
           {c.state === "done" && !c.lapse && (
             <p className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3.5 text-sm text-emerald-900">
-              All set. {creditText(c.valueCents)} credits were paid to {c.giver.name}. Enjoy {monthsText(c.months)} of {c.plan?.name}, until {dateText(c.termEndsAt)}.
+              All set. Enjoy {monthsText(c.months)} of {c.plan?.name} plan
+              {(() => {
+                const site = c.giver.website || (c.giver.domain ? `https://${c.giver.domain}` : "");
+                if (!site) return null;
+                return (
+                  <>
+                    {" "}on{" "}
+                    <a href={site} target="_blank" rel="noreferrer" className="font-medium underline underline-offset-2 break-all">
+                      {site.replace(/^https?:\/\//, "").replace(/\/$/, "")}
+                    </a>
+                  </>
+                );
+              })()}
+              .
             </p>
           )}
           {c.lapse?.status === "open" && (
