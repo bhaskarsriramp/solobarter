@@ -183,6 +183,39 @@ const STEP_AT = [0, 3.45, 8.1, 12.05];
 
 export function SeeInAction() {
   const ref = useInView();
+  const listRef = useRef(null);
+  // The open step's description changes height as the demo loops. Reserve room for the
+  // longest one so the list never grows or shrinks (on phones that moved the whole page).
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    let lastW = -1;
+    const fit = () => {
+      const w = list.clientWidth;
+      if (w === lastW) return;
+      lastW = w;
+      const items = [...list.children];
+      const gap = parseFloat(getComputedStyle(list).rowGap) || 0;
+      let base = gap * (items.length - 1);
+      let maxD = 0;
+      items.forEach((it) => {
+        const s = getComputedStyle(it);
+        base += it.querySelector(".t").offsetHeight + parseFloat(s.paddingTop) + parseFloat(s.paddingBottom);
+        const d = it.querySelector(".d");
+        d.style.setProperty("--dh", "none");
+        const dh = d.scrollHeight;
+        // Open/close to the exact height, so one step closing and the next opening add up to a steady total.
+        d.style.setProperty("--dh", dh + "px");
+        maxD = Math.max(maxD, dh);
+      });
+      list.style.minHeight = Math.ceil(base + maxD + 8) + "px";
+    };
+    fit();
+    const ro = "ResizeObserver" in window ? new ResizeObserver(fit) : null;
+    if (ro) ro.observe(list); else window.addEventListener("resize", fit);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { lastW = -1; fit(); });
+    return () => { if (ro) ro.disconnect(); else window.removeEventListener("resize", fit); };
+  }, []);
   const jump = (i) => {
     const el = ref.current;
     if (!el || !el.getAnimations) return;
@@ -203,7 +236,7 @@ export function SeeInAction() {
 </div>
 
 <div className="ia" style={{ marginTop: "52px" }}>
-<div className="ia-list">
+<div className="ia-list" ref={listRef}>
 <button type="button" className="ia-item ia-1" onClick={() => jump(0)}><span className="t"><i>1</i><span>Pick a tool</span></span><span className="d" style={{ display: "block" }}>Browse verified seats picked for your startup and hit Claim now.</span></button>
 <button type="button" className="ia-item ia-2" onClick={() => jump(1)}><span className="t"><i>2</i><span>Confirm the claim</span></span><span className="d" style={{ display: "block" }}>See exactly what it costs and what your balance will be. Nothing moves until you confirm.</span></button>
 <button type="button" className="ia-item ia-3" onClick={() => jump(2)}><span className="t"><i>3</i><span>Get your code</span></span><span className="d" style={{ display: "block" }}>The code is revealed only to you, with the steps to redeem it on the founder's site.</span></button>
@@ -521,7 +554,7 @@ const BN_TICK = (
 /** Benefits: what founders get from SoloSaaS beyond the tools (each one is something the product does today). */
 export function BenefitsSection() {
   return (
-    <section id="benefits" style={{ padding: "112px 0", background: "#f6f5f3" }}>
+    <section id="benefits" className="lp-gate" ref={useInView()} style={{ padding: "112px 0", background: "#f6f5f3" }}>
       <div className="wrap">
         <div className="mono" style={{ fontSize: "13px", color: "#8a8a8a" }}>Benefits</div>
         <h2 className="h2 bn-h2" style={{ margin: "14px 0 0", fontWeight: "600" }}>What comes with every seat you offer.</h2>
@@ -536,7 +569,7 @@ export function BenefitsSection() {
                 <div className="bn-row"><span className="bn-co"><span className="bn-logo">P</span><span><b>Pulseboard</b><br /><span className="bn-k">Pro · 3 months</span></span></span></div>
                 <div className="bn-hr" />
                 <div className="bn-row"><span className="bn-k">Credits</span><span className="bn-v">$87</span></div>
-                <div className="bn-row"><span className="bn-k">Cash</span><span className="bn-v bn-ok">$0</span></div>
+                <div className="bn-row"><span className="bn-k">Cash</span><span className="bn-v bn-ok bn-glow">$0</span></div>
               </div>
             </div>
             <div className="bn-body">
@@ -548,9 +581,9 @@ export function BenefitsSection() {
           <article className="bn-card">
             <div className="bn-viz" aria-hidden="true">
               <div className="bn-ui">
-                <div className="bn-row"><span className="bn-tag bn-tag-brand">Picked for you</span><span className="bn-k">Explore</span></div>
+                <div className="bn-row"><span className="bn-tag bn-tag-brand bn-shine">Picked for you</span><span className="bn-k">Explore</span></div>
                 <div className="bn-row" style={{ marginTop: "10px" }}><span className="bn-co"><span className="bn-logo">F</span><b>FeedPing</b></span></div>
-                <div className="bn-row"><span className="bn-k">You need</span><span className="bn-ok">Feedback ✓</span></div>
+                <div className="bn-row"><span className="bn-k">You need</span><span className="bn-ok">Feedback <span className="bn-pop">✓</span></span></div>
               </div>
             </div>
             <div className="bn-body">
@@ -563,8 +596,8 @@ export function BenefitsSection() {
             <div className="bn-viz" aria-hidden="true">
               <div className="bn-ui">
                 <div className="bn-row">
-                  <span className="bn-faces"><span style={{ background: "#1b17ff" }}>M</span><span style={{ background: "#0a0a0a" }}>R</span><span style={{ background: "#047857" }}>A</span></span>
-                  <span className="bn-tag bn-tag-ok">Verified</span>
+                  <span className="bn-faces"><span className="bn-f1" style={{ background: "#1b17ff" }}>M</span><span className="bn-f2" style={{ background: "#0a0a0a" }}>R</span><span className="bn-f3" style={{ background: "#047857" }}>A</span></span>
+                  <span className="bn-tag bn-tag-ok bn-verify">Verified</span>
                 </div>
                 <div style={{ marginTop: "10px", fontWeight: 600 }}>3 founders using FeedPing</div>
                 <div className="bn-k" style={{ marginTop: "2px" }}>tasko.app · quillr.ai · mailmint.io</div>
@@ -580,7 +613,7 @@ export function BenefitsSection() {
             <div className="bn-viz" aria-hidden="true">
               <div className="bn-ui">
                 <div className="bn-row"><span className="bn-k">Your balance will be</span><span className="bn-v">−$49</span></div>
-                <div className="bn-row"><span className="bn-k">Claim fee</span><span><span className="bn-strike">$5</span> <span className="bn-ok">Free</span></span></div>
+                <div className="bn-row"><span className="bn-k">Claim fee</span><span><span className="bn-strike">$5</span> <span className="bn-ok bn-free">Free</span></span></div>
                 <div className="bn-hr" />
                 <div className="bn-row"><span className="bn-k">You can go down to</span><span className="bn-v">−$200</span></div>
               </div>

@@ -103,7 +103,7 @@
 .lp .ia-item{border-radius:16px;padding:14px 16px;background:#ffffff;box-shadow:0 8px 24px -16px rgba(0,0,0,.25)}
 .lp .ia-item .t{display:flex;align-items:center;gap:12px;font-size:16px;font-weight:600;color:#0a0a0a}
 .lp .ia-item .t i{font-style:normal;width:26px;height:26px;border-radius:8px;background:#f5f5f5;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:#525252;flex:none}
-.lp .ia-item .d{overflow:hidden;max-height:90px;opacity:1;margin:8px 0 0 38px;font-size:14px;line-height:1.55;color:#525252}
+.lp .ia-item .d{overflow:hidden;max-height:var(--dh,90px);opacity:1;margin:8px 0 0 38px;font-size:14px;line-height:1.55;color:#525252}
 .lp .ia-1{animation:ia-1 16s infinite}
 .lp .ia-1 .d{animation:ia-1d 16s infinite}
 .lp .ia-2{animation:ia-2 16s infinite}
@@ -113,13 +113,13 @@
 .lp .ia-4{animation:ia-4 16s infinite}
 .lp .ia-4 .d{animation:ia-4d 16s infinite}
 @keyframes ia-1{0%,21%,99%,100%{background:#fff;box-shadow:0 8px 24px -16px rgba(0,0,0,.25)}24%,96%{background:transparent;box-shadow:none}}
-@keyframes ia-1d{0%,21%,99%,100%{max-height:90px;opacity:1;margin-top:8px}24%,96%{max-height:0;opacity:0;margin-top:0}}
+@keyframes ia-1d{0%,21%,99%,100%{max-height:var(--dh,90px);opacity:1;margin-top:8px}24%,96%{max-height:0;opacity:0;margin-top:0}}
 @keyframes ia-2{0%,21%,52%,100%{background:transparent;box-shadow:none}24%,49%{background:#fff;box-shadow:0 8px 24px -16px rgba(0,0,0,.25)}}
-@keyframes ia-2d{0%,21%,52%,100%{max-height:0;opacity:0;margin-top:0}24%,49%{max-height:90px;opacity:1;margin-top:8px}}
+@keyframes ia-2d{0%,21%,52%,100%{max-height:0;opacity:0;margin-top:0}24%,49%{max-height:var(--dh,90px);opacity:1;margin-top:8px}}
 @keyframes ia-3{0%,49%,77%,100%{background:transparent;box-shadow:none}52%,74%{background:#fff;box-shadow:0 8px 24px -16px rgba(0,0,0,.25)}}
-@keyframes ia-3d{0%,49%,77%,100%{max-height:0;opacity:0;margin-top:0}52%,74%{max-height:90px;opacity:1;margin-top:8px}}
+@keyframes ia-3d{0%,49%,77%,100%{max-height:0;opacity:0;margin-top:0}52%,74%{max-height:var(--dh,90px);opacity:1;margin-top:8px}}
 @keyframes ia-4{0%,74%,99%,100%{background:transparent;box-shadow:none}77%,96%{background:#fff;box-shadow:0 8px 24px -16px rgba(0,0,0,.25)}}
-@keyframes ia-4d{0%,74%,99%,100%{max-height:0;opacity:0;margin-top:0}77%,96%{max-height:90px;opacity:1;margin-top:8px}}
+@keyframes ia-4d{0%,74%,99%,100%{max-height:0;opacity:0;margin-top:0}77%,96%{max-height:var(--dh,90px);opacity:1;margin-top:8px}}
 .lp .ia-stage{position:relative;border-radius:28px;overflow:hidden;isolation:isolate;height:520px;display:flex;align-items:center;justify-content:center}
 .lp .bg-d{background:radial-gradient(36% 44% at 20% 25%,#fdba74 0,transparent 70%),radial-gradient(40% 48% at 85% 20%,#f9a8d4 0,transparent 70%),radial-gradient(44% 52% at 70% 85%,#c4b5fd 0,transparent 70%),radial-gradient(40% 46% at 15% 85%,#fde68a 0,transparent 70%),radial-gradient(30% 36% at 50% 50%,#bae6fd 0,transparent 70%),#fff7ed}
 .lp .ia-win{position:relative;width:480px;height:440px;border-radius:18px;background:#ffffff;box-shadow:0 30px 60px -24px rgba(10,10,10,.35);overflow:hidden;font-size:13px;color:#0a0a0a}
@@ -280,7 +280,8 @@
 .lp .bn-k{color:#8a8a8a}
 .lp .bn-v{font-weight:600;font-variant-numeric:tabular-nums}
 .lp .bn-ok{color:#047857;font-weight:600}
-.lp .bn-strike{text-decoration:line-through;color:#8a8a8a;font-weight:500}
+.lp .bn-strike{position:relative;color:#8a8a8a;font-weight:500}
+.lp .bn-strike::after{content:"";position:absolute;left:-1px;right:-1px;top:52%;height:1.5px;background:currentColor;transform-origin:left center}
 .lp .bn-logo{width:26px;height:26px;border-radius:8px;background:#f0efed;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;flex:none}
 .lp .bn-tag{font-size:10.5px;font-weight:600;padding:2px 7px;border-radius:6px}
 .lp .bn-tag-brand{background:#f2f2ff;color:#1b17ff}
@@ -304,7 +305,42 @@
 .lp .bn-ticks svg{color:#047857;flex:none}
 @media (max-width:1080px){.lp .bn-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:620px){.lp #benefits{padding:72px 0!important}.lp .bn-grid{grid-template-columns:minmax(0,1fr)}}
-@media (prefers-reduced-motion: reduce){.lp .bn-card{transition:none}.lp .bn-card:hover{transform:none}}
+/* Benefits motion: cards rise in on scroll, then each card plays a small loop */
+.lp #benefits:not(.inview) .bn-card{opacity:0}
+.lp #benefits.inview .bn-card{animation:bn-in .7s cubic-bezier(.2,.7,.2,1) both}
+.lp #benefits.inview .bn-card:nth-child(2){animation-delay:.1s}
+.lp #benefits.inview .bn-card:nth-child(3){animation-delay:.2s}
+.lp #benefits.inview .bn-card:nth-child(4){animation-delay:.3s}
+@keyframes bn-in{from{opacity:0;translate:0 22px}to{opacity:1;translate:0 0}}
+.lp #benefits.inview .bn-ticks span{animation:bn-in .6s cubic-bezier(.2,.7,.2,1) both}
+.lp #benefits.inview .bn-ticks span:nth-child(1){animation-delay:.45s}
+.lp #benefits.inview .bn-ticks span:nth-child(2){animation-delay:.52s}
+.lp #benefits.inview .bn-ticks span:nth-child(3){animation-delay:.59s}
+.lp #benefits.inview .bn-ticks span:nth-child(4){animation-delay:.66s}
+.lp .bn-ui{animation:bn-bob 6s ease-in-out infinite}
+.lp .bn-card:nth-child(2) .bn-ui{animation-delay:-1.5s}
+.lp .bn-card:nth-child(3) .bn-ui{animation-delay:-3s}
+.lp .bn-card:nth-child(4) .bn-ui{animation-delay:-4.5s}
+@keyframes bn-bob{0%,100%{translate:0 0}50%{translate:0 -4px}}
+.lp .bn-glow{display:inline-block;border-radius:6px;padding:0 4px;margin-right:-4px;animation:bn-glow 4s ease-in-out infinite}
+@keyframes bn-glow{0%,55%,100%{background:transparent}70%,85%{background:#ecfdf5}}
+.lp .bn-shine{position:relative;overflow:hidden}
+.lp .bn-shine::after{content:"";position:absolute;top:0;bottom:0;left:-60%;width:40%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.85),transparent);transform:skewX(-20deg);animation:bn-shine 4s ease-in-out infinite}
+@keyframes bn-shine{0%,60%{left:-60%}85%,100%{left:130%}}
+.lp .bn-pop{display:inline-block;animation:bn-pop 4s ease infinite}
+@keyframes bn-pop{0%,30%{opacity:0;scale:.3}40%{opacity:1;scale:1.35}48%,92%{opacity:1;scale:1}100%{opacity:0;scale:1}}
+.lp .bn-faces span{animation:bn-face 5s ease infinite}
+.lp .bn-faces .bn-f2{animation-delay:.25s}
+.lp .bn-faces .bn-f3{animation-delay:.5s}
+@keyframes bn-face{0%,8%{opacity:0;scale:.4}16%{opacity:1;scale:1.12}22%,90%{opacity:1;scale:1}98%,100%{opacity:0;scale:.9}}
+.lp .bn-verify{display:inline-block;animation:bn-verify 5s ease infinite}
+@keyframes bn-verify{0%,30%{opacity:0;translate:-6px 0}38%,90%{opacity:1;translate:0 0}98%,100%{opacity:0}}
+.lp .bn-strike::after{animation:bn-strike 4.5s ease infinite}
+@keyframes bn-strike{0%,15%{transform:scaleX(0)}30%,92%{transform:scaleX(1)}100%{transform:scaleX(0)}}
+.lp .bn-free{display:inline-block;animation:bn-free 4.5s ease infinite}
+@keyframes bn-free{0%,30%{opacity:0;translate:4px 0}40%,92%{opacity:1;translate:0 0}100%{opacity:0}}
+@media (max-width:620px){.lp .bn-ticks{display:none}}
+@media (prefers-reduced-motion: reduce){.lp .bn-card{transition:none}.lp .bn-card:hover{transform:none}.lp #benefits *{animation:none!important}.lp #benefits:not(.inview) .bn-card{opacity:1}.lp .bn-shine::after{display:none}}
 
 /* Hero floats on phones: the "+$87 landed" card tucks under the product card (overlapping only its
    bottom padding); "2 seats verified" is hidden (!important: its inline display:flex would win otherwise).
