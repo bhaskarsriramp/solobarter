@@ -24,6 +24,7 @@ export const EVENT_KINDS = [
   "claim_confirm",
   "claim_report",
   "code_replaced",
+  "seat_lapse",
   "want",
   "pay_open",
   "pay_success",

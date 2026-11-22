@@ -3,7 +3,7 @@ import Seat from "../models/Seat.js";
 import Startup from "../models/Startup.js";
 import { addCredit, countCompleted, creditBalance, isPaused } from "./credits.js";
 import { recordLedgerTxn } from "./fees.js";
-import { notifyCreditsEarned, notifyRefunded } from "./poolEmails.js";
+import { notifyCreditsEarned, notifyRefunded, notifyLapseRefunded } from "./poolEmails.js";
 
 export const REPORT_HOURS = 48;
 export const CURE_HOURS = 24;
@@ -66,4 +66,76 @@ export async function refundClaim(claimId, by = "system") {
   const claimer = await Startup.findById(claim.claimer).lean();
   if (claimer && giver) notifyRefunded(claim, claimer, giver);
   return claim;
+}
+
+/* ───────────── Seat stopped working later in the plan ───────────── */
+
+export const LAPSE_RESTORE_HOURS = 72; // the giver's time to restore access
+export const LAPSE_GRACE_DAYS = 7; // reports still accepted this long after the plan should have ended
+const DAY_MS = 24 * 3600 * 1000;
+const MONTH_MS = 30 * DAY_MS;
+
+/** When the claimed plan should end (claimed + months, a month counted as 30 days). */
+export const termEndsAt = (claim) => new Date(new Date(claim.createdAt).getTime() + claim.months * MONTH_MS);
+
+/** Months the claimer didn't get to use if access stopped at `at`. The month it stopped in counts as unused. */
+export function unusedMonths(claim, at = new Date()) {
+  const used = Math.floor((new Date(at).getTime() - new Date(claim.createdAt).getTime()) / MONTH_MS);
+  return Math.max(0, Math.min(claim.months, claim.months - Math.max(0, used)));
+}
+
+/** Credits for those months, a share of what the claimer paid. */
+export const lapseRefundCents = (claim, at = new Date()) => Math.round((claim.valueCents * unusedMonths(claim, at)) / claim.months);
+
+/** Whether the claimer can report now: the claim is done, the plan hasn't ended (plus a grace week), and nothing is pending. */
+export function canReportLapse(claim, now = new Date()) {
+  if (claim.state !== "done") return false;
+  if (["open", "refunded", "dismissed"].includes(claim.lapse?.status)) return false;
+  if (now.getTime() > termEndsAt(claim).getTime() + LAPSE_GRACE_DAYS * DAY_MS) return false;
+  return unusedMonths(claim, now) > 0;
+}
+
+/**
+ * Refund the unused months of a seat that stopped working: the claimer gets those credits back and the
+ * giver gives back what they earned for them. Safe to call twice (only one caller moves it out of open/restored).
+ */
+export async function refundLapse(claimId, by = "system") {
+  const now = new Date();
+  const current = await Claim.findOne({ _id: claimId, state: "done", "lapse.status": { $in: ["open", "restored"] } }).lean();
+  if (!current) return null;
+  const months = unusedMonths(current, current.lapse.at || now);
+  const cents = lapseRefundCents(current, current.lapse.at || now);
+  const claim = await Claim.findOneAndUpdate(
+    { _id: claimId, "lapse.status": { $in: ["open", "restored"] } },
+    {
+      $set: { "lapse.status": "refunded", "lapse.resolvedAt": now, "lapse.resolvedBy": by, "lapse.unusedMonths": months, "lapse.refundCents": cents },
+      $push: { history: { state: "lapse_refunded", at: now, by } },
+    },
+    { new: true }
+  );
+  if (!claim) return null;
+
+  const giver = await Startup.findById(claim.giver).lean();
+  const what = `${months} unused ${months === 1 ? "month" : "months"} of ${giver?.name || "a seat"}`;
+  if (cents > 0) {
+    await addCredit({ startupId: claim.claimer, type: "refund", amount: cents, claimId: claim._id, description: `Refund: ${what} stopped working` });
+    await addCredit({ startupId: claim.giver, type: "clawback", amount: -cents, claimId: claim._id, description: `Taken back: ${what} stopped working` });
+  }
+  await Startup.updateOne({ _id: claim.giver }, { $inc: { "stats.lapsed": 1 } });
+  const claimer = await Startup.findById(claim.claimer).lean();
+  if (claimer && giver) notifyLapseRefunded(claim, claimer, giver);
+  return claim;
+}
+
+/** SoloSaaS looked and found the seat still works: close the report without moving credits. */
+export async function dismissLapse(claimId, by, note = "") {
+  const now = new Date();
+  return Claim.findOneAndUpdate(
+    { _id: claimId, "lapse.status": { $in: ["open", "restored"] } },
+    {
+      $set: { "lapse.status": "dismissed", "lapse.resolvedAt": now, "lapse.resolvedBy": by, ...(note ? { "lapse.restoreNote": String(note).slice(0, 500) } : {}) },
+      $push: { history: { state: "lapse_dismissed", at: now, by } },
+    },
+    { new: true }
+  );
 }

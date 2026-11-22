@@ -34,6 +34,25 @@ const ClaimSchema = new Schema(
       at: { type: Date, default: null },
     },
     replacedAt: { type: Date, default: null },
+    // After the claim is done: the seat stopped working before the plan ended.
+    //   open      → reported; the giver has until restoreBy to restore access
+    //   restored  → the giver says access is back (the claimer can report again)
+    //   refunded  → unused months refunded to the claimer and taken back from the giver
+    //   dismissed → SoloSaaS looked and found nothing wrong
+    lapse: {
+      status: { type: String, enum: ["", "open", "restored", "refunded", "dismissed"], default: "" },
+      reason: { type: String, default: "" },
+      note: { type: String, default: "" },
+      at: { type: Date, default: null },
+      reports: { type: Number, default: 0 },
+      restoreBy: { type: Date, default: null },
+      restoredAt: { type: Date, default: null },
+      restoreNote: { type: String, default: "" },
+      resolvedAt: { type: Date, default: null },
+      resolvedBy: { type: String, default: "" },
+      unusedMonths: { type: Number, default: 0 },
+      refundCents: { type: Number, default: 0 },
+    },
     settledAt: { type: Date, default: null },
     history: [
       {
@@ -49,5 +68,6 @@ const ClaimSchema = new Schema(
 
 ClaimSchema.index({ state: 1, reportBy: 1 });
 ClaimSchema.index({ state: 1, cureBy: 1 });
+ClaimSchema.index({ "lapse.status": 1, "lapse.restoreBy": 1 });
 
 export default mongoose.models.Claim || mongoose.model("Claim", ClaimSchema);

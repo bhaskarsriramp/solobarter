@@ -10,8 +10,9 @@ import { encryptCode, decryptCode } from "../services/crypto.js";
 import { swapPlans } from "../services/plans.js";
 import { getWalletBalance, recordLedgerTxn } from "../services/fees.js";
 import { addCredit, creditBalance, enrollment, isPaused, offersFor, poolSummary, seatValueCents } from "../services/credits.js";
-import { CURE_HOURS, REPORT_HOURS, hoursFromNow, settleClaim } from "../services/claims.js";
-import { notifyCodeReplaced, notifyCodeReported, notifySeatClaimed } from "../services/poolEmails.js";
+import { CURE_HOURS, REPORT_HOURS, LAPSE_RESTORE_HOURS, canReportLapse, hoursFromNow, lapseRefundCents, settleClaim, termEndsAt, unusedMonths } from "../services/claims.js";
+import { notifyCodeReplaced, notifyCodeReported, notifyLapseReported, notifyLapseRestored, notifySeatClaimed } from "../services/poolEmails.js";
+import { logEvent } from "../models/UserEvent.js";
 import { isHiddenStartup } from "../services/hidden.js";
 import { hideSampleSite } from "../services/samples.js";
 import { claimFee, isFirstClaim, lifetimeOffer, lifetimeUsage, priceIn } from "../services/billing.js";
@@ -428,6 +429,7 @@ router.get("/claims", async (req, res) => {
         state: c.state,
         reportBy: c.reportBy,
         cureBy: c.cureBy,
+        lapse: c.lapse?.status || "",
         createdAt: c.createdAt,
         updatedAt: c.updatedAt,
       }))
@@ -473,6 +475,22 @@ router.get("/claims/:id", async (req, res) => {
       report: claim.report,
       replacedAt: claim.replacedAt,
       settledAt: claim.settledAt,
+      lapse: claim.lapse?.status
+        ? {
+            status: claim.lapse.status,
+            reason: claim.lapse.reason,
+            note: claim.lapse.note,
+            at: claim.lapse.at,
+            restoreBy: claim.lapse.restoreBy,
+            restoredAt: claim.lapse.restoredAt,
+            restoreNote: claim.lapse.restoreNote,
+            unusedMonths: claim.lapse.status === "refunded" ? claim.lapse.unusedMonths : unusedMonths(claim, claim.lapse.at || new Date()),
+            refundCents: claim.lapse.status === "refunded" ? claim.lapse.refundCents : lapseRefundCents(claim, claim.lapse.at || new Date()),
+          }
+        : null,
+      termEndsAt: termEndsAt(claim),
+      canReportLapse: role === "claimer" && canReportLapse(claim),
+      lapseIfNow: role === "claimer" ? { unusedMonths: unusedMonths(claim), refundCents: lapseRefundCents(claim) } : undefined,
       history: claim.history,
       createdAt: claim.createdAt,
       claimer: hideSampleSite({ ...partnerView(claimer), domain: claimer?.domain, website: claimer?.website || "" }),
@@ -553,6 +571,73 @@ router.post("/claims/:id/replace", async (req, res) => {
     return res.json({ ok: true, state: claim.state });
   } catch (err) {
     return res.status(500).json({ error: "Failed to send the new code" });
+  }
+});
+
+/** POST /api/pool/claims/:id/lapse: the seat stopped working before the plan ended. The giver gets 3 days to restore it. */
+router.post("/claims/:id/lapse", async (req, res) => {
+  try {
+    const found = await loadClaim(req, res);
+    if (!found) return;
+    const { claim, role } = found;
+    if (role !== "claimer") return res.status(403).json({ error: "Only the founder who claimed can report this." });
+    if (!canReportLapse(claim)) {
+      return res.status(400).json({ error: claim.state !== "done" ? "Use Report a problem on this claim instead." : "This seat can't be reported now." });
+    }
+    const now = new Date();
+    claim.lapse = {
+      ...(claim.lapse?.toObject?.() || {}),
+      status: "open",
+      reason: String(req.body.reason || "Access stopped working").slice(0, 120),
+      note: String(req.body.note || "").slice(0, 500),
+      at: now,
+      reports: (claim.lapse?.reports || 0) + 1,
+      // A second report after the giver said it was restored goes to SoloSaaS to decide; no new 3-day timer.
+      restoreBy: claim.lapse?.status === "restored" ? null : hoursFromNow(LAPSE_RESTORE_HOURS),
+    };
+    claim.history.push({ state: "lapse_reported", at: now, by: req.startup.name });
+    await claim.save();
+
+    const giver = await Startup.findById(claim.giver).lean();
+    if (giver) notifyLapseReported(claim, req.startup, giver);
+    logEvent({ user: req.user?._id || null, startup: req.startup._id, kind: "seat_lapse", text: `Reported their ${giver?.name || ""} seat stopped working (${claim.lapse.reason})`, ref: String(claim._id) });
+    return res.json({ ok: true });
+  } catch (err) {
+    console.error("[pool] /lapse error:", err);
+    return res.status(500).json({ error: "Failed to send the report" });
+  }
+});
+
+/** POST /api/pool/claims/:id/lapse-restore: the giver restored access, optionally with a new code. */
+router.post("/claims/:id/lapse-restore", async (req, res) => {
+  try {
+    const found = await loadClaim(req, res);
+    if (!found) return;
+    const { claim, role } = found;
+    if (role !== "giver") return res.status(403).json({ error: "Only the startup that gave the seat can restore it." });
+    if (claim.lapse?.status !== "open") return res.status(400).json({ error: "There's nothing to restore on this claim." });
+    const code = String(req.body.code || "").trim();
+    if (code.length > 500) return res.status(400).json({ error: "That code is too long." });
+    if (code) {
+      const update = { ...encryptCode(code), codeHash: codeHash(code), hint: code.slice(-4) };
+      if (req.body.redeemUrl) update.redeemUrl = cleanUrl(req.body.redeemUrl);
+      await Seat.updateOne({ _id: claim.seat }, { $set: update });
+      claim.replacedAt = new Date();
+    }
+    const now = new Date();
+    claim.lapse.status = "restored";
+    claim.lapse.restoredAt = now;
+    claim.lapse.restoreBy = null;
+    claim.lapse.restoreNote = (String(req.body.note || "").trim() || (code ? "We sent you a new code." : "")).slice(0, 500);
+    claim.history.push({ state: "lapse_restored", at: now, by: req.startup.name });
+    await claim.save();
+
+    const claimer = await Startup.findById(claim.claimer).lean();
+    if (claimer) notifyLapseRestored(claim, claimer, req.startup);
+    return res.json({ ok: true });
+  } catch (err) {
+    console.error("[pool] /lapse-restore error:", err);
+    return res.status(500).json({ error: "Failed to save" });
   }
 });
 

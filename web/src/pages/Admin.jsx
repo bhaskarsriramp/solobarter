@@ -295,7 +295,16 @@ export function SeatCodes() {
             ))}
           </div>
         </div>
-        <p className="mt-1 text-sm text-neutral-500">Check each code exists in the startup's billing tool and gives the plan and length shown. Don't redeem it.</p>
+        <p className="mt-1 text-sm text-neutral-500">Test every code at the startup's own checkout, the same way a customer would, and stop before paying.</p>
+        {status === "pending" && (
+          <ol className="mt-3 rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm text-neutral-700 space-y-1 list-decimal list-inside">
+            <li>Open the startup's checkout ("Open checkout" on each startup below) and pick the plan shown on the seat.</li>
+            <li>Apply the code. It must be accepted and give that plan for the length shown (for example Pro, 3 months, 100% off).</li>
+            <li>Stop at the payment step. Never pay or finish checkout, so the code stays unused.</li>
+            <li>Invite links: open in a private window and check the invite page shows the right plan, without accepting it.</li>
+            <li>All good: Approve. Anything wrong: Reject with a short reason, which is emailed to the founder.</li>
+          </ol>
+        )}
 
         {status === "pending" && selected.size > 0 && (
           <div className="mt-4 sticky top-20 z-10 rounded-xl border border-neutral-200 bg-white shadow-sm p-3 flex flex-col sm:flex-row gap-2 sm:items-center">
@@ -348,9 +357,20 @@ export function SeatCodes() {
                         <span className="px-1.5 py-0.5 rounded text-[11px] font-medium border bg-red-50 text-red-700 border-red-200">{startup.stats.reported} bad codes</span>
                       )}
                     </div>
-                    <a href={startup?.website || `https://${startup?.domain}`} target="_blank" rel="noreferrer" className="text-xs text-neutral-500 hover:underline">
-                      {startup?.domain}
-                    </a>
+                    <span className="text-xs text-neutral-500">
+                      <a href={startup?.website || `https://${startup?.domain}`} target="_blank" rel="noreferrer" className="hover:underline">
+                        {startup?.domain}
+                      </a>
+                      {" · "}
+                      <a
+                        href={list[0]?.redeemUrl || startup?.website || `https://${startup?.domain}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-medium text-neutral-950 underline underline-offset-2"
+                      >
+                        Open checkout ↗
+                      </a>
+                    </span>
                     {startup?.quality?.flags?.length > 0 && <div className="mt-0.5 text-xs text-amber-800">{startup.quality.flags.join(" · ")}</div>}
                   </div>
                   {status === "pending" && (

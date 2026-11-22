@@ -67,8 +67,8 @@ export default function Terms() {
           </LI>
         </List>
         <P>
-          Every seat is reviewed before anyone can claim it. We check the code in the way your billing tool allows, without redeeming it, and may
-          reject a seat we cannot verify. You can remove any seat that has not been claimed. Codes are stored encrypted and shown only to the founder
+          Every seat is reviewed before anyone can claim it. We test the code at your own checkout the way a customer would, and stop before
+          paying, so it is never redeemed. We may reject a seat we cannot verify. You can remove any seat that has not been claimed. Codes are stored encrypted and shown only to the founder
           who claims them.
         </P>
       </Section>
@@ -79,7 +79,7 @@ export default function Terms() {
             ["What they are", `Credits measure value moved between founders. A seat is worth its plan's monthly price times its length: 3 months of a $29 plan is 87 credits, shown as ${usd(87)}.`],
             ["How you earn", `When a founder claims one of your seats and confirms the code works, or does not report a problem within ${r.reportHours} hours, the seat's value is added to your credits.`],
             ["How you spend", "Claiming a seat holds its value from your credits straight away; it is spent when the claim completes, and returned if the code is never fixed."],
-            ["Claim before you earn", `Once one of your seats has been approved, your balance can go as low as ${usd(r.floor)}, so you can claim before anyone claims from you.`],
+            ["Claim before you earn", `Once one of your seats has been approved, you get a credit line: your balance can go as low as ${usd(r.floor)}, so you can claim before anyone claims from you.`],
             ["Pause at the top", `When your balance reaches ${usd(r.ceiling)}, your seats stop accepting claims until you spend some credits.`],
           ]}
         />
@@ -101,8 +101,12 @@ export default function Terms() {
             one. If they do not, your credits come back and the seat is removed.
           </LI>
           <LI>
-            If you do not report a problem within {r.reportHours} hours, the claim is treated as working and completes. Please report in time; we
-            cannot reverse a completed claim.
+            If you do not report a problem within {r.reportHours} hours, the claim is treated as working and completes. Please report in time.
+          </LI>
+          <LI>
+            If a seat stops working before its length is up (access removed, downgraded or the account closed), report it from your claim. The founder
+            who offered it has 3 days to restore your access. If they do not, the credits for the months you could not use come back to you and are
+            taken from that founder's balance. A founder who takes seats back may be paused or removed from {BRAND}.
           </LI>
           <LI>You can have one open claim at a time with the same startup.</LI>
         </List>

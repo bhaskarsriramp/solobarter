@@ -27,7 +27,7 @@ import UserEvent from "../models/UserEvent.js";
 import UserVisit from "../models/UserVisit.js";
 import { creditBalances, creditBalance } from "../services/credits.js";
 import { getWalletBalance } from "../services/fees.js";
-import { settleClaim, refundClaim } from "../services/claims.js";
+import { settleClaim, refundClaim, refundLapse, dismissLapse, termEndsAt, unusedMonths, lapseRefundCents } from "../services/claims.js";
 import { banAccount, unbanAccount, signOutEverywhere, setStartupStatus, setLifetime, deleteAccount, openClaimsFor } from "../services/accounts.js";
 import { addCredit } from "../services/credits.js";
 import { logEvent } from "../models/UserEvent.js";
@@ -399,7 +399,7 @@ router.get("/users/:id/timeline", async (req, res) => {
       push(list[0].createdAt, "seat_submit", "seats", `Offered ${list.length} seat${list.length === 1 ? "" : "s"}: ${kinds} (${dollars(list.reduce((a, s) => a + s.valueCents, 0))} in all)`);
     }
 
-    const STATE_TEXT = { disputed: "reported the code", done: "completed", refunded: "refunded", code_replaced: "new code sent" };
+    const STATE_TEXT = { disputed: "reported the code", done: "completed", refunded: "refunded", code_replaced: "new code sent", lapse_reported: "reported the seat stopped working", lapse_restored: "access restored", lapse_refunded: "unused months refunded", lapse_dismissed: "stopped-working report dismissed" };
     for (const c of claimsMade) {
       const what = `${c.months} mo ${c.giver?.name || "a startup"} ${c.plan?.name || ""}`.trim();
       const fee = c.feeReason === "first" ? " · first claim free" : c.feeReason === "lifetime" ? " · Lifetime, no fee" : c.feeReason === "paid" ? ` · ${dollars(c.feeCents)} fee` : "";
@@ -568,6 +568,54 @@ router.post("/claims/:id/:decision(settle|refund)", async (req, res) => {
     return res.json({ ok: true, state: done.state });
   } catch (err) {
     console.error("[admin] claim decision error:", err);
+    return res.status(500).json({ error: "That didn't work. Try again." });
+  }
+});
+
+/** GET /api/admin/lapses?status=open|restored|refunded|dismissed|all: seats reported as stopped working. */
+router.get("/lapses", async (req, res) => {
+  try {
+    const st = req.query.status;
+    const q = { "lapse.status": ["open", "restored", "refunded", "dismissed"].includes(st) ? st : st === "all" ? { $ne: "" } : { $in: ["open", "restored"] } };
+    const rows = await Claim.find(q).populate("claimer", "name domain logoUrl ownerId").populate("giver", "name domain logoUrl ownerId stats status").sort({ "lapse.at": -1 }).limit(200).lean();
+    const now = new Date();
+    return res.json(
+      rows.map((c) => ({
+        _id: c._id,
+        claimer: c.claimer,
+        giver: c.giver,
+        plan: c.plan,
+        months: c.months,
+        valueCents: c.valueCents,
+        createdAt: c.createdAt,
+        termEndsAt: termEndsAt(c),
+        lapse: c.lapse,
+        overdue: !!(c.lapse?.status === "open" && c.lapse.restoreBy && c.lapse.restoreBy < now),
+        unusedMonths: c.lapse?.status === "refunded" ? c.lapse.unusedMonths : unusedMonths(c, c.lapse?.at || now),
+        refundCents: c.lapse?.status === "refunded" ? c.lapse.refundCents : lapseRefundCents(c, c.lapse?.at || now),
+      }))
+    );
+  } catch (err) {
+    console.error("[admin] lapses error:", err);
+    return res.status(500).json({ error: "Failed to load reports" });
+  }
+});
+
+/** POST /api/admin/claims/:id/lapse { action: refund | dismiss, note }: decide a stopped-working report. */
+router.post("/claims/:id/lapse", async (req, res) => {
+  try {
+    if (!isId(req.params.id)) return res.status(404).json({ error: "Claim not found" });
+    const by = `admin (${req.user.email})`;
+    const action = req.body?.action;
+    let done = null;
+    if (action === "refund") done = await refundLapse(req.params.id, by);
+    else if (action === "dismiss") done = await dismissLapse(req.params.id, by, req.body?.note);
+    else return res.status(400).json({ error: "Unknown action." });
+    if (!done) return res.status(400).json({ error: "This report is already closed." });
+    logEvent({ user: null, startup: done.claimer, kind: "admin_action", text: `${action === "refund" ? "Refunded unused months" : "Dismissed a stopped-working report"} (${done.months} mo ${done.plan?.name || ""})`, ref: String(done._id), meta: { by: req.user.email } });
+    return res.json({ ok: true, status: done.lapse.status });
+  } catch (err) {
+    console.error("[admin] lapse decision error:", err);
     return res.status(500).json({ error: "That didn't work. Try again." });
   }
 });

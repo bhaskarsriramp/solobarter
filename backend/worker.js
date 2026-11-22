@@ -6,7 +6,7 @@ import Trade from "./models/Trade.js";
 import Startup from "./models/Startup.js";
 import Ban from "./models/Ban.js";
 import Claim from "./models/Claim.js";
-import { settleClaim, refundClaim } from "./services/claims.js";
+import { settleClaim, refundClaim, refundLapse } from "./services/claims.js";
 
 
 async function checkDeadlines() {
@@ -91,6 +91,7 @@ async function checkDeadlines() {
  * Credit Pool deadlines:
  *  - active claims past the 48h report window settle (the claimer pays, the giver earns)
  *  - disputed claims past the 24h fix window are refunded to the claimer
+ *  - seats reported as stopped working, not restored within 3 days: unused months refunded
  */
 async function checkClaims() {
   const now = new Date();
@@ -101,6 +102,10 @@ async function checkClaims() {
   const toRefund = await Claim.find({ state: "disputed", cureBy: { $lt: now } }).select("_id").lean();
   for (const c of toRefund) {
     if (await refundClaim(c._id)) console.log(`[worker] Refunded claim ${c._id} (code never fixed)`);
+  }
+  const lapsed = await Claim.find({ state: "done", "lapse.status": "open", "lapse.restoreBy": { $ne: null, $lt: now } }).select("_id").lean();
+  for (const c of lapsed) {
+    if (await refundLapse(c._id)) console.log(`[worker] Refunded unused months on claim ${c._id} (seat not restored)`);
   }
 }
 

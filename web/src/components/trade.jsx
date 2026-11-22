@@ -62,8 +62,9 @@ export function timeLeft(date) {
   if (!date) return null;
   const ms = new Date(date) - Date.now();
   if (ms <= 0) return "ended";
-  const h = Math.floor(ms / 3_600_000);
-  if (h >= 48) return `${Math.floor(h / 24)} days`;
+  if (ms < 3_600_000) return `${Math.max(1, Math.floor(ms / 60_000))} min`;
+  const h = Math.ceil(ms / 3_600_000);
+  if (h >= 48) return `${Math.round(h / 24)} days`;
   if (h >= 1) return `${h} h`;
   return `${Math.max(1, Math.floor(ms / 60_000))} min`;
 }

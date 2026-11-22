@@ -2,10 +2,13 @@ import React, { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, ArrowUpRight, Check, Copy, Flag, Loader2 } from "lucide-react";
 import { StartupLogo, timeLeft } from "../components/trade";
-import { Badge, CLAIM_STATUS, creditText, monthsText } from "../components/pool";
+import { Badge, CLAIM_STATUS, claimBadge, creditText, monthsText } from "../components/pool";
 import { Sk, SkRegion } from "../components/Skeleton";
 
 const REASONS = ["Code is invalid", "Code already used", "Gives the wrong plan or length", "Other"];
+const LAPSE_REASONS = ["My access was removed", "Downgraded to a lower plan", "The account was closed", "Other"];
+const dateText = (d) => (d ? new Date(d).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "");
+const monthsLeft = (n) => `${n} unused ${n === 1 ? "month" : "months"}`;
 
 function CopyButton({ text }) {
   const [done, setDone] = useState(false);
@@ -35,6 +38,11 @@ export default function ClaimRoom({ refreshPool }) {
   const [note, setNote] = useState("");
   const [newCode, setNewCode] = useState("");
   const [newUrl, setNewUrl] = useState("");
+  const [lapsing, setLapsing] = useState(false);
+  const [lapseReason, setLapseReason] = useState(LAPSE_REASONS[0]);
+  const [lapseNote, setLapseNote] = useState("");
+  const [restoreCode, setRestoreCode] = useState("");
+  const [restoreNote, setRestoreNote] = useState("");
 
   const load = async () => {
     const r = await fetch(`/api/pool/claims/${id}`);
@@ -58,6 +66,7 @@ export default function ClaimRoom({ refreshPool }) {
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || "Something went wrong.");
       setReporting(false);
+      setLapsing(false);
       await load();
       refreshPool?.();
     } catch (err) {
@@ -135,7 +144,7 @@ export default function ClaimRoom({ refreshPool }) {
             {isClaimer ? `You claimed this from ${c.giver.name}` : `${c.claimer.name} claimed one of your seats`} · {creditText(c.valueCents)} credits
           </p>
         </div>
-        <Badge status={c.state} map={CLAIM_STATUS} />
+        <Badge status={claimBadge(c)} map={CLAIM_STATUS} />
       </div>
 
       {/* ── Claimer ── */}
@@ -215,11 +224,76 @@ export default function ClaimRoom({ refreshPool }) {
               You reported this code ({c.report?.reason}). {c.giver.name} has {timeLeft(c.cureBy)} to send a new one. If they don't, your {creditText(c.valueCents)} come back.
             </p>
           )}
-          {c.state === "done" && (
+          {c.state === "done" && !c.lapse && (
             <p className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3.5 text-sm text-emerald-900">
-              All set. {creditText(c.valueCents)} credits were paid to {c.giver.name}. Enjoy {monthsText(c.months)} of {c.plan?.name}.
+              All set. {creditText(c.valueCents)} credits were paid to {c.giver.name}. Enjoy {monthsText(c.months)} of {c.plan?.name}, until {dateText(c.termEndsAt)}.
             </p>
           )}
+          {c.lapse?.status === "open" && (
+            <p className="mt-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3.5 text-sm text-amber-900">
+              You reported this seat stopped working ({c.lapse.reason}).{" "}
+              {c.lapse.restoreBy
+                ? `${c.giver.name} has ${timeLeft(c.lapse.restoreBy)} to restore your access. If they don't, you get ${creditText(c.lapse.refundCents)} credits back for the ${monthsLeft(c.lapse.unusedMonths)}.`
+                : `SoloSaaS is looking into it. If your access isn't back, you get ${creditText(c.lapse.refundCents)} credits back for the ${monthsLeft(c.lapse.unusedMonths)}.`}
+            </p>
+          )}
+          {c.lapse?.status === "restored" && (
+            <p className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3.5 text-sm text-emerald-900">
+              {c.giver.name} says your access is back{c.lapse.restoreNote ? `: "${c.lapse.restoreNote}"` : "."} Check it works. If it still doesn't, report it again below and SoloSaaS will look into it.
+            </p>
+          )}
+          {c.lapse?.status === "refunded" && (
+            <p className="mt-5 rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3.5 text-sm text-neutral-700">
+              This seat stopped working, so {creditText(c.lapse.refundCents)} credits came back to you for the {monthsLeft(c.lapse.unusedMonths)}.
+            </p>
+          )}
+          {c.lapse?.status === "dismissed" && (
+            <p className="mt-5 rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3.5 text-sm text-neutral-700">
+              SoloSaaS checked your report and found the seat working. Still a problem? Reply to any SoloSaaS email and we'll look again.
+            </p>
+          )}
+          {c.canReportLapse &&
+            (!lapsing ? (
+              <button onClick={() => setLapsing(true)} className="mt-4 inline-flex items-center gap-1.5 text-sm text-neutral-600 hover:text-neutral-950 underline underline-offset-2">
+                <Flag className="w-3.5 h-3.5" /> {c.lapse?.status === "restored" ? "Still not working? Report it again" : `Stopped working before ${dateText(c.termEndsAt)}? Report it`}
+              </button>
+            ) : (
+              <section className="mt-5 rounded-2xl bg-[#f9f9f9] border border-neutral-100 p-5 sm:p-6">
+                <h2 className="font-semibold">Seat stopped working</h2>
+                <p className="mt-1 text-sm text-neutral-600">
+                  Seats must stay active for the whole {monthsText(c.months)}.{" "}
+                  {c.lapse?.status === "restored"
+                    ? "SoloSaaS will look into it."
+                    : `${c.giver.name} gets 3 days to restore your access. If they don't, you get credits back for the unused months (${creditText(c.lapseIfNow?.refundCents || 0)} if reported today).`}
+                </p>
+                <div className="mt-4 space-y-3">
+                  <select value={lapseReason} onChange={(e) => setLapseReason(e.target.value)} className="w-full h-11 rounded-lg border border-neutral-300 bg-white px-3 text-sm">
+                    {LAPSE_REASONS.map((r) => (
+                      <option key={r}>{r}</option>
+                    ))}
+                  </select>
+                  <textarea
+                    value={lapseNote}
+                    onChange={(e) => setLapseNote(e.target.value)}
+                    rows={3}
+                    placeholder="What happened? (optional)"
+                    className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2.5 text-sm resize-y"
+                  />
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => post("lapse", { reason: lapseReason, note: lapseNote }, "lapse")}
+                      disabled={!!busy}
+                      className="h-11 px-5 rounded-lg bg-neutral-950 text-white text-sm font-medium hover:bg-neutral-800 inline-flex items-center gap-2 disabled:opacity-60"
+                    >
+                      {busy === "lapse" && <Loader2 className="w-4 h-4 animate-spin" />} Send report
+                    </button>
+                    <button onClick={() => setLapsing(false)} className="h-11 px-4 rounded-lg text-sm text-neutral-600 hover:text-neutral-950">
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              </section>
+            ))}
           {c.state === "refunded" && (
             <p className="mt-5 rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3.5 text-sm text-neutral-700">
               {c.giver.name} didn't send a working code in time. Your {creditText(c.valueCents)} credits are back.
@@ -247,9 +321,49 @@ export default function ClaimRoom({ refreshPool }) {
               {c.claimer.name} is checking your code. Your credits land when they confirm, or automatically in {timeLeft(c.reportBy)}.
             </p>
           )}
-          {c.state === "done" && (
+          {c.state === "done" && !["open", "refunded"].includes(c.lapse?.status) && (
             <p className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3.5 text-sm text-emerald-900">
-              +{creditText(c.valueCents)} credits landed. <Link to="/explore" className="underline underline-offset-2">Spend them on a tool</Link>.
+              +{creditText(c.valueCents)} credits landed. <Link to="/explore" className="underline underline-offset-2">Spend them on a tool</Link>. Keep this seat active until{" "}
+              {dateText(c.termEndsAt)}.
+            </p>
+          )}
+          {c.lapse?.status === "open" && (
+            <section className="mt-5 rounded-2xl border border-amber-200 bg-amber-50/60 p-5 sm:p-6">
+              <h2 className="font-semibold text-amber-950">{c.claimer.name} says their seat stopped working</h2>
+              <p className="mt-1 text-sm text-amber-900">
+                {c.lapse.reason}
+                {c.lapse.note ? `: "${c.lapse.note}"` : ""}.{" "}
+                {c.lapse.restoreBy
+                  ? `Restore their access within ${timeLeft(c.lapse.restoreBy)}, or ${creditText(c.lapse.refundCents)} credits for the ${monthsLeft(c.lapse.unusedMonths)} go back to them from your balance.`
+                  : `SoloSaaS is looking into it. If their access isn't back, ${creditText(c.lapse.refundCents)} credits go back to them from your balance.`}
+              </p>
+              <input
+                value={restoreCode}
+                onChange={(e) => setRestoreCode(e.target.value)}
+                placeholder="New code (optional)"
+                className="mt-4 w-full h-11 rounded-lg border border-neutral-300 bg-white px-3 text-sm font-mono-geist"
+              />
+              <input
+                value={restoreNote}
+                onChange={(e) => setRestoreNote(e.target.value)}
+                placeholder="Note for them (optional)"
+                className="mt-2 w-full h-11 rounded-lg border border-neutral-300 bg-white px-3 text-sm"
+              />
+              <button
+                onClick={() => post("lapse-restore", { code: restoreCode, note: restoreNote }, "restore")}
+                disabled={!!busy}
+                className="mt-3 h-11 px-5 rounded-lg bg-neutral-950 text-white text-sm font-medium hover:bg-neutral-800 inline-flex items-center gap-2 disabled:opacity-60"
+              >
+                {busy === "restore" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />} Access is restored
+              </button>
+            </section>
+          )}
+          {c.lapse?.status === "restored" && (
+            <p className="mt-3 text-sm text-neutral-600">You restored this seat after {c.claimer.name} reported it stopped working.</p>
+          )}
+          {c.lapse?.status === "refunded" && (
+            <p className="mt-5 rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3.5 text-sm text-neutral-700">
+              This seat stopped working with {monthsLeft(c.lapse.unusedMonths)}, so {creditText(c.lapse.refundCents)} credits went back to {c.claimer.name} from your balance.
             </p>
           )}
           {c.state === "refunded" && (

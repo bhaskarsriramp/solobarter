@@ -166,11 +166,11 @@ const FAQS = [
   },
   {
     q: "Can I claim before anyone claims my seats?",
-    a: "Yes. Once one of your seats is approved, your balance can go down to −$200, so you can claim right away. You earn it back as founders claim your seats.",
+    a: "Yes. Once one of your seats is approved, you get a $200 credit line, so you can claim right away. Your balance shows below $0 until founders claim your seats and you earn it back.",
   },
   {
     q: "What if the code I claim doesn't work?",
-    a: "You see the code straight away and have 48 hours to report it. The founder gets 24 hours to send a working one. If they don't, your credits come back and their seat is removed.",
+    a: "You see the code straight away and have 48 hours to report it. The founder gets 24 hours to send a working one. If they don't, your credits come back and their seat is removed. If a seat stops working later in the plan, report it from your claim: the founder gets 3 days to restore it, or you get the unused months back in credits.",
   },
   {
     q: "What if nobody claims my seats, or I find nothing to spend on?",
@@ -182,11 +182,11 @@ const FAQS = [
   },
   {
     q: "My tool costs me money per user (AI, API calls). Is this worth it?",
-    a: "You decide how many seats and for how long. One seat for one month is enough to start. You can also claim before anyone claims yours, down to −$200. Your seats pause once you've earned $300 of credits, so you never give away more than you can spend.",
+    a: "You decide how many seats and for how long. One seat for one month is enough to start. You can also claim before anyone claims yours, with your $200 credit line. Your seats pause once you've earned $300 of credits, so you never give away more than you can spend.",
   },
   {
     q: "Why do I need an email at my startup's domain?",
-    a: "It proves you run the product you're offering. Anyone can open an X account; only the founder has the company inbox. You can sign up with Gmail and look around, but offering seats and claiming needs your work email.",
+    a: "It proves you run the product you're offering. Anyone can open an X account; only the founder has the company inbox. You can sign up with Gmail to see which startups are listed. Seats and prices unlock once you offer a seat, and that needs your work email.",
   },
   {
     q: "What do I have to write?",
@@ -346,7 +346,7 @@ export default function Landing() {
                     onChange={(e) => setUrl(e.target.value)}
                     disabled={scanning}
                     aria-label="Your startup's website"
-                    className="flex-1 min-w-0 h-11 pl-1 pr-3 bg-transparent text-[15px] placeholder-neutral-400 focus:outline-none"
+                    className="flex-1 min-w-0 h-11 pl-0 pr-3 bg-transparent text-[15px] placeholder-neutral-400 focus:outline-none"
                   />
                 </div>
                 <button
@@ -374,6 +374,9 @@ export default function Landing() {
                   </span>
                 ))}
               </div>
+              <p style={{ marginTop: 10, fontSize: 13, lineHeight: 1.55, color: "#737373" }}>
+                After you sign up, you can see which startups are listed. Seats and prices unlock once you offer one.
+              </p>
             </form>
           </div>
 

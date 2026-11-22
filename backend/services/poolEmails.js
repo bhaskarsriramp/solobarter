@@ -192,6 +192,83 @@ export function notifyRefunded(claim, claimer, giver) {
   );
 }
 
+export function notifyLapseReported(claim, claimer, giver) {
+  return quiet(
+    send(
+      giver._id,
+      `Action needed: ${claimer.name} says their ${giver.name} seat stopped working`,
+      {
+        eyebrow: "Seat stopped working",
+        heading: `${claimer.name} lost access to ${giver.name}`,
+        paragraphs: [
+          claim.lapse?.reason ? `Reason: ${claim.lapse.reason}${claim.lapse.note ? ` (${claim.lapse.note})` : ""}.` : "They say the plan they claimed stopped working.",
+          `Seats must stay active for the whole ${months(claim.months)}. Restore their access within 3 days, or send a new code. If you don't, their unused months are refunded in credits and taken back from your balance.`,
+        ],
+        button: { label: "Restore access", link: claimLink(claim) },
+      },
+      "pool_lapse_reported",
+      claim._id
+    )
+  );
+}
+
+export function notifyLapseRestored(claim, claimer, giver) {
+  return quiet(
+    send(
+      claimer._id,
+      `${giver.name} says your access is back`,
+      {
+        eyebrow: "Access restored",
+        heading: `${giver.name} restored your seat`,
+        paragraphs: [
+          claim.lapse?.restoreNote ? `Their note: "${claim.lapse.restoreNote}"` : "Check your account works again.",
+          "Still not working? Open the claim and report it again. SoloSaaS will look at it.",
+        ],
+        button: { label: "Open claim", link: claimLink(claim) },
+      },
+      "pool_lapse_restored",
+      claim._id
+    )
+  );
+}
+
+export function notifyLapseRefunded(claim, claimer, giver) {
+  const back = credits(claim.lapse?.refundCents || 0);
+  const m = months(claim.lapse?.unusedMonths || 0);
+  return Promise.all([
+    quiet(
+      send(
+        claimer._id,
+        `${back} credits back for your ${giver.name} seat`,
+        {
+          eyebrow: "Refunded",
+          heading: `${back} credits are back`,
+          paragraphs: [`Your ${giver.name} seat stopped working, so you got ${back} back for the ${m} you couldn't use.`],
+          button: { label: "Find another tool", link: `${config.appUrl}/explore` },
+        },
+        "pool_lapse_refunded",
+        claim._id
+      )
+    ),
+    quiet(
+      send(
+        giver._id,
+        `${back} credits taken back for a seat that stopped working`,
+        {
+          eyebrow: "Credits taken back",
+          heading: `${back} taken back from your balance`,
+          paragraphs: [
+            `${claimer.name}'s ${giver.name} seat stopped working with ${m} left, so the credits you earned for those months went back to them.`,
+            "Seats must stay active for their whole length. Startups that take seats back can be paused or removed from SoloSaaS.",
+          ],
+        },
+        "pool_lapse_clawback",
+        claim._id
+      )
+    ),
+  ]);
+}
+
 export function notifySeatsReviewed(startupId, startupName, approved, rejected, reason) {
   const ok = approved > 0;
   return quiet(

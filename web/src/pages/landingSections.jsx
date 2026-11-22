@@ -48,7 +48,7 @@ export function HeroVisual() {
 </div>
 </div>
 <div style={{ marginTop: "18px", paddingTop: "16px", borderTop: "1px solid #efe6da", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px" }}>
-<div><div style={{ fontSize: "14px" }}><b>$98</b> <span style={{ color: "#737373" }}>credits</span></div><div style={{ fontSize: "12px", color: "#b45309" }}>1 seat left</div></div>
+<div><div style={{ fontSize: "14px" }}><b>$78</b> <span style={{ color: "#737373" }}>credits</span></div><div style={{ fontSize: "12px", color: "#b45309" }}>1 seat left</div></div>
 <a href="/#start" style={{ display: "inline-flex", alignItems: "center", gap: "6px", height: "40px", padding: "0 16px", borderRadius: "10px", background: "#0a0a0a", color: "#ffffff", fontSize: "14px", fontWeight: "500", textDecoration: "none" }}>Claim now</a>
 </div>
 </article>
@@ -118,7 +118,7 @@ export function HowItWorks() {
 <article style={{ background: "#ffffff", borderRadius: "26px", padding: "26px 22px 22px", display: "flex", flexDirection: "column", boxShadow: "0 1px 2px rgba(0,0,0,0.04)" }}>
 <div className="mono" style={{ display: "flex", alignItems: "center", gap: "10px", fontSize: "13px", letterSpacing: "0.12em", color: "#404040" }}><span style={{ width: "14px", height: "14px", borderRadius: "3px", background: "#10b981" }}></span>REVIEW</div>
 <h3 style={{ margin: "18px 0 0", fontSize: "26px", lineHeight: "1.15", letterSpacing: "-0.02em", fontWeight: "600" }}>We verify every code by hand</h3>
-<p style={{ margin: "10px 0 0", fontSize: "15.5px", lineHeight: "1.6", color: "#525252" }}>We check every code by hand, without redeeming it. No Stripe or billing access needed. Usually live within 4 hours.</p>
+<p style={{ margin: "10px 0 0", fontSize: "15.5px", lineHeight: "1.6", color: "#525252" }}>We test every code at your checkout like a customer would: apply it, check the plan, and stop before paying. No Stripe or billing access needed. Usually live within 4 hours.</p>
 <div className="scene" style={{ marginTop: "22px" }}>
 <div className="scene-bg bg-b" aria-hidden="true"></div>
 <div aria-hidden="true" style={{ position: "relative" }}>
@@ -130,9 +130,9 @@ export function HowItWorks() {
 </span>
 </div>
 <div style={{ marginTop: "10px", background: "#ffffff", borderRadius: "18px", padding: "8px", display: "flex", flexDirection: "column", gap: "6px", boxShadow: "0 10px 30px -14px rgba(0,0,0,0.25)" }}>
-<div className="chk" style={{ background: "#f5f5f5" }}><span className="ico"><span className="spin s2-sp1"></span><span className="tick s2-ck1"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="3.5"><path d="M20 6 9 17l-5-5"></path></svg></span></span><span className="s2-tx1">Code exists in billing</span></div>
+<div className="chk" style={{ background: "#f5f5f5" }}><span className="ico"><span className="spin s2-sp1"></span><span className="tick s2-ck1"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="3.5"><path d="M20 6 9 17l-5-5"></path></svg></span></span><span className="s2-tx1">Code works at checkout</span></div>
 <div className="chk" style={{ background: "#f5f5f5" }}><span className="ico"><span className="spin s2-sp2"></span><span className="tick s2-ck2"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="3.5"><path d="M20 6 9 17l-5-5"></path></svg></span></span><span className="s2-tx2">Gives Pro for 3 months</span></div>
-<div className="chk" style={{ background: "#f5f5f5" }}><span className="ico"><span className="spin s2-sp3"></span><span className="tick s2-ck3"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="3.5"><path d="M20 6 9 17l-5-5"></path></svg></span></span><span className="s2-tx3">Not redeemed by us</span></div>
+<div className="chk" style={{ background: "#f5f5f5" }}><span className="ico"><span className="spin s2-sp3"></span><span className="tick s2-ck3"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="3.5"><path d="M20 6 9 17l-5-5"></path></svg></span></span><span className="s2-tx3">Stopped before paying</span></div>
 </div>
 <div className="toast s2-toast" style={{ right: "10px", bottom: "-8px" }}><span style={{ width: "8px", height: "8px", borderRadius: "50%", background: "#10b981" }}></span>Live for every founder</div>
 </div>
@@ -143,7 +143,7 @@ export function HowItWorks() {
 <article style={{ background: "#ffffff", borderRadius: "26px", padding: "26px 22px 22px", display: "flex", flexDirection: "column", boxShadow: "0 1px 2px rgba(0,0,0,0.04)" }}>
 <div className="mono" style={{ display: "flex", alignItems: "center", gap: "10px", fontSize: "13px", letterSpacing: "0.12em", color: "#404040" }}><span style={{ width: "14px", height: "14px", borderRadius: "3px", background: "#8b5cf6" }}></span>CREDITS</div>
 <h3 style={{ margin: "18px 0 0", fontSize: "26px", lineHeight: "1.15", letterSpacing: "-0.02em", fontWeight: "600" }}>Claim any tool with credits</h3>
-<p style={{ margin: "10px 0 0", fontSize: "15.5px", lineHeight: "1.6", color: "#525252" }}>Start before anyone claims yours. Your balance can go down to −$200.</p>
+<p style={{ margin: "10px 0 0", fontSize: "15.5px", lineHeight: "1.6", color: "#525252" }}>Start before anyone claims yours. Once a seat is approved, you get a $200 credit line.</p>
 <div className="scene" style={{ marginTop: "22px" }}>
 <div className="scene-bg bg-c" aria-hidden="true"></div>
 <div aria-hidden="true" style={{ position: "relative" }}>
@@ -156,8 +156,8 @@ export function HowItWorks() {
 <div style={{ marginTop: "10px", paddingTop: "10px", borderTop: "1px solid #f0f0f0", display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: "13px" }}>
 <span style={{ color: "#737373" }}>Your balance</span>
 <span style={{ position: "relative", width: "70px", height: "20px", textAlign: "right" }}>
-<span className="mono s3-old" style={{ position: "absolute", right: "0", top: "0", opacity: "0" }}>$76</span>
-<span className="mono s3-new" style={{ position: "absolute", right: "0", top: "0", fontWeight: "600" }}>−$22</span>
+<span className="mono s3-old" style={{ position: "absolute", right: "0", top: "0", opacity: "0" }}>$0</span>
+<span className="mono s3-new" style={{ position: "absolute", right: "0", top: "0", fontWeight: "600" }}>−$78</span>
 </span>
 </div>
 </div>
@@ -256,12 +256,12 @@ export function SeeInAction() {
 <div className="ia-layer ia-explore">
 <div style={{ position: "absolute", left: "18px", right: "18px", top: "16px", display: "flex", alignItems: "flex-start", justifyContent: "space-between" }}>
 <div><div style={{ fontSize: "20px", fontWeight: "600", letterSpacing: "-0.02em" }}>Picked for you</div><div style={{ marginTop: "2px", fontSize: "12px", color: "#737373" }}>Best fits for Clipo first</div></div>
-<span className="mono" style={{ padding: "5px 10px", border: "1px solid #e5e5e5", borderRadius: "8px", fontSize: "11px" }}>$76 credits</span>
+<span className="mono" style={{ padding: "5px 10px", border: "1px solid #e5e5e5", borderRadius: "8px", fontSize: "11px" }}>$0 credits</span>
 </div>
 <div className="ia-card" style={{ left: "18px" }}>
-<div style={{ display: "flex", alignItems: "center", gap: "10px" }}><span className="ia-logo" style={{ background: "#059669" }}>S</span><span><b style={{ fontWeight: "600" }}>SupaStack</b><br /><span style={{ fontSize: "11px", color: "#737373" }}>supastack.io</span></span></div>
-<div style={{ marginTop: "12px", background: "#fff", border: "1px solid #ececec", borderRadius: "10px", padding: "10px" }}><div style={{ fontSize: "10px", color: "#737373" }}>You get</div><b style={{ fontWeight: "600", fontSize: "12px" }}>Pro plan · 3 months</b><div style={{ marginTop: "4px", fontSize: "11px", color: "#525252" }}>8 GB database · daily backups</div></div>
-<div style={{ position: "absolute", left: "14px", bottom: "20px", fontSize: "12px" }}><b>$75</b> <span style={{ color: "#737373" }}>credits</span></div>
+<div style={{ display: "flex", alignItems: "center", gap: "10px" }}><span className="ia-logo" style={{ background: "#0a0a0a" }}>C</span><span><b style={{ fontWeight: "600" }}>CiteCheck</b><br /><span style={{ fontSize: "11px", color: "#737373" }}>citecheck.co</span></span></div>
+<div style={{ marginTop: "12px", background: "#fff", border: "1px solid #ececec", borderRadius: "10px", padding: "10px" }}><div style={{ fontSize: "10px", color: "#737373" }}>You get</div><b style={{ fontWeight: "600", fontSize: "12px" }}>Growth plan · 2 months</b><div style={{ marginTop: "4px", fontSize: "11px", color: "#525252" }}>50 prompts daily · weekly report</div></div>
+<div style={{ position: "absolute", left: "14px", bottom: "20px", fontSize: "12px" }}><b>$78</b> <span style={{ color: "#737373" }}>credits</span></div>
 <span className="ia-btn ia-claimbtn" style={{ right: "14px", bottom: "14px", width: "84px", height: "30px" }}>Claim now</span>
 </div>
 <div className="ia-card" style={{ left: "246px" }}>
@@ -275,10 +275,10 @@ export function SeeInAction() {
 </div>
 <div className="ia-dim"></div>
 <div className="ia-dialog">
-<div style={{ display: "flex", alignItems: "center", gap: "10px" }}><span className="ia-logo" style={{ background: "#059669" }}>S</span><span><b style={{ fontWeight: "600", fontSize: "15px" }}>Claim SupaStack?</b><br /><span style={{ fontSize: "12px", color: "#737373" }}>Pro plan · 3 months</span></span></div>
+<div style={{ display: "flex", alignItems: "center", gap: "10px" }}><span className="ia-logo" style={{ background: "#0a0a0a" }}>C</span><span><b style={{ fontWeight: "600", fontSize: "15px" }}>Claim CiteCheck?</b><br /><span style={{ fontSize: "12px", color: "#737373" }}>Growth plan · 2 months</span></span></div>
 <div style={{ marginTop: "12px" }}>
-<div className="ia-row"><span style={{ color: "#737373" }}>Cost</span><b className="mono" style={{ fontWeight: "500" }}>75 credits</b></div>
-<div className="ia-row"><span style={{ color: "#737373" }}>Your balance</span><span className="mono">$76 → <b style={{ fontWeight: "600" }}>$1</b></span></div>
+<div className="ia-row"><span style={{ color: "#737373" }}>Cost</span><b className="mono" style={{ fontWeight: "500" }}>78 credits</b></div>
+<div className="ia-row"><span style={{ color: "#737373" }}>Your balance</span><span className="mono">$0 → <b style={{ fontWeight: "600" }}>−$78</b></span></div>
 </div>
 <div style={{ marginTop: "10px", fontSize: "11px", lineHeight: "1.5", color: "#737373", maxWidth: "170px" }}>You get the code right away. 48 hours to report a problem.</div>
 <span style={{ position: "absolute", left: "196px", bottom: "18px", height: "38px", display: "flex", alignItems: "center", fontSize: "12px", color: "#525252" }}>Cancel</span>
@@ -292,13 +292,13 @@ export function SeeInAction() {
 {/* Claim page: the code is revealed */}
 <div className="ia-layer ia-claim">
 <div style={{ position: "absolute", left: "20px", right: "20px", top: "16px", display: "flex", alignItems: "center", gap: "10px" }}>
-<span className="ia-logo" style={{ background: "#059669" }}>S</span>
-<span style={{ flex: "1" }}><b style={{ fontWeight: "600", fontSize: "15px" }}>SupaStack</b><br /><span style={{ fontSize: "12px", color: "#737373" }}>Pro plan · 3 months</span></span>
+<span className="ia-logo" style={{ background: "#0a0a0a" }}>C</span>
+<span style={{ flex: "1" }}><b style={{ fontWeight: "600", fontSize: "15px" }}>CiteCheck</b><br /><span style={{ fontSize: "12px", color: "#737373" }}>Growth plan · 2 months</span></span>
 <span style={{ padding: "4px 10px", borderRadius: "999px", background: "#ecfdf5", color: "#047857", fontSize: "11px", fontWeight: "600" }}>Claimed</span>
 </div>
 <div style={{ position: "absolute", left: "20px", right: "20px", top: "68px", height: "60px", boxSizing: "border-box", borderRadius: "12px", background: "#f5f5f5", border: "1px dashed #d4d4d4" }}>
 <div style={{ position: "absolute", left: "14px", top: "8px", fontSize: "10px", color: "#737373" }}>Your code</div>
-<div style={{ position: "absolute", left: "14px", top: "26px", fontSize: "16px", fontWeight: "600" }} className="mono"><span className="ia-code">SUPA-3M-8HZ2</span></div>
+<div style={{ position: "absolute", left: "14px", top: "26px", fontSize: "16px", fontWeight: "600" }} className="mono"><span className="ia-code">CITE-2M-QX41</span></div>
 <span className="ia-btn" style={{ right: "10px", top: "11px", width: "74px", height: "36px", background: "#fff", color: "#0a0a0a", border: "1px solid #e5e5e5", boxSizing: "border-box" }}>
 <span className="ia-copy-a" style={{ position: "absolute" }}>Copy</span><span className="ia-copy-b" style={{ position: "absolute", color: "#047857" }}>Copied ✓</span>
 </span>
@@ -306,9 +306,9 @@ export function SeeInAction() {
 <div style={{ position: "absolute", left: "20px", right: "20px", top: "146px" }}>
 <div style={{ fontSize: "12px", fontWeight: "600" }}>How to use it</div>
 <div style={{ marginTop: "10px", display: "flex", flexDirection: "column", gap: "10px", fontSize: "12.5px", color: "#404040" }}>
-<div className="ia-step"><i>1</i><span>Go to <u>supastack.io/redeem</u> ↗</span></div>
+<div className="ia-step"><i>1</i><span>Go to <u>citecheck.co/redeem</u> ↗</span></div>
 <div className="ia-step"><i>2</i><span>Sign in and paste the code at checkout</span></div>
-<div className="ia-step"><i>3</i><span>Check Pro is active, then tap It works</span></div>
+<div className="ia-step"><i>3</i><span>Check Growth is active, then tap It works</span></div>
 </div>
 </div>
 <span className="ia-btn ia-works" style={{ left: "20px", top: "294px", width: "200px", height: "40px" }}>
@@ -317,7 +317,7 @@ export function SeeInAction() {
 <span style={{ position: "absolute", left: "236px", top: "294px", height: "40px", display: "flex", alignItems: "center", fontSize: "12px", color: "#525252" }}>Report a problem</span>
 <div style={{ position: "absolute", left: "20px", right: "20px", top: "346px", display: "flex", alignItems: "center", gap: "6px", fontSize: "11px", color: "#737373" }}><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#737373" strokeWidth="2"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>47:59 left to check it works</div>
 <div className="toast ia-toast1" style={{ left: "50%", top: "366px", whiteSpace: "nowrap" }}><span style={{ width: "8px", height: "8px", borderRadius: "50%", background: "#10b981" }}></span>Code copied</div>
-<div className="toast ia-toast2" style={{ left: "50%", top: "366px", whiteSpace: "nowrap" }}><span style={{ width: "8px", height: "8px", borderRadius: "50%", background: "#10b981" }}></span>Thanks! SupaStack gets its credits</div>
+<div className="toast ia-toast2" style={{ left: "50%", top: "366px", whiteSpace: "nowrap" }}><span style={{ width: "8px", height: "8px", borderRadius: "50%", background: "#10b981" }}></span>Thanks! CiteCheck gets its credits</div>
 </div>
 
 <div className="ia-cur"><svg width="18" height="18" viewBox="0 0 24 24" fill="#0a0a0a" stroke="#ffffff" strokeWidth="1.5"><path d="M4 2l16 9-7 2-3 7z"></path></svg><span className="you">You</span></div>
@@ -379,7 +379,7 @@ export function CreditsSection() {
 <span aria-hidden="true" style={{ position: "absolute", left: "40%", top: "-4px", width: "2px", height: "16px", background: "#a3a3a3" }}></span>
 </div>
 <div style={{ marginTop: "12px", display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", fontSize: "13px" }}>
-<span><b className="mono">−$200</b><br /><span style={{ color: "#737373" }}>Claim before you earn</span></span>
+<span><b className="mono">−$200</b><br /><span style={{ color: "#737373" }}>Your credit line</span></span>
 <span style={{ textAlign: "center" }}><b className="mono">$0</b><br /><span style={{ color: "#737373" }}>Everyone starts here</span></span>
 <span style={{ textAlign: "right" }}><b className="mono">+$300</b><br /><span style={{ color: "#737373" }}>Seats pause, so you spend</span></span>
 </div>
@@ -428,7 +428,7 @@ export function TrustSection() {
 </div>
 <div style={{ padding: "22px" }}>
 <div style={{ fontSize: "16px", fontWeight: "600" }}>Codes checked by hand</div>
-<p style={{ margin: "8px 0 0", fontSize: "14px", lineHeight: "1.6", color: "#a3a3a3" }}>Every seat is verified before anyone can claim it. We never redeem or use a code ourselves.</p>
+<p style={{ margin: "8px 0 0", fontSize: "14px", lineHeight: "1.6", color: "#a3a3a3" }}>Every code is tested at the founder's checkout before anyone can claim it. We stop before paying, so it's never used.</p>
 </div>
 </article>
 
@@ -448,7 +448,7 @@ export function TrustSection() {
 </div>
 <div style={{ padding: "22px" }}>
 <div style={{ fontSize: "16px", fontWeight: "600" }}>48 hours to report</div>
-<p style={{ margin: "8px 0 0", fontSize: "14px", lineHeight: "1.6", color: "#a3a3a3" }}>A broken code? Report it. The founder has 24 hours to fix it, or your credits come back automatically.</p>
+<p style={{ margin: "8px 0 0", fontSize: "14px", lineHeight: "1.6", color: "#a3a3a3" }}>A broken code? Report it. The founder has 24 hours to fix it, or your credits come back automatically. Seat stops working later? You get the unused months back.</p>
 </div>
 </article>
 
@@ -496,7 +496,7 @@ export function ProductPreview() {
 <span style={{ fontWeight: "600" }}>SoloSaaS</span>
 <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", fontSize: "13px" }}>
 <span style={{ padding: "7px 11px", borderRadius: "8px", background: "#f5f5f5" }}>Explore</span><span style={{ padding: "7px 11px" }}>Your seats</span><span style={{ padding: "7px 11px" }}>Claims</span>
-<span style={{ padding: "6px 11px", border: "1px solid #e5e5e5", borderRadius: "8px" }} className="mono">$76 credits</span>
+<span style={{ padding: "6px 11px", border: "1px solid #e5e5e5", borderRadius: "8px" }} className="mono">$9 credits</span>
 </div>
 </div>
 <div style={{ marginTop: "22px", fontSize: "26px", fontWeight: "600", letterSpacing: "-0.02em" }}>Picked for you</div>
@@ -568,15 +568,15 @@ export function BenefitsSection() {
           <article className="bn-card">
             <div className="bn-viz" aria-hidden="true">
               <div className="bn-ui">
-                <div className="bn-row"><span className="bn-co"><span className="bn-logo">P</span><span><b>Pulseboard</b><br /><span className="bn-k">Pro · 3 months</span></span></span></div>
+                <div className="bn-row"><span className="bn-co"><span className="bn-logo">C</span><span><b>CiteCheck</b><br /><span className="bn-k">Growth · 2 months</span></span></span></div>
                 <div className="bn-hr" />
-                <div className="bn-row"><span className="bn-k">Credits</span><span className="bn-v">$87</span></div>
+                <div className="bn-row"><span className="bn-k">Credits</span><span className="bn-v">$78</span></div>
                 <div className="bn-row"><span className="bn-k">Cash</span><span className="bn-v bn-ok bn-glow">$0</span></div>
               </div>
             </div>
             <div className="bn-body">
               <h3>Paid tools, without the bill</h3>
-              <p>Claim real paid plans, 1 to 12 months, with credits instead of cash. Three months of a $29 plan is $87 in credits.</p>
+              <p>Claim real paid plans, 1 to 12 months, with credits instead of cash. Two months of a $39 plan is $78 in credits.</p>
             </div>
           </article>
 
@@ -614,15 +614,15 @@ export function BenefitsSection() {
           <article className="bn-card">
             <div className="bn-viz" aria-hidden="true">
               <div className="bn-ui">
-                <div className="bn-row"><span className="bn-k">Your balance will be</span><span className="bn-v">−$49</span></div>
-                <div className="bn-row"><span className="bn-k">Claim fee</span><span><span className="bn-strike">$5</span> <span className="bn-ok bn-free">Free</span></span></div>
+                <div className="bn-row"><span className="bn-k">Your balance will be</span><span className="bn-v">−$78</span></div>
+                <div className="bn-row"><span className="bn-k">Claim fee</span><span><span className="bn-strike">$7.80</span> <span className="bn-ok bn-free">Free</span></span></div>
                 <div className="bn-hr" />
-                <div className="bn-row"><span className="bn-k">You can go down to</span><span className="bn-v">−$200</span></div>
+                <div className="bn-row"><span className="bn-k">Your credit line</span><span className="bn-v">$200</span></div>
               </div>
             </div>
             <div className="bn-body">
               <h3>Start today, not after your first sale</h3>
-              <p>Claim before anyone claims your seats: your balance can go down to −$200. And your first claim has no fee.</p>
+              <p>Once a seat is approved, you get a $200 credit line, so you can claim before anyone claims yours. And your first claim has no fee.</p>
             </div>
           </article>
         </div>

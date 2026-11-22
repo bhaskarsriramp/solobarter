@@ -77,6 +77,7 @@ const StartupSchema = new Schema(
       completed: { type: Number, default: 0 },
       valid: { type: Number, default: 0 },
       reported: { type: Number, default: 0 },
+      lapsed: { type: Number, default: 0 }, // seats that stopped working before the plan ended
     },
     scannedAt: { type: Date, default: null },
     // How much real product the website showed when scanned (services/siteCheck.js). Admin-only.

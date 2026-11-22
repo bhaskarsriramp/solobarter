@@ -29,6 +29,7 @@ export default function Refunds() {
         <Facts
           rows={[
             ["A code you claimed doesn't work", `Report it within ${r.reportHours} hours. If the founder doesn't send a working code within ${r.cureHours} hours, the credits held for that claim come back to you and the seat is removed.`],
+            ["A seat stops working later", "If access is removed before the seat's length is up, report it from your claim. If the founder doesn't restore it within 3 days, the credits for the months you couldn't use come back to you."],
             ["A claim couldn't be completed", "If a claim would take you past your credit limit, or fails part-way, it is undone and the credits are returned at once."],
             ["A seat you offered is removed", "Removing a seat nobody has claimed costs nothing; it simply leaves your list."],
           ]}

@@ -1,10 +1,11 @@
 import React, { useEffect } from "react";
 import { NavLink, Navigate, Route, Routes } from "react-router-dom";
-import { Activity as ActivityIcon, BarChart3, ClipboardCheck, CreditCard, Globe, Mail, Rocket, Ticket, Users as UsersIcon } from "lucide-react";
+import { Activity as ActivityIcon, BarChart3, ClipboardCheck, CreditCard, Flag, Globe, Mail, Rocket, Ticket, Users as UsersIcon } from "lucide-react";
 import Overview from "./Overview";
 import Users from "./Users";
 import UserDetail from "./UserDetail";
 import { Payments, Scans, Emails, Activity } from "./Lists";
+import Reports from "./Reports";
 import { SeatCodes, StartupsTab, ClaimsTab } from "../Admin";
 
 /**
@@ -18,6 +19,7 @@ const NAV = [
   { to: "/admin/seats", label: "Seat codes", icon: ClipboardCheck },
   { to: "/admin/startups", label: "Startups", icon: Rocket },
   { to: "/admin/claims", label: "Claims", icon: Ticket },
+  { to: "/admin/reports", label: "Seat reports", icon: Flag },
   { to: "/admin/payments", label: "Payments", icon: CreditCard },
   { to: "/admin/scans", label: "Website checks", icon: Globe },
   { to: "/admin/emails", label: "Emails", icon: Mail },
@@ -59,6 +61,7 @@ export default function AdminApp() {
             <Route path="seats" element={<SeatCodes />} />
             <Route path="startups" element={<StartupsTab />} />
             <Route path="claims" element={<ClaimsTab />} />
+            <Route path="reports" element={<Reports />} />
             <Route path="payments" element={<Payments />} />
             <Route path="scans" element={<Scans />} />
             <Route path="emails" element={<Emails />} />

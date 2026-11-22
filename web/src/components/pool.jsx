@@ -24,7 +24,11 @@ export const CLAIM_STATUS = {
   disputed: { label: "Code reported", cls: "bg-amber-50 text-amber-800 border-amber-200" },
   done: { label: "Completed", cls: "bg-emerald-50 text-emerald-700 border-emerald-200" },
   refunded: { label: "Refunded", cls: "bg-neutral-100 text-neutral-600 border-neutral-200" },
+  lapse: { label: "Seat reported", cls: "bg-amber-50 text-amber-800 border-amber-200" },
 };
+
+/** The badge to show for a claim: a seat reported as stopped working outranks "Completed". */
+export const claimBadge = (c) => (c.lapse === "open" || c.lapse?.status === "open" ? "lapse" : c.state);
 
 export function Badge({ status, map }) {
   const s = map[status] || { label: status, cls: "bg-neutral-100 text-neutral-600 border-neutral-200" };

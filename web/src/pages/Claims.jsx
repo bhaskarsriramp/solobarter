@@ -2,11 +2,14 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronRight, Ticket } from "lucide-react";
 import { StartupLogo } from "../components/trade";
-import { Badge, CLAIM_STATUS, creditText, monthsText } from "../components/pool";
+import { Badge, CLAIM_STATUS, claimBadge, creditText, monthsText } from "../components/pool";
 import { SkRegion, SkRow } from "../components/Skeleton";
 
 /** What the founder needs to know about a claim, from their side. */
 function line(c) {
+  if (c.lapse === "open") {
+    return c.role === "claimer" ? { text: `You reported the seat stopped working`, yourTurn: false } : { text: "Restore their access", yourTurn: true };
+  }
   if (c.role === "claimer") {
     if (c.state === "active") return { text: "Check the code works", yourTurn: true };
     if (c.state === "disputed") return { text: `Waiting for a new code from ${c.giver?.name}`, yourTurn: false };
@@ -101,7 +104,7 @@ export default function Claims() {
                       </div>
                     </div>
                     <span className="hidden sm:inline-flex">
-                      <Badge status={c.state} map={CLAIM_STATUS} />
+                      <Badge status={claimBadge(c)} map={CLAIM_STATUS} />
                     </span>
                     <ChevronRight className="w-4 h-4 text-neutral-400 shrink-0" />
                   </Link>

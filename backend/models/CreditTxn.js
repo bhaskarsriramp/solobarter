@@ -14,7 +14,7 @@ const { Schema } = mongoose;
 const CreditTxnSchema = new Schema(
   {
     startupId: { type: Schema.Types.ObjectId, ref: "Startup", required: true, index: true },
-    type: { type: String, enum: ["hold", "release", "spend", "earn", "adjust"], required: true },
+    type: { type: String, enum: ["hold", "release", "spend", "earn", "adjust", "refund", "clawback"], required: true },
     amount: { type: Number, required: true }, // cents, signed
     claimId: { type: Schema.Types.ObjectId, ref: "Claim", default: null },
     description: { type: String, default: "" },
