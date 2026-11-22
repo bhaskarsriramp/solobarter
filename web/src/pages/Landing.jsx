@@ -19,8 +19,8 @@ function Eyebrow({ children }) {
 function SectionHead({ eyebrow, title, sub, center = false }) {
   return (
     <div className={center ? "text-center mx-auto" : ""}>
-      <Eyebrow>{eyebrow}</Eyebrow>
-      <h2 className="mt-3 text-3xl sm:text-[44px] leading-[1.08] font-semibold tracking-[-0.03em] text-neutral-950">
+      {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
+      <h2 className={`${eyebrow ? "mt-3 " : ""}text-3xl sm:text-[44px] leading-[1.08] font-semibold tracking-[-0.03em] text-neutral-950`}>
         {title}
       </h2>
       {sub && (
@@ -374,9 +374,6 @@ export default function Landing() {
                   </span>
                 ))}
               </div>
-              <p style={{ marginTop: 10, fontSize: 13, lineHeight: 1.55, color: "#737373" }}>
-                After you sign up, you can see which startups are listed. Seats and prices unlock once you offer one.
-              </p>
             </form>
           </div>
 
@@ -404,7 +401,7 @@ export default function Landing() {
       {/* ── FAQ ── */}
       <section id="faq" className="wrap py-24 sm:py-28 border-t border-neutral-200 scroll-mt-16">
         <div className="grid lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] gap-14 lg:gap-20 items-start">
-          <SectionHead eyebrow="FAQ" title="Questions founders ask." />
+          <SectionHead title="Questions founders ask." />
           <div className="divide-y divide-neutral-200 border-y border-neutral-200">
             {FAQS.map((f) => (
               <details key={f.q} className="faq group">

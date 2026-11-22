@@ -1,7 +1,7 @@
 /* Generated from the approved landing design. Everything is scoped under .lp. */
-.lp .wrap{max-width:1200px;margin:0 auto;padding:0 24px;box-sizing:border-box}
+.lp .wrap{max-width:1200px;margin:0 auto;padding-left:24px;padding-right:24px;box-sizing:border-box}
 @media (max-width:600px){
-.lp .wrap{padding:0 16px}
+.lp .wrap{padding-left:16px;padding-right:16px}
 }
 .lp .hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:64px;align-items:center}
 .lp .g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}

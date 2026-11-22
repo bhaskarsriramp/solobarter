@@ -56,8 +56,16 @@
   animation: sheet-up 360ms cubic-bezier(0.32, 0.72, 0, 1) both;
   padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
 }
+/* Full-page dialogs on phones fade in instead of rising, and clear the notch and the close button. */
+/* "backwards", not "both": a transform left on the panel would pin the fixed close button to the scrolling content. */
+.sheet.sheet-full { animation: dialog-in 220ms cubic-bezier(0.23, 1, 0.32, 1) backwards; }
+@media (max-width: 639px) {
+  .sheet.sheet-full { padding-top: max(4rem, calc(env(safe-area-inset-top) + 3.5rem)); }
+  .sheet-full .sheet-close { top: max(1rem, env(safe-area-inset-top)); }
+}
 @media (min-width: 640px) {
   .sheet { animation: dialog-in 220ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+  .sheet.sheet-full { animation-fill-mode: backwards; }
 }
 @media (prefers-reduced-motion: reduce) {
   .sheet, .sheet-backdrop { animation: none; }
@@ -150,3 +158,6 @@ details.faq[open] .faq-icon {
 }
 @keyframes sk-sweep { from { background-position: 100% 0; } to { background-position: 0 0; } }
 @media (prefers-reduced-motion: reduce) { .sk { animation: none; background: #ececee; } }
+
+/* Safari/iOS draws its own caps-lock arrow inside password fields; we don't want it. */
+input::-webkit-caps-lock-indicator { display: none !important; content: none; visibility: hidden; }

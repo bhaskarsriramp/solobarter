@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowRight, Check, Clock, Coins, Layers, Loader2, Sparkles, X } from "lucide-react";
@@ -43,31 +44,51 @@ export function Badge({ status, map }) {
 const SHEET_W = { md: "sm:max-w-md", lg: "sm:max-w-lg", xl: "sm:max-w-3xl lg:max-w-[1075px]" };
 const SHEET_PAD = { xl: "p-6 sm:p-8 lg:px-11 lg:py-12" };
 
-export function Sheet({ open, onClose, label, children, wide = false, size }) {
+/** `full`: on phones the dialog takes the whole screen (no bottom sheet); from 640px up it's the usual centred dialog. */
+export function Sheet({ open, onClose, label, children, wide = false, size, full = false }) {
   useEffect(() => {
     if (!open) return;
     const onKey = (e) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
+  // The page behind doesn't scroll while a dialog is open.
+  useEffect(() => {
+    if (!open) return;
+    const before = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = before;
+    };
+  }, [open]);
   if (!open) return null;
-  return (
+  // Rendered on <body> so no transformed or z-indexed parent (the navbar, page wrappers) can clip or cover it.
+  return createPortal(
     <div
-      className="sheet-backdrop fixed inset-0 z-[60] flex items-end sm:items-center justify-center sm:p-4 bg-neutral-950/40 backdrop-blur-[2px]"
+      className={`sheet-backdrop fixed inset-0 z-[60] flex ${full ? "items-stretch" : "items-end"} sm:items-center justify-center sm:p-4 bg-neutral-950/40 backdrop-blur-[2px]`}
       role="dialog"
       aria-modal="true"
       aria-label={label}
     >
       <div
-        className={`sheet w-full ${SHEET_W[size || (wide ? "lg" : "md")]} max-h-[92dvh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-white text-neutral-950 border border-neutral-200 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.35)] ${SHEET_PAD[size] || "p-6 sm:p-7"} relative`}
+        className={`sheet ${full ? "sheet-full h-[100dvh] max-h-[100dvh] rounded-none border-0 sm:h-auto sm:max-h-[92dvh] sm:border" : "max-h-[92dvh] rounded-t-2xl border"} w-full ${SHEET_W[size || (wide ? "lg" : "md")]} overflow-y-auto sm:rounded-2xl bg-white text-neutral-950 border-neutral-200 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.35)] ${SHEET_PAD[size] || "p-6 sm:p-7"} relative`}
       >
-        <div className="sheet-grab" aria-hidden="true" />
-        <button onClick={onClose} className="absolute right-4 top-4 z-10 p-1.5 rounded-md bg-white text-neutral-400 hover:text-neutral-900 hover:bg-neutral-100" aria-label="Close">
-          <X className="w-4 h-4" />
+        {!full && <div className="sheet-grab" aria-hidden="true" />}
+        <button
+          onClick={onClose}
+          className={
+            full
+              ? "sheet-close fixed sm:absolute right-4 top-4 z-20 w-10 h-10 sm:w-auto sm:h-auto sm:p-1.5 rounded-full sm:rounded-md bg-neutral-100 sm:bg-white text-neutral-700 sm:text-neutral-400 hover:text-neutral-900 hover:bg-neutral-200 sm:hover:bg-neutral-100 inline-flex items-center justify-center"
+              : "absolute right-4 top-4 z-10 p-1.5 rounded-md bg-white text-neutral-400 hover:text-neutral-900 hover:bg-neutral-100"
+          }
+          aria-label="Close"
+        >
+          <X className={full ? "w-5 h-5 sm:w-4 sm:h-4" : "w-4 h-4"} />
         </button>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
@@ -132,7 +153,7 @@ export function ClaimDialog({ partner, offer: chosen, pool, onClose }) {
   if (!enrolled) {
     const pending = (pool?.pending || 0) > 0;
     return (
-      <Sheet open onClose={onClose} label="Offer your seats first">
+      <Sheet open onClose={onClose} label="Offer your seats first" full>
         <div className="w-11 h-11 rounded-xl bg-brand-50 text-brand-700 flex items-center justify-center">{pending ? <Clock className="w-5 h-5" /> : <Layers className="w-5 h-5" />}</div>
         <h2 className="mt-4 text-xl font-semibold tracking-tight">{pending ? "Your seats are in review" : "Offer your seats first"}</h2>
         {pending ? (
@@ -249,7 +270,7 @@ export function ClaimDialog({ partner, offer: chosen, pool, onClose }) {
   };
 
   return (
-    <Sheet open onClose={onClose} label={`Claim ${partner.name}`} size={showLifetime ? "xl" : "md"}>
+    <Sheet open onClose={onClose} label={`Claim ${partner.name}`} size={showLifetime ? "xl" : "md"} full>
       <div className={showLifetime ? "sm:grid sm:grid-cols-[minmax(0,1fr)_260px] lg:grid-cols-[minmax(0,1fr)_420px] sm:gap-7 lg:gap-11 sm:pr-8" : ""}>
         <div className="min-w-0">
           <div className="flex items-center gap-3 pr-8">
