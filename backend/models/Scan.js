@@ -16,6 +16,7 @@ const ScanSchema = new Schema(
     },
     result: { type: Schema.Types.Mixed, default: null },
     error: { type: String, default: "" },
+    ip: { type: String, default: "" }, // who asked, for the per-visitor scan limit
     cost: {
       fetches: { type: Number, default: 0 },
       tokens: { type: Number, default: 0 },
@@ -26,5 +27,7 @@ const ScanSchema = new Schema(
 );
 
 ScanSchema.index({ domain: 1, createdAt: -1 });
+ScanSchema.index({ ip: 1, createdAt: -1 });
+ScanSchema.index({ createdAt: -1 });
 
 export default mongoose.models.Scan || mongoose.model("Scan", ScanSchema);

@@ -16,6 +16,7 @@ import billingRoutes from "./routes/billing.js";
 import { REPORT_HOURS, CURE_HOURS } from "./services/claims.js";
 
 const app = express();
+app.disable("x-powered-by");
 // nginx sits in front: req.ip is the visitor's address it forwards (used to pick ₹ or $).
 app.set("trust proxy", 1);
 
@@ -32,9 +33,26 @@ app.use(
     credentials: true,
   })
 );
-app.use(express.json({ limit: "10mb" }));
-app.use(express.urlencoded({ extended: true, limit: "10mb" }));
+app.use(express.json({ limit: "1mb" }));
+app.use(express.urlencoded({ extended: false, limit: "100kb" }));
 app.use(cookieParser());
+
+/**
+ * Plain values only: a request whose body or query has keys starting with "$" (database query
+ * syntax such as {"$ne": null}) is refused, so no field can be turned into a query operator.
+ */
+function hasOperatorKeys(v, depth = 0) {
+  if (!v || typeof v !== "object" || depth > 20) return false;
+  for (const k of Object.keys(v)) {
+    if (k.startsWith("$")) return true;
+    if (hasOperatorKeys(v[k], depth + 1)) return true;
+  }
+  return false;
+}
+app.use((req, res, next) => {
+  if (hasOperatorKeys(req.body) || hasOperatorKeys(req.query)) return res.status(400).json({ error: "Invalid request." });
+  next();
+});
 
 // Health Check
 app.get("/api/health", (req, res) => {

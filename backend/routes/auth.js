@@ -4,6 +4,8 @@ import User from "../models/User.js";
 import Startup from "../models/Startup.js";
 import ScanDraft from "../models/ScanDraft.js";
 import AuthLink from "../models/AuthLink.js";
+import RevokedToken from "../models/RevokedToken.js";
+import { hit, limit, reset, MIN, HOUR } from "../services/rateLimit.js";
 import {
   tidyEmail,
   isCompanyDomainMatch,
@@ -49,6 +51,10 @@ export async function requireAuth(req, res, next) {
     return res.status(401).json({ error: "Session revoked" });
   }
 
+  if (payload.jti && (await RevokedToken.exists({ jti: payload.jti }))) {
+    return res.status(401).json({ error: "Signed out" });
+  }
+
   req.user = user;
   next();
 }
@@ -56,19 +62,37 @@ export async function requireAuth(req, res, next) {
 /**
  * POST /api/auth/start: Send magic link to email
  */
-router.post("/start", async (req, res) => {
+router.post("/start", limit({ name: "link-ip", max: 10, windowMs: 15 * MIN, message: "Too many sign-in emails requested." }), async (req, res) => {
   try {
-    const { email, scanId } = req.body;
+    const email = typeof req.body?.email === "string" ? req.body.email : "";
+    const draftId = typeof req.body?.draftId === "string" ? req.body.draftId : "";
     const cleanEmail = tidyEmail(email);
     if (!cleanEmail) {
       return res.status(400).json({ error: "Please enter a valid email address" });
     }
 
+    // Sign-in emails, counted in the database: at most 3 an hour to one address, 30 a day from one network.
+    const now = Date.now();
+    const [toEmail, fromIp] = await Promise.all([
+      AuthLink.countDocuments({ email: cleanEmail, createdAt: { $gt: new Date(now - HOUR) } }),
+      AuthLink.countDocuments({ ip: req.ip || "", createdAt: { $gt: new Date(now - 24 * HOUR) } }),
+    ]);
+    if (toEmail >= 3) {
+      return res.status(429).json({ error: "We've already sent a few links to this address. Check your inbox (and spam), or try again in an hour.", code: "rate_limited" });
+    }
+    if (fromIp >= 30) {
+      return res.status(429).json({ error: "Too many sign-in emails requested. Please try again tomorrow.", code: "rate_limited" });
+    }
+
     // Signing up from a website scan: the email must be at that website's domain.
     let draftDomain = "";
-    if (scanId) {
-      const draft = await ScanDraft.findOne({ scanId }).lean();
-      if (!draft) {
+    if (req.body?.scanId && !draftId) {
+      // A page from before private drafts: ask for a fresh scan.
+      return res.status(400).json({ error: "This preview has expired. Scan your website again." });
+    }
+    if (draftId) {
+      const draft = await ScanDraft.findOne({ draftId }).lean();
+      if (!draft || !draft.profileData) {
         return res.status(400).json({ error: "This preview has expired. Scan your website again." });
       }
       draftDomain = draft.domain;
@@ -93,7 +117,7 @@ router.post("/start", async (req, res) => {
       email: cleanEmail,
       tokenHash,
       purpose,
-      scanId: scanId || null,
+      draftId: draftId || null,
       expiresAt,
       ip: req.ip || "",
     });
@@ -102,7 +126,7 @@ router.post("/start", async (req, res) => {
     const magicLink = `${appUrl}/account/verify?t=${token}`;
 
     const mail = magicLinkEmail({ link: magicLink, domain: draftDomain, isNew: purpose === "signup" });
-    await sendEmail({ to: cleanEmail, ...mail, template: "magic_link", ref: scanId || "" });
+    await sendEmail({ to: cleanEmail, ...mail, template: "magic_link", ref: draftId || "" });
 
     return res.json({ ok: true, message: "Check your inbox for a magic link" });
   } catch (err) {
@@ -114,14 +138,18 @@ router.post("/start", async (req, res) => {
 /**
  * POST /api/auth/finish: Verify token, set password, link draft startup, return session
  */
-router.post("/finish", async (req, res) => {
+router.post("/finish", limit({ name: "finish-ip", max: 20, windowMs: 15 * MIN }), async (req, res) => {
   try {
-    const { token, password } = req.body;
+    const token = typeof req.body?.token === "string" ? req.body.token : "";
+    const password = typeof req.body?.password === "string" ? req.body.password : "";
     if (!token || !password) {
       return res.status(400).json({ error: "Token and password are required" });
     }
     if (password.length < 8) {
       return res.status(400).json({ error: "Password must be at least 8 characters" });
+    }
+    if (password.length > 200) {
+      return res.status(400).json({ error: "Password must be at most 200 characters" });
     }
 
     const tHash = hashToken(token);
@@ -148,6 +176,8 @@ router.post("/finish", async (req, res) => {
     } else {
       user.passwordHash = passwordHash;
       user.emailVerifiedAt = user.emailVerifiedAt || new Date();
+      // A new password signs out every other device.
+      user.sessionVersion = (user.sessionVersion || 1) + 1;
       await user.save();
     }
 
@@ -157,8 +187,8 @@ router.post("/finish", async (req, res) => {
 
     // Attach ScanDraft if exists
     let startup = null;
-    if (link.scanId) {
-      const draft = await ScanDraft.findOne({ scanId: link.scanId });
+    if (link.draftId || link.scanId) {
+      const draft = link.draftId ? await ScanDraft.findOne({ draftId: link.draftId }) : await ScanDraft.findOne({ scanId: link.scanId });
       if (draft && draft.profileData) {
         const domain = draft.domain.toLowerCase().trim();
         const isDomainVerified = isCompanyDomainMatch(user.email, domain);
@@ -231,12 +261,19 @@ router.post("/finish", async (req, res) => {
 /**
  * POST /api/auth/login: Standard email + password sign-in
  */
-router.post("/login", async (req, res) => {
+router.post("/login", limit({ name: "login-ip", max: 20, windowMs: 15 * MIN, message: "Too many sign-in attempts." }), async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const email = typeof req.body?.email === "string" ? req.body.email : "";
+    const password = typeof req.body?.password === "string" ? req.body.password : "";
     const cleanEmail = tidyEmail(email);
-    if (!cleanEmail || !password) {
+    if (!cleanEmail || !password || password.length > 200) {
       return res.status(400).json({ error: "Invalid credentials" });
+    }
+    // At most 10 tries per address every 15 minutes, wherever they come from.
+    const tries = hit("login-email", cleanEmail, 10, 15 * MIN);
+    if (!tries.ok) {
+      res.set("Retry-After", String(tries.retryAfter));
+      return res.status(429).json({ error: "Too many sign-in attempts for this account. Try again in 15 minutes, or use a sign-in link.", code: "rate_limited" });
     }
 
     const user = await User.findOne({ email: cleanEmail }).select("+passwordHash");
@@ -248,6 +285,7 @@ router.post("/login", async (req, res) => {
     if (!valid) {
       return res.status(401).json({ error: "Invalid email or password" });
     }
+    reset("login-email", cleanEmail);
 
     const sessionJwt = signToken(user);
     res.cookie("sb_session", sessionJwt, {
@@ -310,7 +348,16 @@ router.get("/me", requireAuth, async (req, res) => {
 /**
  * POST /api/auth/logout: Sign out
  */
-router.post("/logout", (req, res) => {
+router.post("/logout", async (req, res) => {
+  const token = req.cookies?.sb_session || (req.headers.authorization || "").replace(/^Bearer\s+/i, "");
+  const payload = token ? verifyToken(token) : null;
+  if (payload?.jti) {
+    await RevokedToken.updateOne(
+      { jti: payload.jti },
+      { $setOnInsert: { jti: payload.jti, expiresAt: new Date((payload.exp || Date.now() / 1000 + 30 * 86400) * 1000) } },
+      { upsert: true }
+    ).catch(() => {});
+  }
   res.clearCookie("sb_session");
   return res.json({ ok: true });
 });

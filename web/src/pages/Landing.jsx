@@ -199,7 +199,8 @@ export default function Landing() {
   const [scanning, setScanning] = useState(false);
   const [scanSteps, setScanSteps] = useState([]);
   const [scanResult, setScanResult] = useState(null);
-  const [scanId, setScanId] = useState(null);
+  const [scanId, setScanId] = useState(null); // shared: for watching the scan
+  const [draftId, setDraftId] = useState(null); // private to this visitor: edits and sign-up
   const [error, setError] = useState("");
 
   const [profileOpen, setProfileOpen] = useState(false);
@@ -260,6 +261,7 @@ export default function Landing() {
       }
 
       setScanId(data.scanId);
+      setDraftId(data.draftId || null);
       pollRef.current = setInterval(async () => {
         try {
           const pollRes = await fetch(`/api/onboard/scan/${data.scanId}`);
@@ -290,7 +292,7 @@ export default function Landing() {
   const handleProfileSubmit = async ({ offers, needs }) => {
     setSaving(true);
     try {
-      const res = await fetch(`/api/onboard/draft/${scanId}`, {
+      const res = await fetch(`/api/onboard/draft/${draftId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ profileData: { offers, needs } }),
@@ -442,7 +444,7 @@ export default function Landing() {
         domain={scanResult?.domain || ""}
         name={scanResult?.name}
         logoUrl={scanResult?.logoUrl}
-        scanId={scanId}
+        draftId={draftId}
         onClose={() => setSignUpOpen(false)}
         onBack={() => {
           setSignUpOpen(false);

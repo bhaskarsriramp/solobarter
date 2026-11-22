@@ -2,6 +2,7 @@ import { TinyFish } from "@tiny-fish/sdk";
 import https from "https";
 import http from "http";
 import TinyApiKey from "../models/TinyApiKey.js";
+import { isAllowedUrl, safeLookup } from "./netGuard.js";
 
 /**
  * TinyFish Fetch client with a small key pool.
@@ -107,12 +108,15 @@ export async function fetchPages(urls, { format = "markdown", links = false, ima
  */
 export function fetchRawHtml(url, timeoutMs = 12000, redirects = 0) {
   return new Promise((resolve) => {
+    // Public websites only: never our own server or an internal network (services/netGuard.js).
+    if (!isAllowedUrl(url)) return resolve({ html: "", finalUrl: url });
     try {
       const lib = url.startsWith("https") ? https : http;
       const req = lib.get(
         url,
         {
           timeout: timeoutMs,
+          lookup: safeLookup,
           headers: {
             "User-Agent":
               "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",

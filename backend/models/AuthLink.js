@@ -12,6 +12,7 @@ const AuthLinkSchema = new Schema(
       required: true,
     },
     scanId: { type: String, default: null },
+    draftId: { type: String, default: null },
     expiresAt: { type: Date, required: true },
     usedAt: { type: Date, default: null },
     ip: { type: String, default: "" },
@@ -20,5 +21,7 @@ const AuthLinkSchema = new Schema(
 );
 
 AuthLinkSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 86400 });
+AuthLinkSchema.index({ ip: 1, createdAt: -1 });
+AuthLinkSchema.index({ email: 1, createdAt: -1 });
 
 export default mongoose.models.AuthLink || mongoose.model("AuthLink", AuthLinkSchema);

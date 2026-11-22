@@ -14,7 +14,7 @@ function matchesDomain(email, domain) {
  * "Back to profile" — clicks on the backdrop do nothing, so a stray tap
  * never loses the founder's progress.
  */
-export default function SignUpDialog({ open, domain, name, logoUrl, scanId, onClose, onBack }) {
+export default function SignUpDialog({ open, domain, name, logoUrl, draftId, onClose, onBack }) {
   const [email, setEmail] = useState("");
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -57,7 +57,7 @@ export default function SignUpDialog({ open, domain, name, logoUrl, scanId, onCl
       const res = await fetch("/api/auth/start", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: value, scanId }),
+        body: JSON.stringify({ email: value, draftId }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "We couldn't send the link. Try again.");

@@ -70,7 +70,12 @@ async function notifyProposal({ trade, fromStartup, toStartup, give, get, giveMo
 /**
  * POST /api/trades: Propose new swap
  */
-router.post("/", requireAuth, async (req, res) => {
+router.post("/", requireAuth, (req, res) =>
+  res.status(410).json({ error: "Swaps have moved to the Credit Pool. Claim a seat from Explore instead." })
+);
+
+/** The old proposal flow, kept for reference; no longer reachable. */
+router.post("/__retired", requireAuth, async (req, res) => {
   try {
     const fromId = req.user.startupId;
     const { toStartupId, givePlan, getPlan } = req.body;

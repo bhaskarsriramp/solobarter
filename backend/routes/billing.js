@@ -23,6 +23,7 @@ import { claimSeat } from "./pool.js";
 import { recordLedgerTxn } from "../services/fees.js";
 import { LIFETIME, inrOf, isLifetime, lifetimeStock } from "../services/billing.js";
 import { detectCountry, currencyFor } from "../services/geo.js";
+import { limit, HOUR } from "../services/rateLimit.js";
 
 const router = express.Router();
 
@@ -60,7 +61,7 @@ const money = (amount, currency) => (currency === "INR" ? `₹${Number(amount).t
  *   { kind: "fee", giverId, planName, months }   the fee for one claim
  *   { kind: "lifetime" }                          the Lifetime deal
  */
-router.post("/order", async (req, res) => {
+router.post("/order", limit({ name: "pay-order", max: 30, windowMs: HOUR, key: (req) => String(req.startup?._id || req.ip), message: "Too many payment attempts." }), async (req, res) => {
   try {
     const rz = razorpay();
     if (!rz || !config.paymentsEnabled) return res.status(503).json({ error: "Payments aren't switched on yet." });

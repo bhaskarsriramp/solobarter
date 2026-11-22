@@ -45,35 +45,35 @@ router.patch("/me", requireAuth, async (req, res) => {
     }
 
     const startup = await Startup.findById(req.user.startupId);
-    const updates = req.body;
+    const updates = req.body && typeof req.body === "object" ? req.body : {};
 
-    // Check pricing change tolerance (max 30% without rescan)
-    if (updates.proPrice?.monthly && startup.proPrice?.monthly) {
-      const oldP = startup.proPrice.monthly;
-      const newP = Number(updates.proPrice.monthly);
-      const ratio = Math.abs(newP - oldP) / oldP;
-      if (ratio > 0.3) {
-        console.log(`[startups] Price change >30% flagged for ${startup.domain}`);
+    // What a founder can edit, each checked for type and size. Prices aren't editable here:
+    // a founder-entered price goes through /api/pool/plan and is confirmed during seat review.
+    const text = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : undefined);
+    const list = (v, maxItems = 12, maxLen = 60) =>
+      Array.isArray(v) ? v.filter((x) => typeof x === "string" && x.trim()).slice(0, maxItems).map((x) => x.trim().slice(0, maxLen)) : undefined;
+    const SOCIALS = ["twitter", "linkedin", "github", "product_hunt", "youtube", "instagram", "discord", "website"];
+
+    const clean = {
+      tagline: text(updates.tagline, 160),
+      description: text(updates.description, 1500),
+      audience: text(updates.audience, 300),
+      category: text(updates.category, 60),
+      icp: list(updates.icp),
+      offers: list(updates.offers),
+      needs: list(updates.needs),
+      chosenNeeds: list(updates.chosenNeeds),
+    };
+    if (updates.socials && typeof updates.socials === "object") {
+      const s = {};
+      for (const k of SOCIALS) {
+        const v = text(updates.socials[k], 300);
+        if (v !== undefined) s[k] = /^https?:\/\//i.test(v) || !v ? v : "";
       }
+      clean.socials = { ...(startup.socials?.toObject?.() || startup.socials || {}), ...s };
     }
-
-    const allowed = [
-      "tagline",
-      "description",
-      "audience",
-      "icp",
-      "category",
-      "offers",
-      "needs",
-      "chosenNeeds",
-      "proPrice",
-      "socials",
-    ];
-
-    for (const key of allowed) {
-      if (updates[key] !== undefined) {
-        startup[key] = updates[key];
-      }
+    for (const [key, value] of Object.entries(clean)) {
+      if (value !== undefined) startup[key] = value;
     }
 
     await startup.save();

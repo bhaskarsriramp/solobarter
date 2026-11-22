@@ -70,6 +70,21 @@ if [ "$ok" != 1 ]; then
   pm2 logs solosaas-api --lines 30 --nostream || true
   exit 1
 fi
+# The site's nginx config ships with the code (deploy/nginx.conf). Install it only if it changed,
+# keep the old one, and put it back if nginx rejects the new one.
+# Backups live outside sites-enabled (nginx loads every file in there).
+NGINX_SITE="/etc/nginx/sites-enabled/default"
+NGINX_BAK_DIR="/etc/nginx/solosaas-backups"
+if ! cmp -s "$REPO_DIR/deploy/nginx.conf" "$NGINX_SITE"; then
+  sudo mkdir -p "$NGINX_BAK_DIR"
+  BAK="$NGINX_BAK_DIR/default.$(date +%Y%m%d%H%M%S)"
+  sudo cp "$NGINX_SITE" "$BAK"
+  sudo cp "$REPO_DIR/deploy/nginx.conf" "$NGINX_SITE"
+  if ! sudo nginx -t; then
+    echo "!! New nginx config rejected; restoring the previous one."
+    sudo cp "$BAK" "$NGINX_SITE"
+  fi
+fi
 sudo nginx -t && sudo systemctl reload nginx
 
 echo "=== [Solo Barter] live: $(curl -fsS http://127.0.0.1:$PORT/api/health) ==="

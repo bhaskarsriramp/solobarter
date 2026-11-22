@@ -11,6 +11,7 @@
  */
 import http from "http";
 import https from "https";
+import { isAllowedUrl, safeLookup } from "./netGuard.js";
 
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
 
@@ -50,13 +51,15 @@ const hostOf = (u) => {
 /** GET a URL following redirects; never throws. */
 function get(url, { timeoutMs = 10000, redirects = 0, chain = [] } = {}) {
   return new Promise((resolve) => {
+    // Public websites only: never our own server or an internal network (services/netGuard.js).
+    if (!isAllowedUrl(url)) return resolve({ error: "blocked_url", chain });
     let lib;
     try {
       lib = url.startsWith("https") ? https : http;
     } catch {
       return resolve({ error: "bad_url", chain });
     }
-    const req = lib.get(url, { timeout: timeoutMs, headers: { "User-Agent": UA, Accept: "text/html,application/xhtml+xml,*/*;q=0.8" } }, (res) => {
+    const req = lib.get(url, { timeout: timeoutMs, lookup: safeLookup, headers: { "User-Agent": UA, Accept: "text/html,application/xhtml+xml,*/*;q=0.8" } }, (res) => {
       const status = res.statusCode || 0;
       if ([301, 302, 303, 307, 308].includes(status) && res.headers.location && redirects < 6) {
         req.destroy();

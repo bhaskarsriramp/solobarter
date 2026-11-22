@@ -118,7 +118,7 @@ export function signToken(user) {
       sessionVersion: user.sessionVersion || 1,
     },
     JWT_SECRET,
-    { expiresIn: "30d" }
+    { expiresIn: "30d", jwtid: crypto.randomBytes(12).toString("base64url") }
   );
 }
 
