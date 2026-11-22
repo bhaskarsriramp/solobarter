@@ -1,2 +1,11 @@
 User-agent: *
 Allow: /
+Disallow: /api/
+Disallow: /account/
+Disallow: /explore
+Disallow: /seats
+Disallow: /claims
+Disallow: /wallet
+Disallow: /proposals
+
+Sitemap: https://solosaas.co/sitemap.xml
