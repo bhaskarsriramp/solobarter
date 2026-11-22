@@ -249,7 +249,7 @@ router.post("/leads/:id/:action", wrap(async (req, res) => {
     if (!lead?.research) throw bad("Nothing to redraft.");
     const mb = await OutreachMailbox.findOne({ active: true }).select("fromName").lean();
     const d = await draftLead(lead, mb?.fromName);
-    Object.assign(lead, { subject: d.subject, body: d.body, status: "draft" });
+    Object.assign(lead, { subject: d.subject, body: d.body, status: "draft", greetingStyle: d.greetingStyle });
     lead.followUp.body = d.followUp;
     await lead.save();
     return res.json({ lead });

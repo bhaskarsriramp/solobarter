@@ -213,6 +213,55 @@ function matchTools(r, tools) {
 }
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
+
+/** First name from the email address when it looks like one (anna@x.io → Anna), else "". */
+export function firstNameOf(email) {
+  const local = String(email || "").split("@")[0];
+  return /^[a-z]{2,15}$/i.test(local) && !/^(hi|hello|hey|info|team|support|contact|founder|founders|admin|sales|mail|help|office|ceo|hq|press|billing|partners|me|yo)$/i.test(local)
+    ? local[0].toUpperCase() + local.slice(1).toLowerCase()
+    : "";
+}
+
+// Greeting templates. Each is used at most twice per campaign; "none" means start straight in.
+const GREET_NAMED = ["Hi {first},", "Hey {first},", "{first},", "Hi {first} —", "Hello {first},", "{first} —", "Hey {first} —", "none"];
+const GREET_UNNAMED = ["Hi,", "Hey,", "Hello,", "Hi {product} team,", "Hey {product} team,", "Hello {product} team,", "Hi there —", "Hey there,", "To the {product} team,", "Hi folks at {product},", "none"];
+export const GREETING_LIMIT = 2;
+const greetHeld = new Map(); // campaign -> Map(style -> count) for drafts being written right now (parallel)
+
+/** Pick a greeting style this campaign has used fewer than 2 times (least-used if all are full). */
+export async function chooseGreeting(lead, product) {
+  const first = firstNameOf(lead.email);
+  const pool = first ? GREET_NAMED : GREET_UNNAMED.filter((g) => product || !g.includes("{product}"));
+  const key = String(lead.campaign || "none");
+  const used = await OutreachLead.aggregate([
+    { $match: { campaign: lead.campaign || null, _id: { $ne: lead._id }, greetingStyle: { $ne: "" }, status: { $ne: "skipped" } } },
+    { $group: { _id: "$greetingStyle", n: { $sum: 1 } } },
+  ]);
+  const count = Object.fromEntries(used.map((u) => [u._id, u.n]));
+  const held = greetHeld.get(key) || new Map();
+  const n = (st) => (count[st] || 0) + (held.get(st) || 0);
+  const open = pool.filter((st) => n(st) < GREETING_LIMIT);
+  const least = Math.min(...pool.map(n));
+  const style = pick(open.length ? open : pool.filter((st) => n(st) === least));
+  held.set(style, (held.get(style) || 0) + 1);
+  greetHeld.set(key, held);
+  const release = () => held.set(style, Math.max(0, (held.get(style) || 1) - 1));
+  const text = style === "none" ? "" : style.replace("{first}", first).replace(/\{product\}/g, product || "");
+  return { style, text, release };
+}
+
+/** Drop any greeting the model wrote anyway, then put ours on top. */
+export function applyGreeting(body, text) {
+  const lines = String(body || "").replace(/^\s+/, "").split("\n");
+  const top = (lines[0] || "").trim();
+  const isGreeting = /^(hi|hey|hello|dear|greetings|good (morning|afternoon|evening))\b[^.?!]{0,40}[,—–-]?\s*$/i.test(top) || /^[A-Z][a-z]{1,15}\s*[,—–-]\s*$/.test(top);
+  if (isGreeting) {
+    lines.shift();
+    while (lines.length && !lines[0].trim()) lines.shift();
+  }
+  const rest = lines.join("\n").trim();
+  return text ? `${text}\n\n${rest}` : rest;
+}
 const shuffle = (a) => [...a].sort(() => Math.random() - 0.5);
 
 /**
@@ -232,7 +281,6 @@ export function emailShape() {
   return {
     sizes,
     order: middle,
-    greeting: pick(["Hi {first},", "Hey {first},", "{first},", "Hi {first} —", "no greeting, start directly"]),
     opening: pick([
       "open with a short, plain observation about what their product does",
       "open with a question about their product or their users",
@@ -258,8 +306,8 @@ export function emailShape() {
   };
 }
 
-function shapeText(sh, firstName) {
-  const greet = sh.greeting.startsWith("no greeting") ? "No greeting: start directly with the first sentence." : `Greeting: "${sh.greeting.replace("{first}", firstName || "there")}"${firstName ? "" : ' (no first name known, so "there" or drop the name)'}.`;
+function shapeText(sh) {
+  const greet = "Do NOT write a greeting line (no Hi/Hey/Hello). Start directly with the first sentence; the greeting is added separately.";
   return `Shape for THIS email (follow it exactly; it is different for every email):
 - ${sh.sizes.length} paragraphs with these sentence counts, in order: ${sh.sizes.join(", ")}.
 - Order of points in the middle: ${sh.order.join(" → ")}. Merge points into one paragraph where the counts require it.
@@ -272,8 +320,6 @@ function shapeText(sh, firstName) {
 
 function draftPrompt(lead, settings, senderName, tools = [], source = "", recent = [], shape = emailShape()) {
   const r = lead.research || {};
-  const local = lead.email.split("@")[0];
-  const first = /^[a-z]{2,15}$/i.test(local) && !/^(hi|hello|hey|info|team|support|contact|founder|founders|admin|sales|mail|help|office|ceo)$/i.test(local) ? local[0].toUpperCase() + local.slice(1).toLowerCase() : "";
   const where = source
     ? `\nWhere we found them: ${source}. Mention it once, naturally, early in the email (not always the very first words), as how you came across their product. Vary how you say it.`
     : "\nDon't say where we found them.";
@@ -283,7 +329,7 @@ function draftPrompt(lead, settings, senderName, tools = [], source = "", recent
   return `${settings.guidance}
 ${where}
 
-${shapeText(shape, first)}
+${shapeText(shape)}
 ${avoid}
 
 Follow-up instructions:
@@ -337,15 +383,22 @@ export async function draftLead(lead, mailboxName = "") {
       .select("subject body")
       .lean(),
   ]);
-  const recent = recentDocs.map((d) => ({ subject: d.subject, opening: String(d.body).split(/\n+/).filter((l) => l.trim() && !/^(hi|hey|hello)\b/i.test(l.trim())).slice(0, 1).join(" ").slice(0, 160) }));
-  const out = await askJSON(draftPrompt(lead, settings, mailboxName, tools, campaign?.source || "", recent), "outreach-draft");
+  const recent = recentDocs.map((d) => ({ subject: d.subject, opening: String(d.body).split(/\n+/).filter((l) => l.trim() && !/^(hi|hey|hello)\b/i.test(l.trim()) && !/^[A-Z][a-z]+\s*[,—]\s*$/.test(l.trim())).slice(0, 1).join(" ").slice(0, 160) }));
+  const greeting = await chooseGreeting(lead, lead.research?.name);
+  let out;
+  try {
+    out = await askJSON(draftPrompt(lead, settings, mailboxName, tools, campaign?.source || "", recent), "outreach-draft");
+  } finally {
+    greeting.release();
+  }
   if (!out?.subject || !out?.body) throw new Error("Couldn't write a draft. Try again.");
   // The model sometimes writes literal "\n"; turn those into real line breaks.
   for (const k of ["subject", "body", "followUp"]) if (typeof out[k] === "string") out[k] = out[k].replace(/\\n/g, "\n");
   return {
     subject: String(out.subject).trim().slice(0, 120),
-    body: String(out.body).trim().slice(0, 3000),
+    body: applyGreeting(String(out.body), greeting.text).slice(0, 3000),
     followUp: String(out.followUp || "").trim().slice(0, 1500),
+    greetingStyle: greeting.style,
   };
 }
 
@@ -374,6 +427,7 @@ async function researchOne(lead) {
     lead.subject = d.subject;
     lead.body = d.body;
     lead.followUp.body = d.followUp;
+    lead.greetingStyle = d.greetingStyle;
     lead.status = "draft";
     lead.error = "";
     lead.retryAfter = null;
