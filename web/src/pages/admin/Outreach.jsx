@@ -515,10 +515,26 @@ function LeadCard({ lead, onChange, mailboxes = [], campaignName = "" }) {
         <div className="px-4 pb-4 border-t border-neutral-100 pt-3 space-y-3">
           {lead.error && <p className="text-sm text-red-600">{lead.error}</p>}
           {r.description && (
-            <p className="text-xs text-neutral-500 leading-relaxed">
-              <b className="text-neutral-700">What we read:</b> {r.description}
-              {r.plans?.length ? ` · Plans: ${r.plans.map((p) => `${p.name}${p.monthlyPrice ? ` ${p.currency === "INR" ? "₹" : "$"}${p.monthlyPrice}/mo` : ""}`).join(", ")}` : ""}
-            </p>
+            <div className="rounded-xl bg-neutral-50 px-3 py-2.5 text-xs text-neutral-600 leading-relaxed space-y-1">
+              <p>
+                <b className="text-neutral-800">What they do:</b> {r.description}
+                {r.audience ? ` · For: ${r.audience}` : ""}
+              </p>
+              {r.plans?.length > 0 && (
+                <p>
+                  <b className="text-neutral-800">Plans:</b> {r.plans.map((p) => `${p.name}${p.monthlyPrice ? ` ${p.currency === "INR" ? "₹" : "$"}${p.monthlyPrice}/mo` : ""}`).join(", ")}
+                </p>
+              )}
+              <p>
+                <b className="text-neutral-800">Likely needs:</b> {r.needs?.length ? r.needs.join(", ") : <span className="text-amber-700">none found (the draft guesses from what they do)</span>}
+              </p>
+              {r.stack?.length > 0 && (
+                <p>
+                  <b className="text-neutral-800">Stack:</b> {r.stack.join(", ")}
+                </p>
+              )}
+              {!("needs" in r) && <p className="text-amber-700">Read before the latest update. Use “Re-read site” for full research.</p>}
+            </div>
           )}
           {editable && (
             <>
@@ -559,6 +575,11 @@ function LeadCard({ lead, onChange, mailboxes = [], campaignName = "" }) {
             {editable && dirty && (
               <button onClick={() => run("save", save)} disabled={!!busy} className={ghost}>
                 Save
+              </button>
+            )}
+            {["draft", "approved", "skipped"].includes(lead.status) && (
+              <button onClick={() => run("reread", () => act("reread"))} disabled={!!busy} className={ghost} title="Read the website again, then write a new draft">
+                Re-read site
               </button>
             )}
             {["draft", "approved"].includes(lead.status) && (

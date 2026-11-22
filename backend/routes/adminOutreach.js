@@ -214,6 +214,7 @@ const MOVES = {
   restore: { from: ["skipped"], set: { status: "draft" } },
   unschedule: { from: ["scheduled"], set: { status: "approved", mailbox: null, scheduledAt: null } },
   retry: { from: ["research_failed"], set: { status: "new", error: "" } },
+  reread: { from: ["draft", "approved", "skipped"], set: { status: "new", error: "" } },
   resend: { from: ["failed"], set: { status: "approved", error: "", tries: 0 } },
 };
 

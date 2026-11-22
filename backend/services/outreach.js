@@ -192,6 +192,25 @@ async function toolsOnSoloSaaS() {
   return list.map((s) => ({ name: s.name, category: s.category || "", helpsWith: s.offers || [], what: s.tagline || "" }));
 }
 
+const norm = (x) => String(x || "").toLowerCase().trim();
+
+/** What this founder likely needs next: their tool categories, else hints from audience/stack. */
+function needsFor(r) {
+  const n = (r.needs || []).filter(Boolean);
+  return n.length ? n.slice(0, 4) : [];
+}
+
+/** Tools on SoloSaaS whose category or offers match the founder's needs (never their own product). */
+function matchTools(r, tools) {
+  const needs = needsFor(r).map(norm);
+  if (!needs.length) return [];
+  return tools
+    .filter((t) => norm(t.name) !== norm(r.name))
+    .filter((t) => [t.category, ...(t.helpsWith || [])].map(norm).some((c) => c && needs.includes(c)))
+    .slice(0, 4)
+    .map((t) => ({ name: t.name, for: [t.category, ...(t.helpsWith || [])].filter((c) => needs.includes(norm(c))).join(", "), what: t.what }));
+}
+
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const shuffle = (a) => [...a].sort(() => Math.random() - 0.5);
 
@@ -293,8 +312,14 @@ ${JSON.stringify(
   1
 )}
 
-Tools founders offer on SoloSaaS right now (only name these, and only if they fit):
-${tools.length ? JSON.stringify(tools.filter((t) => t.name.toLowerCase() !== String(r.name || "").toLowerCase()), null, 1) : "(none listed yet: don't name any tools)"}
+Their likely needs (from their site; if empty, infer 1-2 sensible growth needs from what they do, who it's for and their stage, and say them as "you'll probably want..."):
+${JSON.stringify(needsFor(r))}
+
+SoloSaaS tools that match those needs (you may name these, with what they do):
+${(() => {
+  const m = matchTools(r, tools);
+  return m.length ? JSON.stringify(m, null, 1) : "(no exact match yet: don't name a specific tool)";
+})()}
 
 Return JSON only: {"subject": string, "body": string, "followUp": string}. Use \\n for line breaks.`;
 }

@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import crypto from "crypto";
 
 const { Schema } = mongoose;
 
@@ -112,8 +113,11 @@ How it works, in plain words (never explain credits or numbers):
 
 Points to cover (the order, paragraph shape, opening and close are chosen separately for each email, so every email looks different):
 - A specific, true observation about their product from the research, in your own words. Show you understood what it does and who it's for. Not flattery: no "loved", "amazing", "impressive".
-- The mission, as a belief. Never start the email or a paragraph with "I run" or "I built".
-- Why it's relevant to THEM: what they'd likely need to grow (their stage, audience, tech stack and the tool categories they need), and what they'd get: founders actually using their product, plus tools they need. Only name a specific tool or category if it appears in "Tools founders offer on SoloSaaS right now" and fits their needs. Otherwise describe the kind of help generally and don't name tools.
+- The mission, as a belief, said in a personal and specific way (why founders giving each other what they've built beats paying each other), not a slogan. Never start the email or a paragraph with "I run" or "I built".
+- What's in it for THEM, made concrete (this is the most important part, never skip or blur it):
+  a) Who would use their product: the kind of founders on SoloSaaS who'd actually need it, tied to what it does (e.g. "founders who need launch videos would put Yoroll to real use").
+  b) What THEY would get: name 1 or 2 specific things they likely need next, from "Their likely needs" below, in plain words tied to their situation (e.g. "a demo video for your next launch", "SEO so creators find you", "a way to collect testimonials from early players"). If "SoloSaaS tools that match" lists a tool, name it with what it does (e.g. "Clipo for demo videos"). If nothing matches yet, say it as what they could pick, without claiming a specific tool is there today.
+  Never use vague filler like "software you need for your stack", "tools for your stack", "software from other makers", "a leaner stack".
 - How little it takes: about 45 seconds to list, they choose seats and duration. Say it in fresh words each time.
 - A soft pointer to solosaas.co (plain text) at or near the end.
 Keep it 70 to 140 words.
@@ -121,6 +125,7 @@ Keep it 70 to 140 words.
 Rules:
 - Plain text, no bullet points, no bold, no emojis, no exclamation marks.
 - Never invent facts about their product. If the research is thin, keep the observation simple.
+- Never invent anything about yourself either: no "while tracking new video tools", "I've been following you", "I use your product", "a friend mentioned you". Only say where we found them if a source is given.
 - Avoid these words: platform, marketplace, leverage, trade access, credits, synergy, game-changer, revolutionize, unlock, "I hope this finds you well", "quick question".
 - Subject: 2 to 6 words, no clickbait. Its style is chosen separately for each email.`;
 
@@ -150,7 +155,10 @@ export async function outreachSettings() {
   const s = (await OutreachSettings.findOne({ key: "main" }).lean()) || (await OutreachSettings.create({ key: "main" })).toObject();
   // Move untouched old defaults to the current ones.
   const set = {};
-  if (String(s.guidance || "").startsWith(OLD_GUIDANCE_START)) set.guidance = DEFAULT_GUIDANCE;
+  // Untouched earlier defaults (matched by hash) move to the current instructions too.
+  const PREV_GUIDANCE = ["a3e3d8a3b81d0ec50237e0d9238b0d277047178b"];
+  const sha = (t) => crypto.createHash("sha1").update(String(t || "")).digest("hex");
+  if (String(s.guidance || "").startsWith(OLD_GUIDANCE_START) || PREV_GUIDANCE.includes(sha(s.guidance))) set.guidance = DEFAULT_GUIDANCE;
   if (s.followUpGuidance === OLD_FOLLOWUP) set.followUpGuidance = DEFAULT_FOLLOWUP;
   if (Object.keys(set).length) {
     await OutreachSettings.updateOne({ _id: s._id }, { $set: set });
