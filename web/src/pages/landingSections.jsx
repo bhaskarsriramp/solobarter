@@ -511,3 +511,126 @@ export function ProductPreview() {
 </>
   );
 }
+
+const BN_TICK = (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
+    <path d="M20 6 9 17l-5-5"></path>
+  </svg>
+);
+
+/** Benefits: what founders get from SoloSaaS beyond the tools (each one is something the product does today). */
+export function BenefitsSection() {
+  return (
+    <section id="benefits" style={{ padding: "112px 0", background: "#f6f5f3" }}>
+      <div className="wrap">
+        <div className="mono" style={{ fontSize: "13px", color: "#8a8a8a" }}>Benefits</div>
+        <h2 className="h2 bn-h2" style={{ margin: "14px 0 0", fontWeight: "600" }}>What comes with every seat you offer.</h2>
+        <p style={{ margin: "16px 0 0", fontSize: "18px", lineHeight: "1.6", color: "#525252", maxWidth: "56ch" }}>
+          The tools you claim are only half of it. Here's what else founders get from SoloSaaS.
+        </p>
+
+        <div className="bn-grid">
+          <article className="bn-card">
+            <div className="bn-viz" aria-hidden="true">
+              <div className="bn-ui">
+                <div className="bn-row"><span className="bn-co"><span className="bn-logo">P</span><span><b>Pulseboard</b><br /><span className="bn-k">Pro · 3 months</span></span></span></div>
+                <div className="bn-hr" />
+                <div className="bn-row"><span className="bn-k">Credits</span><span className="bn-v">$87</span></div>
+                <div className="bn-row"><span className="bn-k">Cash</span><span className="bn-v bn-ok">$0</span></div>
+              </div>
+            </div>
+            <div className="bn-body">
+              <h3>Paid tools, without the bill</h3>
+              <p>Claim real paid plans, 1 to 12 months, with credits instead of cash. Three months of a $29 plan is $87 in credits.</p>
+            </div>
+          </article>
+
+          <article className="bn-card">
+            <div className="bn-viz" aria-hidden="true">
+              <div style={{ width: "100%", maxWidth: "260px" }}>
+                <div className="bn-flow">
+                  <div className="bn-seat"><div className="bn-k">Your seat</div><div className="mono">••••7KQ2</div></div>
+                  <svg className="bn-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+                  <div className="bn-earn">Earned<b>+$57</b></div>
+                </div>
+                <div className="bn-gauge"><i /></div>
+                <div className="bn-gauge-l mono"><span>$0</span><span>pauses at $300</span></div>
+              </div>
+            </div>
+            <div className="bn-body">
+              <h3>Spare seats become budget</h3>
+              <p>A seat you'd never sell costs you almost nothing to give. Each claim earns its full value in credits, and your seats pause at $300 so you never give away more than you can spend.</p>
+            </div>
+          </article>
+
+          <article className="bn-card">
+            <div className="bn-viz" aria-hidden="true">
+              <div className="bn-ui">
+                <div className="bn-row">
+                  <span className="bn-faces"><span style={{ background: "#1b17ff" }}>M</span><span style={{ background: "#0a0a0a" }}>R</span><span style={{ background: "#047857" }}>A</span></span>
+                  <span className="bn-tag bn-tag-ok">Verified</span>
+                </div>
+                <div style={{ marginTop: "10px", fontWeight: 600 }}>3 founders using FeedPing</div>
+                <div className="bn-k" style={{ marginTop: "2px" }}>tasko.app · quillr.ai · mailmint.io</div>
+              </div>
+            </div>
+            <div className="bn-body">
+              <h3>Real founders using your product</h3>
+              <p>Each claim puts your product in the hands of a verified founder who chose it. That's real usage, feedback and word of mouth from people who build too.</p>
+            </div>
+          </article>
+
+          <article className="bn-card">
+            <div className="bn-viz" aria-hidden="true">
+              <div className="bn-ui">
+                <div className="bn-row"><span className="bn-tag bn-tag-brand">Picked for you</span><span className="bn-k">Explore</span></div>
+                <div className="bn-row" style={{ marginTop: "10px" }}><span className="bn-co"><span className="bn-logo">F</span><b>FeedPing</b></span></div>
+                <div className="bn-row"><span className="bn-k">Matches what you need</span><span className="bn-ok">Feedback ✓</span></div>
+              </div>
+            </div>
+            <div className="bn-body">
+              <h3>Seen by founders who need you</h3>
+              <p>Your startup is shown to every verified founder on SoloSaaS. Founders who need what you offer see you first, under "Picked for you".</p>
+            </div>
+          </article>
+
+          <article className="bn-card">
+            <div className="bn-viz" aria-hidden="true">
+              <div className="bn-ui">
+                <div className="bn-k" style={{ fontSize: "11px" }}>SoloSaaS · to you</div>
+                <div style={{ marginTop: "4px", fontWeight: 600 }}>Founders want Tasko</div>
+                <div className="bn-count"><b>4</b><span className="bn-k">tapped "I want this"</span></div>
+              </div>
+            </div>
+            <div className="bn-body">
+              <h3>Know who wants your product</h3>
+              <p>Founders can tap "I want this" on your startup even before you offer a seat. We email you each time, with the count, so you know there's demand.</p>
+            </div>
+          </article>
+
+          <article className="bn-card">
+            <div className="bn-viz" aria-hidden="true">
+              <div className="bn-ui">
+                <div className="bn-row"><span className="bn-k">Your balance will be</span><span className="bn-v">−$49</span></div>
+                <div className="bn-row"><span className="bn-k">Claim fee</span><span><span className="bn-strike">$5</span> <span className="bn-ok">Free</span></span></div>
+                <div className="bn-hr" />
+                <div className="bn-row"><span className="bn-k">You can go down to</span><span className="bn-v">−$200</span></div>
+              </div>
+            </div>
+            <div className="bn-body">
+              <h3>Start today, not after your first sale</h3>
+              <p>Claim before anyone claims your seats: your balance can go down to −$200. And your first claim has no fee.</p>
+            </div>
+          </article>
+        </div>
+
+        <div className="bn-ticks">
+          <span>{BN_TICK}Free to list, forever</span>
+          <span>{BN_TICK}You choose how many seats and how long</span>
+          <span>{BN_TICK}Cancel unclaimed seats anytime</span>
+          <span>{BN_TICK}Verified founders only</span>
+        </div>
+      </div>
+    </section>
+  );
+}

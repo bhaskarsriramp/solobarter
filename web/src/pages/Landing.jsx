@@ -4,7 +4,7 @@ import "./landing.css";
 import ProfileDialog from "../components/ProfileDialog";
 import SignUpDialog from "../components/SignUpDialog";
 import { ArrowRight, Check, Loader2, Plus } from "lucide-react";
-import { HeroVisual, HowItWorks, SeeInAction, CreditsSection, TrustSection, ProductPreview } from "./landingSections";
+import { HeroVisual, HowItWorks, SeeInAction, BenefitsSection, CreditsSection, TrustSection, ProductPreview } from "./landingSections";
 import ClaimedDialog from "../components/ClaimedDialog";
 
 /* ───────────────────────── helpers ───────────────────────── */
@@ -391,6 +391,7 @@ export default function Landing() {
 
       <HowItWorks />
       <SeeInAction />
+      <BenefitsSection />
       <CreditsSection />
       <TrustSection />
       {/* Founder voices hidden until there are real quotes (the sample "@demo_" posts read as "nobody uses this yet"). */}
