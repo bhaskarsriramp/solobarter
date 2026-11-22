@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { Check, Copy, Loader2, X } from "lucide-react";
+import { api, Confirm } from "./admin/ui";
 import { StartupLogo } from "../components/trade";
 import { creditText, monthsText } from "../components/pool";
 import { Sk, SkRegion, SkRow, SkStat, SkTable } from "../components/Skeleton";
@@ -25,12 +27,18 @@ const SEAT_KEYS = [
 ];
 
 /** Every startup: owner, verification, website score, seats by status, credits, claims, wants. */
-function StartupsTab() {
+export function StartupsTab() {
   const [rows, setRows] = useState(null);
   const [q, setQ] = useState("");
+  const [pending, setPending] = useState(null); // { row, action }
+  const [n, setN] = useState(0);
   useEffect(() => {
     fetch("/api/admin/startups").then((r) => r.json()).then((d) => setRows(Array.isArray(d) ? d : [])).catch(() => setRows([]));
-  }, []);
+  }, [n]);
+  const run = async (row, action, confirm) => {
+    await api(`/startups/${row._id}/action`, { method: "POST", body: { action, confirm } });
+    setN((x) => x + 1);
+  };
   if (!rows) return <SkRegion label="Loading startups" className="mt-8"><Sk className="h-6 w-36" /><SkTable cols={9} /></SkRegion>;
   const shown = rows.filter((r) => !q || `${r.name} ${r.domain} ${r.owner?.email || ""}`.toLowerCase().includes(q.toLowerCase()));
   return (
@@ -43,7 +51,7 @@ function StartupsTab() {
         <table className="w-full text-sm">
           <thead className="bg-neutral-50 text-left text-xs text-neutral-500">
             <tr>
-              {["Startup", "Owner", "Site", "Plans", "Seats", "Credits", "Claims", "Wants", "Joined"].map((h) => (
+              {["Startup", "Owner", "Site", "Plans", "Seats", "Credits", "Claims", "Wants", "Joined", ""].map((h) => (
                 <th key={h} className="px-3 py-2.5 font-medium whitespace-nowrap">{h}</th>
               ))}
             </tr>
@@ -64,7 +72,14 @@ function StartupsTab() {
                   </div>
                 </td>
                 <td className="px-3 py-3 text-xs">
-                  <div className="text-neutral-700">{r.owner?.email || "—"}</div>
+                  {r.owner ? (
+                    <Link to={`/admin/users/${r.owner._id}`} className="text-neutral-700 hover:underline">
+                      {r.owner.email}
+                    </Link>
+                  ) : (
+                    <div className="text-neutral-400">No owner</div>
+                  )}
+                  {r.lifetime && <div className="text-sky-700">Lifetime</div>}
                   <div className={r.verified ? "text-emerald-700" : "text-amber-700"}>{r.verified ? "Verified" : "Not verified"}{r.owner?.role === "admin" ? " · admin" : ""}</div>
                 </td>
                 <td className="px-3 py-3 text-xs whitespace-nowrap">
@@ -90,12 +105,46 @@ function StartupsTab() {
                 <td className="px-3 py-3 text-xs whitespace-nowrap">{r.claimsMade} made · {r.claimsGiven} given</td>
                 <td className="px-3 py-3 text-xs">{r.wants || "—"}</td>
                 <td className="px-3 py-3 text-xs text-neutral-500 whitespace-nowrap">{day(r.joinedAt)}</td>
+                <td className="px-3 py-3 text-xs whitespace-nowrap">
+                  {r.owner?.role !== "admin" && r.status !== "deleted" && (
+                    <div className="flex flex-col items-start gap-1">
+                      {r.status === "paused" ? (
+                        <button onClick={() => setPending({ row: r, action: "activate" })} className="underline underline-offset-2">Activate</button>
+                      ) : r.status === "active" ? (
+                        <button onClick={() => setPending({ row: r, action: "pause" })} className="underline underline-offset-2">Pause</button>
+                      ) : null}
+                      <button onClick={() => setPending({ row: r, action: r.lifetime ? "revoke_lifetime" : "grant_lifetime" })} className="underline underline-offset-2">
+                        {r.lifetime ? "Remove Lifetime" : "Grant Lifetime"}
+                      </button>
+                      <button onClick={() => setPending({ row: r, action: "delete" })} className="text-red-600 underline underline-offset-2">Delete</button>
+                    </div>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
       <p className="mt-2 text-xs text-neutral-500">✎ = plan price typed in by the founder.</p>
+      <Confirm
+        open={!!pending}
+        title={pending ? { pause: `Pause ${pending.row.name}?`, activate: `Activate ${pending.row.name}?`, grant_lifetime: `Grant Lifetime to ${pending.row.name}?`, revoke_lifetime: `Remove Lifetime from ${pending.row.name}?`, delete: `Delete ${pending.row.name}?` }[pending.action] : ""}
+        cta={pending?.action === "delete" ? "Delete for good" : "Confirm"}
+        danger={pending?.action === "delete" || pending?.action === "revoke_lifetime"}
+        confirmText={pending?.action === "delete" ? pending.row.domain : ""}
+        onClose={() => setPending(null)}
+        onConfirm={(typed) => run(pending.row, pending.action, typed)}
+      >
+        {pending?.action === "pause" && "It disappears from Explore and can't claim or be claimed. Open claims carry on."}
+        {pending?.action === "activate" && "It shows on SoloSaaS again and can claim."}
+        {pending?.action === "grant_lifetime" && "No claim fees, up to 10 claims a month, without paying. It doesn't use up one of the 100 paid deals."}
+        {pending?.action === "revoke_lifetime" && "They pay the claim fee again from their next claim."}
+        {pending?.action === "delete" && (
+          <>
+            This can't be undone. {pending.row.owner ? `The owner's account (${pending.row.owner.email}) is deleted too. ` : ""}Its seats and credits are removed. If it had claims with other founders, its name stays on those claims; payments are kept.
+          </>
+        )}
+      </Confirm>
     </section>
   );
 }
@@ -103,13 +152,15 @@ function StartupsTab() {
 const CLAIM_LABEL = { active: "Checking code", disputed: "Reported", done: "Done", refunded: "Refunded" };
 
 /** Recent claims across the platform. */
-function ClaimsTab() {
+export function ClaimsTab() {
   const [rows, setRows] = useState(null);
   const [state, setState] = useState("");
+  const [deciding, setDeciding] = useState(null); // { claim, decision }
+  const [n, setN] = useState(0);
   useEffect(() => {
     setRows(null);
     fetch(`/api/admin/claims${state ? `?state=${state}` : ""}`).then((r) => r.json()).then((d) => setRows(Array.isArray(d) ? d : [])).catch(() => setRows([]));
-  }, [state]);
+  }, [state, n]);
   return (
     <section className="mt-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -128,7 +179,7 @@ function ClaimsTab() {
         <div className="mt-4 overflow-x-auto rounded-2xl border border-neutral-200">
           <table className="w-full text-sm">
             <thead className="bg-neutral-50 text-left text-xs text-neutral-500">
-              <tr>{["Claimed by", "From", "Seat", "Credits", "Status", "Claimed", "Settled"].map((h) => <th key={h} className="px-3 py-2.5 font-medium whitespace-nowrap">{h}</th>)}</tr>
+              <tr>{["Claimed by", "From", "Seat", "Credits", "Status", "Claimed", "Settled", ""].map((h) => <th key={h} className="px-3 py-2.5 font-medium whitespace-nowrap">{h}</th>)}</tr>
             </thead>
             <tbody className="divide-y divide-neutral-100">
               {rows.map((c) => (
@@ -145,19 +196,41 @@ function ClaimsTab() {
                   </td>
                   <td className="px-3 py-3 text-xs text-neutral-500 whitespace-nowrap">{day(c.createdAt)}</td>
                   <td className="px-3 py-3 text-xs text-neutral-500 whitespace-nowrap">{day(c.settledAt)}</td>
+                  <td className="px-3 py-3 text-xs whitespace-nowrap">
+                    {["active", "disputed"].includes(c.state) && (
+                      <div className="flex flex-col items-start gap-1">
+                        <button onClick={() => setDeciding({ claim: c, decision: "settle" })} className="underline underline-offset-2">Complete</button>
+                        <button onClick={() => setDeciding({ claim: c, decision: "refund" })} className="text-red-600 underline underline-offset-2">Refund</button>
+                      </div>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
+      <Confirm
+        open={!!deciding}
+        title={deciding?.decision === "settle" ? "Complete this claim now?" : "Refund this claim?"}
+        cta={deciding?.decision === "settle" ? "Complete" : "Refund"}
+        danger={deciding?.decision === "refund"}
+        onClose={() => setDeciding(null)}
+        onConfirm={async () => {
+          await api(`/claims/${deciding.claim._id}/${deciding.decision}`, { method: "POST" });
+          setN((x) => x + 1);
+        }}
+      >
+        {deciding?.decision === "settle"
+          ? `${deciding.claim.giver?.name} earns ${creditText(deciding.claim.valueCents)} and ${deciding.claim.claimer?.name}'s credits are spent, as if the code was confirmed.`
+          : `${deciding?.claim.claimer?.name} gets their credits${" "}back (and any claim fee, into their balance). The seat is marked as not working.`}
+      </Confirm>
     </section>
   );
 }
 
-export default function Admin() {
-  const [tab, setTab] = useState("seats");
-  const [stats, setStats] = useState(null);
+/** Seat codes waiting for review (and the history of reviewed ones). */
+export function SeatCodes() {
   const [seats, setSeats] = useState([]);
   const [seatsLoading, setSeatsLoading] = useState(true);
   const [status, setStatus] = useState("pending");
@@ -165,12 +238,9 @@ export default function Admin() {
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState("");
-  const [adj, setAdj] = useState({ domain: "", amountDollars: "", note: "" });
-
   const load = async () => {
     setSeatsLoading(true);
-    const [p, s] = await Promise.all([fetch("/api/admin/pool").then((r) => r.json()), fetch(`/api/admin/seats?status=${status}`).then((r) => r.json())]);
-    setStats(p);
+    const s = await fetch(`/api/admin/seats?status=${status}`).then((r) => r.json());
     setSeats(Array.isArray(s) ? s : []);
     setSeatsLoading(false);
     setSelected(new Set());
@@ -212,59 +282,11 @@ export default function Admin() {
     load();
   };
 
-  const adjust = async (e) => {
-    e.preventDefault();
-    setBusy("adjust");
-    const r = await fetch("/api/admin/credits/adjust", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(adj) });
-    const d = await r.json().catch(() => ({}));
-    setMsg(r.ok ? `Done. New balance: ${creditText(d.balanceCents)}` : d.error);
-    setBusy("");
-    if (r.ok) setAdj({ domain: "", amountDollars: "", note: "" });
-    load();
-  };
-
   return (
-    <div className="gutter py-10 sm:py-14 text-neutral-950">
-      <h1 className="text-3xl sm:text-4xl font-semibold tracking-[-0.03em]">Admin</h1>
-      <p className="mt-2 text-[15px] text-neutral-500">Credit Pool {stats?.enabled ? "is on" : "is off"}.</p>
-
-      {!stats && (
-        <SkRegion label="Loading stats" className="mt-8 grid grid-cols-2 lg:grid-cols-4 gap-3">
-          {[0, 1, 2, 3].map((i) => <SkStat key={i} />)}
-        </SkRegion>
-      )}
-      {stats && (
-        <div className="mt-8 grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <Stat
-            label="Spent within 30 days"
-            value={stats.spendRate30 == null ? "—" : `${stats.spendRate30}%`}
-            hint={stats.spendRate30 == null ? "Needs founders who first earned 30+ days ago" : `of ${stats.spendRateBase} founders who earned · healthy above 60%`}
-          />
-          <Stat label="Seats" value={stats.seats.approved || 0} hint={`live · ${stats.seats.pending || 0} in review · ${stats.seats.claimed || 0} claimed`} />
-          <Stat label="Claims" value={(stats.claims.active || 0) + (stats.claims.disputed || 0)} hint={`open · ${stats.claims.done || 0} done · ${stats.claims.refunded || 0} refunded`} />
-          <Stat label="Credits held" value={creditText(stats.creditsInCirculationCents)} hint={`${stats.pausedSellers} paused sellers · ${stats.earners} earners`} />
-        </div>
-      )}
-
-      <div className="mt-10 flex gap-1 border-b border-neutral-200 overflow-x-auto">
-        {[["seats", "Seat codes"], ["startups", "Startups"], ["claims", "Claims"], ["credits", "Adjust credits"]].map(([k, l]) => (
-          <button
-            key={k}
-            onClick={() => setTab(k)}
-            className={`h-11 px-4 -mb-px border-b-2 text-sm whitespace-nowrap transition ${tab === k ? "border-neutral-950 text-neutral-950 font-medium" : "border-transparent text-neutral-500 hover:text-neutral-950"}`}
-          >
-            {l}
-          </button>
-        ))}
-      </div>
-
-      {tab === "startups" && <StartupsTab />}
-      {tab === "claims" && <ClaimsTab />}
-
-      {tab === "seats" && (
-      <section className="mt-8">
+    <div className="text-neutral-950">
+      <section>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-xl font-semibold">Seat codes</h2>
+          <h1 className="text-2xl sm:text-[28px] font-semibold tracking-[-0.02em]">Seat codes</h1>
           <div className="flex gap-1 rounded-lg bg-neutral-100 p-1 text-sm">
             {["pending", "approved", "rejected", "claimed", "withdrawn"].map((s) => (
               <button key={s} onClick={() => setStatus(s)} className={`px-3 h-8 rounded-md capitalize ${status === s ? "bg-white shadow-sm font-medium" : "text-neutral-600"}`}>
@@ -371,22 +393,6 @@ export default function Admin() {
           </div>
         )}
       </section>
-      )}
-
-      {tab === "credits" && (
-      <section className="mt-8 max-w-xl">
-        <h2 className="text-xl font-semibold">Adjust credits</h2>
-        <p className="mt-1 text-sm text-neutral-500">For support only. Use a negative number to remove credits.</p>
-        <form onSubmit={adjust} className="mt-4 grid sm:grid-cols-[1fr_120px] gap-2">
-          <input required value={adj.domain} onChange={(e) => setAdj({ ...adj, domain: e.target.value })} placeholder="startup domain" className="h-10 rounded-lg border border-neutral-300 px-3 text-sm" />
-          <input required value={adj.amountDollars} onChange={(e) => setAdj({ ...adj, amountDollars: e.target.value })} placeholder="± dollars" type="number" step="0.01" className="h-10 rounded-lg border border-neutral-300 px-3 text-sm" />
-          <input value={adj.note} onChange={(e) => setAdj({ ...adj, note: e.target.value })} placeholder="Note (shown in their history)" className="h-10 rounded-lg border border-neutral-300 px-3 text-sm sm:col-span-2" />
-          <button disabled={busy === "adjust"} className="h-10 rounded-lg bg-neutral-950 text-white text-sm font-medium sm:col-span-2">
-            Apply
-          </button>
-        </form>
-      </section>
-      )}
     </div>
   );
 }

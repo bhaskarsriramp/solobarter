@@ -86,7 +86,8 @@ const StartupSchema = new Schema(
       flags: [{ type: String }],
       checkedAt: { type: Date, default: null },
     },
-    status: { type: String, enum: ["active", "paused", "banned"], default: "active" },
+    // deleted: the founder's account was deleted but claims with other founders keep their history.
+    status: { type: String, enum: ["active", "paused", "banned", "deleted"], default: "active" },
   },
   { timestamps: true }
 );

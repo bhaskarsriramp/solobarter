@@ -5,6 +5,9 @@ import Startup from "../models/Startup.js";
 import ScanDraft from "../models/ScanDraft.js";
 import AuthLink from "../models/AuthLink.js";
 import RevokedToken from "../models/RevokedToken.js";
+import Ban from "../models/Ban.js";
+import { logEvent } from "../models/UserEvent.js";
+import { clientOf } from "../services/clientInfo.js";
 import { hit, limit, reset, MIN, HOUR } from "../services/rateLimit.js";
 import {
   tidyEmail,
@@ -25,6 +28,13 @@ import { poolSummary } from "../services/credits.js";
 import { notifyWelcome } from "../services/seatEmails.js";
 
 const router = express.Router();
+
+/** A successful sign-in: counted, the browser remembered, and an event for the admin panel. */
+async function recordSignIn(req, user, kind = "sign_in") {
+  const client = clientOf(req);
+  await User.updateOne({ _id: user._id }, { $set: { lastSignInAt: new Date(), lastActiveAt: new Date(), client }, $inc: { signIns: 1 } }).catch(() => {});
+  logEvent({ user: user._id, startup: user.startupId || null, kind, meta: { browser: client.browser, os: client.os, device: client.device, country: client.country, ip: client.ip } });
+}
 
 /**
  * Middleware: authenticate user from cookie or Authorization header
@@ -108,6 +118,10 @@ router.post("/start", limit({ name: "link-ip", max: 10, windowMs: 15 * MIN, mess
       }
     }
 
+    if (await Ban.exists({ kind: "email", value: cleanEmail })) {
+      return res.status(403).json({ error: "This email can't be used on SoloSaaS." });
+    }
+
     const existingUser = await User.findOne({ email: cleanEmail });
 
     // "Forgot password" and "Email me a sign-in link" (a website that's already on SoloSaaS):
@@ -144,6 +158,7 @@ router.post("/start", limit({ name: "link-ip", max: 10, windowMs: 15 * MIN, mess
 
     const mail = magicLinkEmail({ link: magicLink, domain: draftDomain, isNew: purpose === "signup" });
     await sendEmail({ to: cleanEmail, ...mail, template: "magic_link", ref: draftId || "" });
+    if (existingUser) logEvent({ user: existingUser._id, startup: existingUser.startupId || null, kind: "link_sent", meta: { country: clientOf(req).country } });
 
     return res.json({ ok: true, message: req.body?.mode === "signin" ? "If that email has an account, a sign-in link is on its way." : "Check your inbox for a magic link" });
   } catch (err) {
@@ -182,6 +197,10 @@ router.post("/finish", limit({ name: "finish-ip", max: 20, windowMs: 15 * MIN })
 
     const passwordHash = await hashPassword(password);
     let user = await User.findOne({ email: link.email });
+    if (user?.status === "banned") {
+      return res.status(403).json({ error: "This account is suspended." });
+    }
+    const isReset = !!user;
 
     if (!user) {
       user = await User.create({
@@ -252,6 +271,7 @@ router.post("/finish", limit({ name: "finish-ip", max: 20, windowMs: 15 * MIN })
       sameSite: "lax",
       maxAge: 30 * 24 * 60 * 60 * 1000,
     });
+    recordSignIn(req, user, isReset ? "password_reset" : "sign_in");
 
     const balance = startup ? await getWalletBalance(startup._id) : 0;
     const pool = startup ? await poolSummary(startup._id) : null;
@@ -300,9 +320,15 @@ router.post("/login", limit({ name: "login-ip", max: 20, windowMs: 15 * MIN, mes
 
     const valid = await checkPassword(password, user.passwordHash);
     if (!valid) {
+      const c = clientOf(req);
+      logEvent({ user: user._id, startup: user.startupId || null, kind: "sign_in_failed", meta: { browser: c.browser, os: c.os, country: c.country, ip: c.ip } });
       return res.status(401).json({ error: "Invalid email or password" });
     }
+    if (user.status === "banned") {
+      return res.status(403).json({ error: "This account is suspended. Write to hi@solosaas.co if you think this is a mistake." });
+    }
     reset("login-email", cleanEmail);
+    recordSignIn(req, user);
 
     const sessionJwt = signToken(user);
     res.cookie("sb_session", sessionJwt, {
@@ -368,6 +394,7 @@ router.get("/me", requireAuth, async (req, res) => {
 router.post("/logout", async (req, res) => {
   const token = req.cookies?.sb_session || (req.headers.authorization || "").replace(/^Bearer\s+/i, "");
   const payload = token ? verifyToken(token) : null;
+  if (payload?.userId) logEvent({ user: payload.userId, startup: payload.startupId || null, kind: "sign_out" });
   if (payload?.jti) {
     await RevokedToken.updateOne(
       { jti: payload.jti },

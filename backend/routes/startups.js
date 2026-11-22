@@ -2,6 +2,7 @@ import express from "express";
 import Startup from "../models/Startup.js";
 import { requireAuth } from "./auth.js";
 import { hiddenStartupIds, isHiddenStartup } from "../services/hidden.js";
+import { logEvent } from "../models/UserEvent.js";
 
 const router = express.Router();
 
@@ -77,6 +78,8 @@ router.patch("/me", requireAuth, async (req, res) => {
     }
 
     await startup.save();
+    const changed = Object.keys(clean).filter((k) => clean[k] !== undefined);
+    if (changed.length) logEvent({ user: req.user._id, startup: startup._id, kind: "profile_edit", text: `Edited their profile (${changed.join(", ")})` });
     return res.json(startup);
   } catch (err) {
     return res.status(500).json({ error: "Failed to update profile" });

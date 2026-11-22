@@ -215,7 +215,7 @@ router.get("/pool", requireAuth, requireAdmin, async (req, res) => {
 router.get("/startups", requireAuth, requireAdmin, async (req, res) => {
   try {
     const startups = await Startup.find({}).sort({ createdAt: -1 }).limit(1000)
-      .select("name domain website logoUrl verified status quality stats plans createdAt").lean();
+      .select("name domain website logoUrl verified status quality stats plans createdAt lifetimeAt").lean();
     const ids = startups.map((s) => s._id);
     const [owners, seatRows, balRows, givenRows, takenRows, wantRows] = await Promise.all([
       User.find({ startupId: { $in: ids } }).select("email role startupId createdAt").lean(),
@@ -247,7 +247,8 @@ router.get("/startups", requireAuth, requireAdmin, async (req, res) => {
           quality: s.quality,
           plans: (s.plans || []).filter((p) => Number(p.monthlyPrice) > 0).map((p) => ({ name: p.name, monthlyPrice: p.monthlyPrice, currency: p.currency, manual: !!p.manual })),
           reported: s.stats?.reported || 0,
-          owner: owner.get(k) ? { email: owner.get(k).email, role: owner.get(k).role } : null,
+          owner: owner.get(k) ? { _id: owner.get(k)._id, email: owner.get(k).email, role: owner.get(k).role } : null,
+          lifetime: !!s.lifetimeAt,
           seats: seats.get(k) || {},
           creditsCents: bal.get(k)?.c || 0,
           claimsGiven: given.get(k)?.n || 0,

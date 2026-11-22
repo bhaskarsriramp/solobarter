@@ -10,7 +10,8 @@ import Wallet from "./pages/Wallet";
 import Seats from "./pages/Seats";
 import Claims from "./pages/Claims";
 import ClaimRoom from "./pages/ClaimRoom";
-import Admin from "./pages/Admin";
+import AdminApp from "./pages/admin/AdminApp";
+import useActivity from "./activity";
 import Privacy from "./pages/legal/Privacy";
 import Terms from "./pages/legal/Terms";
 import Refunds from "./pages/legal/Refunds";
@@ -47,6 +48,8 @@ export default function App() {
   const [pool, setPool] = useState(null);
   const navigate = useNavigate();
   const location = useLocation();
+  // Time in the app and screens opened, for the admin panel (only while signed in).
+  useActivity(!!user);
 
   useEffect(() => {
     fetch("/api/auth/me")
@@ -128,7 +131,7 @@ export default function App() {
           <Route path="/seats" element={signedIn(<Seats startup={startup} pool={pool} refreshPool={refreshPool} />)} />
           <Route path="/claims" element={signedIn(<Claims startup={startup} />)} />
           <Route path="/claims/:id" element={signedIn(<ClaimRoom startup={startup} refreshPool={refreshPool} />)} />
-          <Route path="/admin" element={signedIn(user?.role === "admin" ? <Admin /> : <Navigate to="/explore" replace />)} />
+          <Route path="/admin/*" element={signedIn(user?.role === "admin" ? <AdminApp /> : <Navigate to="/explore" replace />)} />
           {/* 1-to-1 swaps were replaced by the Credit Pool; old proposal links still open read-only. */}
           <Route path="/swap/:startupId" element={<Navigate to="/explore" replace />} />
           <Route path="/proposals" element={<Navigate to="/claims" replace />} />
