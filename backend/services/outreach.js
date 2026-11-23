@@ -15,6 +15,7 @@ import { askJSON, readSite } from "./siteReader.js";
 import { keyCount } from "./tinyfish.js";
 import Seat from "../models/Seat.js";
 import { hiddenStartupIds } from "./hidden.js";
+import { waitlistSettings } from "../models/Waitlist.js";
 
 const HOUR = 3600e3;
 const DAY = 24 * HOUR;
@@ -214,6 +215,40 @@ function matchTools(r, tools) {
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
+/**
+ * What's true today and what the email should ask for. The guidance stays the same; this part
+ * follows the waitlist switch in Admin → Waitlist, so drafts never ask for something the site
+ * can't do yet (or keep talking about a waitlist after launch).
+ */
+export async function outreachStage() {
+  const w = await waitlistSettings();
+  return { waitlist: !!w.on };
+}
+
+export function stageText(stage) {
+  if (stage.waitlist) {
+    return `Right now (true today; say nothing that contradicts it):
+- The platform is still being built and isn't open yet. The website shows the rest (a waitlist), so the email doesn't explain it.
+- Don't mention a waitlist, signing up, joining, codes, dates or what happens at launch. Don't say they can do anything there today.
+- Just invite them to have a look at solosaas.co.`;
+  }
+  return `Right now (true today; say nothing that contradicts it):
+- The platform is open. Invite them to have a look at solosaas.co. Don't mention a waitlist.`;
+}
+
+/** Things a draft gets wrong (empty when it's fine). */
+export function stageProblems(body, stage) {
+  const t = String(body || "").toLowerCase();
+  const out = [];
+  if (!/solosaas\.co\b/.test(t)) out.push("it never pointed to solosaas.co. End with a light invitation to take a look at solosaas.co.");
+  if (/\bi(?:'ve| have)? (?:built|made|created|launched) (?:solosaas|it)\b/.test(t)) out.push('it says "I built/made SoloSaaS". Say "I\'m building a platform where..." instead, present tense.');
+  if (/\bcredits?\b|\bseats?\b/.test(t)) out.push("it explains credits or seats. Keep it simple: verified founders trade their Pro plans for a few months and use each other's products.");
+  if (/\bnot (?:here to )?sell(?:ing)?\b/.test(t)) out.push('it says "not selling". Say it\'s not a pitch in softer words, or that it\'s founders helping founders.');
+  if (stage.waitlist && /\bwait-?list\b|\bsave (?:your|a) spot\b|\bjoin(?:ing)? (?:us|it|the)\b/.test(t)) out.push("it mentions the waitlist or joining. Don't: just invite them to have a look at solosaas.co.");
+  if (!stage.waitlist && /\bwait-?list\b/.test(t)) out.push("it mentions a waitlist. The platform is open now.");
+  return out;
+}
+
 /** Does the email say the core mechanic: seats offered, credits earned? */
 export function explainsHowItWorks(body) {
   const t = String(body || "").toLowerCase();
@@ -275,43 +310,37 @@ const shuffle = (a) => [...a].sort(() => Math.random() - 0.5);
  * sizes, order of points, greeting, opening move, close and subject style all vary.
  */
 export function emailShape() {
-  const paragraphs = 3 + Math.floor(Math.random() * 4); // 3-6
-  const sizes = Array.from({ length: paragraphs }, () => pick([1, 1, 2, 2, 3]));
-  if (!sizes.includes(1)) sizes[Math.floor(Math.random() * sizes.length)] = 1; // at least one one-liner
-  // Enough sentences to cover every point.
-  while (sizes.reduce((x, n) => x + n, 0) < 6) {
-    const i = Math.floor(Math.random() * sizes.length);
-    if (sizes[i] < 3) sizes[i]++;
-  }
-  // "How SoloSaaS works" always comes early (right after the observation, or first); the rest varies.
-  const tail = shuffle(["why it's relevant to them", "how little it takes"]);
-  if (Math.random() < 0.5) tail.splice(Math.floor(Math.random() * (tail.length + 1)), 0, "the mission (short, tied to how it works)");
-  const head = Math.random() < 0.75 ? ["the observation about their product", "how SoloSaaS works (seats → credits → tools)"] : ["how SoloSaaS works (seats → credits → tools)", "the observation about their product"];
-  const middle = [...head, ...tail];
+  // 5-6 short paragraphs of one or two sentences, mostly one.
+  const paragraphs = 5 + Math.floor(Math.random() * 2);
+  const sizes = Array.from({ length: paragraphs }, () => pick([1, 1, 1, 2]));
+  sizes[sizes.length - 1] = 1; // the warm closing line
   return {
     sizes,
-    order: middle,
+    order: [
+      "a warm line about the problem their product solves",
+      "the guess that listing sites brought them close to zero signups",
+      "not another listing site: the place you're building",
+      "in simple terms, both ways (their Pro plan for others, Pro plans of tools they'd use)",
+      "curiosity: how it works and how it helps them is at solosaas.co",
+      "a short warm closing line",
+    ],
     opening: pick([
-      "open with a short, plain observation about what their product does",
-      "open with a question about their product or their users",
-      "open with a specific detail (a feature, a plan, or who it's for) and why it caught your eye",
-      "open with what they could get on SoloSaaS, in one plain sentence about them",
-      "open with the reason you're writing, in one direct sentence",
+      "open with what their product solves, and that it's a smart way to do it",
+      "open with a short, honest compliment tied to who it's for",
+      "open with a light question about their product, then the compliment",
     ]),
     close: pick([
-      "end with a one-line pointer to solosaas.co",
-      "end with a light question, then a short pointer to solosaas.co",
-      "mention solosaas.co in the second-to-last paragraph and end with a short, friendly line",
-      "end with the pointer to solosaas.co and an offer to answer anything",
+      "finish with a short line about supporting and growing each other",
+      "finish with a short, warm founder-to-founder line",
+      "finish with a short line that you'd love to see them there",
     ]),
     subject: pick([
       "their product name plus a few lowercase words",
-      "a short lowercase phrase about the idea, without their name",
+      "a short lowercase phrase about listing sites or signups",
       "a tiny question (3-5 words)",
-      "their product name and 'founders'",
-      "a plain phrase about what they'd get",
+      "a plain note one founder sends another",
     ]),
-    words: pick([75, 90, 105, 120, 135]),
+    words: pick([65, 75, 85, 95]),
   };
 }
 
@@ -319,7 +348,7 @@ function shapeText(sh) {
   const greet = "Do NOT write a greeting line (no Hi/Hey/Hello). Start directly with the first sentence; the greeting is added separately.";
   return `Shape for THIS email (follow it exactly; it is different for every email):
 - ${sh.sizes.length} paragraphs with these sentence counts, in order: ${sh.sizes.join(", ")}.
-- Order of points in the middle: ${sh.order.join(" → ")}. Merge points into one paragraph where the counts require it.
+- Order of points: ${sh.order.join(" → ")}. Merge points into one paragraph where the counts require it.
 - ${greet}
 - Opening move: ${sh.opening}.
 - Close: ${sh.close}.
@@ -327,7 +356,7 @@ function shapeText(sh) {
 - Length: about ${sh.words} words.`;
 }
 
-function draftPrompt(lead, settings, senderName, tools = [], source = "", recent = [], shape = emailShape()) {
+function draftPrompt(lead, settings, senderName, tools = [], source = "", recent = [], shape = emailShape(), stage = { waitlist: false }) {
   const r = lead.research || {};
   const where = source
     ? `\nWhere we found them: ${source}. Mention it once, naturally, early in the email (not always the very first words), as how you came across their product. Vary how you say it.`
@@ -336,6 +365,8 @@ function draftPrompt(lead, settings, senderName, tools = [], source = "", recent
     ? `\nOther emails in this batch already used these subjects and openings. Do NOT reuse their wording, hooks, sentence patterns or phrases like "came across", "I'm trying to", "about 45 seconds" if they appear below. Write this one differently:\n${recent.map((x) => `- "${x.subject}" / "${x.opening}"`).join("\n")}`
     : "";
   return `${settings.guidance}
+
+${stageText(stage)}
 ${where}
 
 ${shapeText(shape)}
@@ -368,10 +399,10 @@ ${JSON.stringify(
   1
 )}
 
-Their likely needs (from their site; if empty, infer 1-2 sensible growth needs from what they do, who it's for and their stage, and say them as "you'll probably want..."):
+Their likely needs (name one or two as kinds of tools, e.g. "an email marketing or social media tool"; never a product name):
 ${JSON.stringify(needsFor(r))}
 
-SoloSaaS tools that match those needs (you may name these, with what they do):
+Tools from other founders that match those needs (background only; don't name them in the email):
 ${(() => {
   const m = matchTools(r, tools);
   return m.length ? JSON.stringify(m, null, 1) : "(no exact match yet: don't name a specific tool)";
@@ -381,7 +412,7 @@ Return JSON only: {"subject": string, "body": string, "followUp": string}. Use \
 }
 
 export async function draftLead(lead, mailboxName = "") {
-  const [settings, tools, campaign, recentDocs] = await Promise.all([
+  const [settings, tools, campaign, recentDocs, stage] = await Promise.all([
     outreachSettings(),
     toolsOnSoloSaaS(),
     lead.campaign ? OutreachCampaign.findById(lead.campaign).select("source").lean() : null,
@@ -391,20 +422,19 @@ export async function draftLead(lead, mailboxName = "") {
       .limit(8)
       .select("subject body")
       .lean(),
+    outreachStage(),
   ]);
   const recent = recentDocs.map((d) => ({ subject: d.subject, opening: String(d.body).split(/\n+/).filter((l) => l.trim() && !/^(hi|hey|hello)\b/i.test(l.trim()) && !/^[A-Z][a-z]+\s*[,—]\s*$/.test(l.trim())).slice(0, 1).join(" ").slice(0, 160) }));
   const greeting = await chooseGreeting(lead, lead.research?.name);
   let out;
   try {
-    out = await askJSON(draftPrompt(lead, settings, mailboxName, tools, campaign?.source || "", recent), "outreach-draft");
-    // A draft that never explains how it works (seats in, credits out) confuses people. Ask once more.
-    if (out?.body && !explainsHowItWorks(out.body)) {
-      const again = await askJSON(
-        draftPrompt(lead, settings, mailboxName, tools, campaign?.source || "", recent) +
-          '\n\nIMPORTANT: your previous draft never explained how SoloSaaS works. Include one plain sentence in the first half saying they offer seats of their plan, earn credits when founders claim them, and spend the credits on tools they need.',
-        "outreach-draft"
-      );
-      if (again?.body && explainsHowItWorks(again.body)) out = again;
+    const prompt = () => draftPrompt(lead, settings, mailboxName, tools, campaign?.source || "", recent, emailShape(), stage);
+    out = await askJSON(prompt(), "outreach-draft");
+    // A draft that skips how it works, or asks for the wrong next step, confuses people. Ask once more.
+    const problems = out?.body ? stageProblems(out.body, stage) : [];
+    if (problems.length) {
+      const again = await askJSON(`${prompt()}\n\nIMPORTANT: your previous draft was wrong: ${problems.join(" Also, ")}`, "outreach-draft");
+      if (again?.body && stageProblems(again.body, stage).length < problems.length) out = again;
     }
   } finally {
     greeting.release();
