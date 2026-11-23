@@ -756,6 +756,24 @@ function Queue({ campaigns, camp, setCamp, reloadCampaigns }) {
     const t = setInterval(reload, 15000);
     return () => clearInterval(t);
   }, [data?.counts?.working, reload]);
+  // Rewrite all: runs on the server; poll until it's done, then refresh the list.
+  const [rw, setRw] = useState(null);
+  useEffect(() => {
+    api("/outreach/redraft-all").then((r) => r?.running && setRw(r)).catch(() => {});
+  }, []);
+  useEffect(() => {
+    if (!rw?.running) return undefined;
+    const t = setInterval(async () => {
+      try {
+        const r = await api("/outreach/redraft-all");
+        setRw(r);
+        if (!r.running) reload();
+      } catch {
+        /* try again next tick */
+      }
+    }, 4000);
+    return () => clearInterval(t);
+  }, [rw?.running]); // eslint-disable-line react-hooks/exhaustive-deps
   const c = data?.counts || {};
   return (
     <div className="space-y-5">
@@ -771,7 +789,22 @@ function Queue({ campaigns, camp, setCamp, reloadCampaigns }) {
           onChange={setGroup}
           counts={c}
         />
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {rw?.running ? (
+            <span className="inline-flex items-center gap-2 text-sm text-neutral-600">
+              <Loader2 className="w-4 h-4 animate-spin" /> Rewriting {rw.done + rw.failed} of {rw.total}
+            </span>
+          ) : rw && rw.total ? (
+            <span className="text-sm text-neutral-600">
+              Rewrote {rw.done}
+              {rw.failed ? `, ${rw.failed} failed (use Rewrite on those)` : ""}
+            </span>
+          ) : null}
+          {group === "review" && c.review > 0 && !rw?.running && (
+            <button onClick={() => setConfirm("rewrite")} className={ghost}>
+              <RefreshCw className="w-3.5 h-3.5" /> Rewrite all {c.review}
+            </button>
+          )}
           {group === "review" && c.review > 0 && (
             <button onClick={() => setConfirm("approve")} className={ghost}>
               Approve all {c.review}
@@ -811,6 +844,17 @@ function Queue({ campaigns, camp, setCamp, reloadCampaigns }) {
           cb?.(c);
         }}
       />
+      <Confirm
+        open={confirm === "rewrite"}
+        title={`Rewrite all ${c.review} drafts${campName ? ` in ${campName}` : ""}?`}
+        cta="Rewrite all"
+        onClose={() => setConfirm(null)}
+        onConfirm={async () => {
+          setRw(await api("/outreach/redraft-all", { method: "POST", body: { campaign: camp } }));
+        }}
+      >
+        Every draft waiting for review is written again with the current instructions. Approved and sent emails aren't touched. It takes a few minutes.
+      </Confirm>
       <Confirm
         open={confirm === "approve"}
         title={`Approve all ${c.review} drafts${campName ? ` in ${campName}` : ""}?`}

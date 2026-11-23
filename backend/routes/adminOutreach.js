@@ -268,6 +268,41 @@ router.post("/leads/:id/:action", wrap(async (req, res) => {
   res.json({ lead });
 }));
 
+/**
+ * Rewrite every unsent draft in a campaign with the current instructions (in the background,
+ * three at a time). GET shows progress.
+ */
+let rewrite = { running: false, done: 0, failed: 0, total: 0, campaign: "" };
+router.get("/redraft-all", wrap(async (_req, res) => res.json(rewrite)));
+router.post("/redraft-all", wrap(async (req, res) => {
+  if (rewrite.running) throw bad(`Already rewriting (${rewrite.done + rewrite.failed} of ${rewrite.total}).`);
+  const leads = await OutreachLead.find({ status: "draft", subject: { $ne: "" }, research: { $ne: null }, ...byCampaign(req.body?.campaign) }).select("_id").lean();
+  if (!leads.length) throw bad("No drafts to rewrite.");
+  const mb = await OutreachMailbox.findOne({ active: true }).select("fromName").lean();
+  rewrite = { running: true, done: 0, failed: 0, total: leads.length, campaign: String(req.body?.campaign || "") };
+  const queue = leads.map((l) => l._id);
+  const worker = async () => {
+    while (queue.length) {
+      const id = queue.shift();
+      try {
+        const lead = await OutreachLead.findOne({ _id: id, status: "draft" });
+        if (lead?.research) {
+          const d = await draftLead(lead, mb?.fromName);
+          Object.assign(lead, { subject: d.subject, body: d.body, greetingStyle: d.greetingStyle });
+          lead.followUp.body = d.followUp;
+          await lead.save();
+        }
+        rewrite.done++;
+      } catch (err) {
+        rewrite.failed++;
+        console.error("[outreach] rewrite failed:", String(err.message || err));
+      }
+    }
+  };
+  Promise.all([worker(), worker(), worker()]).finally(() => (rewrite.running = false));
+  res.json(rewrite);
+}));
+
 router.post("/approve-all", wrap(async (req, res) => {
   const r = await OutreachLead.updateMany({ status: "draft", subject: { $ne: "" }, ...byCampaign(req.body?.campaign) }, { $set: { status: "approved" } });
   res.json({ approved: r.modifiedCount });

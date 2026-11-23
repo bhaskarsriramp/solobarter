@@ -320,7 +320,7 @@ export function emailShape() {
       "a warm line about the problem their product solves",
       "the guess that listing sites brought them close to zero signups",
       "not another listing site: the place you're building",
-      "in simple terms, both ways (their Pro plan for others, Pro plans of tools they'd use)",
+      "in simple terms, both ways (their Pro plan for others; Pro plans of tools they'd use, a few examples and an open-ended \"and plenty more\")",
       "curiosity: how it works and how it helps them is at solosaas.co",
       "a short warm closing line",
     ],
@@ -399,7 +399,7 @@ ${JSON.stringify(
   1
 )}
 
-Their likely needs (name one or two as kinds of tools, e.g. "an email marketing or social media tool"; never a product name):
+Their likely needs (use two or three as example kinds of tools and end the list open-ended, e.g. "an SEO, email marketing or social media tool, and plenty more"; never a product name):
 ${JSON.stringify(needsFor(r))}
 
 Tools from other founders that match those needs (background only; don't name them in the email):
