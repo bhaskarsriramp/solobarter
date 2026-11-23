@@ -17,6 +17,7 @@ import adminPanelRoutes from "./routes/adminPanel.js";
 import adminOutreachRoutes from "./routes/adminOutreach.js";
 import waitlistRoutes from "./routes/waitlist.js";
 import adminWaitlistRoutes from "./routes/adminWaitlist.js";
+import adminDmRoutes from "./routes/adminDms.js";
 import activityRoutes from "./routes/activity.js";
 import { REPORT_HOURS, CURE_HOURS } from "./services/claims.js";
 
@@ -79,6 +80,7 @@ app.use("/api/trades", tradeRoutes);
 app.use("/api/wallet", walletRoutes);
 app.use("/api/admin/outreach", adminOutreachRoutes);
 app.use("/api/admin/waitlist", adminWaitlistRoutes);
+app.use("/api/admin/dms", adminDmRoutes);
 app.use("/api/waitlist", waitlistRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/admin", adminPanelRoutes);

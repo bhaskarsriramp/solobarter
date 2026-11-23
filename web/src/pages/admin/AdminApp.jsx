@@ -1,6 +1,6 @@
 import React, { useEffect } from "react";
 import { NavLink, Navigate, Route, Routes } from "react-router-dom";
-import { Activity as ActivityIcon, BarChart3, ClipboardCheck, CreditCard, Flag, Globe, Mail, Rocket, Send, Ticket, ListOrdered, Users as UsersIcon } from "lucide-react";
+import { Activity as ActivityIcon, BarChart3, ClipboardCheck, CreditCard, Flag, Globe, Mail, Rocket, Send, Ticket, ListOrdered, MessageCircle, Users as UsersIcon } from "lucide-react";
 import Overview from "./Overview";
 import Users from "./Users";
 import UserDetail from "./UserDetail";
@@ -8,6 +8,7 @@ import { Payments, Scans, Emails, Activity } from "./Lists";
 import Reports from "./Reports";
 import Outreach from "./Outreach";
 import Waitlist from "./Waitlist";
+import PersonalDm from "./PersonalDm";
 import { SeatCodes, StartupsTab, ClaimsTab } from "../Admin";
 
 /**
@@ -27,6 +28,7 @@ const NAV = [
   { to: "/admin/emails", label: "Emails", icon: Mail },
   { to: "/admin/waitlist", label: "Waitlist", icon: ListOrdered },
   { to: "/admin/outreach", label: "Outreach", icon: Send },
+  { to: "/admin/dms", label: "Personal DM", icon: MessageCircle },
 ];
 
 const linkCls = ({ isActive }) =>
@@ -71,6 +73,7 @@ export default function AdminApp() {
             <Route path="emails" element={<Emails />} />
             <Route path="outreach" element={<Outreach />} />
             <Route path="waitlist" element={<Waitlist />} />
+            <Route path="dms" element={<PersonalDm />} />
             <Route path="*" element={<Navigate to="/admin" replace />} />
           </Routes>
         </main>
