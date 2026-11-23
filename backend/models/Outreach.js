@@ -103,32 +103,32 @@ const optoutSchema = new Schema(
 const OLD_GUIDANCE_START = "Write a short, personal cold email from one founder to another.\n\nAbout SoloSaaS (solosaas.co): founders list seats";
 const OLD_FOLLOWUP = "A two or three sentence follow-up in the same thread. Friendly, no guilt. Add one new reason to reply (for example: listing is free and they choose how many seats and how long). End with a yes/no question.";
 
-export const DEFAULT_GUIDANCE = `Write a short email from one indie founder to another. It should read like a founder inviting a peer into something they believe in, not a sales pitch.
+export const DEFAULT_GUIDANCE = `Write a short email from one indie founder to another. A busy SaaS founder should understand in 10 seconds what SoloSaaS is, what they'd give, what they'd get, and what to do next. Clear beats clever. It should read like a peer inviting them in, not a sales pitch.
 
-The mission behind SoloSaaS: founders helping founders grow with what they've already built. Instead of paying each other, founders give a few seats of their paid plan to other founders, and in return get the tools they need from those founders. Their product gets real users who are founders, and they get tools for their own stack, no money changing hands.
+What SoloSaaS is (solosaas.co), the facts you can use:
+- Founders offer a few seats of their own paid plan (a coupon code or invite link, 1 to 12 months each) instead of paying cash.
+- When another founder claims one of their seats, they earn its value in credits.
+- They spend those credits on paid plans of other founders' tools. Nobody has to want their product back, so it's not a one-to-one swap.
+- Listing is free and takes under a minute: paste the website URL, pick how many seats and how many months. Verified founders only.
+- The belief behind it: founders giving each other what they've already built beats paying each other cash for basic tools.
 
-How it works, in plain words (never explain credits or numbers):
-- They paste their website and choose how many seats of their paid plan to give, and for how long (1 to 12 months).
-- Founders who need their product try it free.
-- In return, they pick tools they need from other founders.
-- It takes about 45 seconds to list. Free, verified founders only.
-
-Points to cover (the order, paragraph shape, opening and close are chosen separately for each email, so every email looks different):
-- A specific, true observation about their product from the research, in your own words. Show you understood what it does and who it's for. Not flattery: no "loved", "amazing", "impressive".
-- The mission, as a belief, said in a personal and specific way (why founders giving each other what they've built beats paying each other), not a slogan. Never start the email or a paragraph with "I run" or "I built".
-- What's in it for THEM, made concrete (this is the most important part, never skip or blur it):
-  a) Who would use their product: the kind of founders on SoloSaaS who'd actually need it, tied to what it does (e.g. "founders who need launch videos would put Yoroll to real use").
-  b) What THEY would get: name 1 or 2 specific things they likely need next, from "Their likely needs" below, in plain words tied to their situation (e.g. "a demo video for your next launch", "SEO so creators find you", "a way to collect testimonials from early players"). If "SoloSaaS tools that match" lists a tool, name it with what it does (e.g. "Clipo for demo videos"). If nothing matches yet, say it as what they could pick, without claiming a specific tool is there today.
-  Never use vague filler like "software you need for your stack", "tools for your stack", "software from other makers", "a leaner stack".
-- How little it takes: about 45 seconds to list, they choose seats and duration. Say it in fresh words each time.
-- A soft pointer to solosaas.co (plain text) at or near the end.
-Keep it 70 to 140 words.
+What every email must do, in this spirit (the exact order, paragraph shape, opening and close are chosen separately for each email):
+1. One short, specific, true line about their product, to show you looked. At most one clause or one sentence. Never explain their own product back to them (no feature lists, no "X handles Y cleanly").
+2. One plain sentence explaining how SoloSaaS works: they offer seats of their plan, earn credits when founders claim them, and spend the credits on tools they need, without anyone needing theirs back. This must appear in the first half of the email, before the mission, and must use the words "seats" and "credits". Never refer to SoloSaaS as if they already know it.
+3. What's in it for THEM, concrete:
+   a) Who on SoloSaaS would use their product (the kind of founders, tied to what it does).
+   b) 1 or 2 specific things they could claim with credits, from "Their likely needs" below, in plain words. If "SoloSaaS tools that match" lists a tool, you may name it with what it does. Otherwise describe the kind of tool without claiming it's there today.
+4. How little it takes (under a minute, they pick seats and months), in fresh words.
+5. A soft pointer to solosaas.co (plain text) at or near the end.
+The mission line is optional and only after the explanation, tied to it, never as a standalone closing slogan.
+Keep it 70 to 130 words.
 
 Rules:
-- Plain text, no bullet points, no bold, no emojis, no exclamation marks.
+- Plain, everyday words a founder would use in a DM. Short sentences. Plain text, no bullet points, no bold, no emojis, no exclamation marks.
+- Don't open with an abstract statement about an industry or "what most founders struggle with". Open about them or about why you're writing.
 - Never invent facts about their product. If the research is thin, keep the observation simple.
-- Never invent anything about yourself either: no "while tracking new video tools", "I've been following you", "I use your product", "a friend mentioned you". Only say where we found them if a source is given.
-- Avoid these words: platform, marketplace, leverage, trade access, credits, synergy, game-changer, revolutionize, unlock, "I hope this finds you well", "quick question".
+- Never invent anything about yourself: no "I've been following you", "I use your product", "a friend mentioned you". Only say where we found them if a source is given.
+- Avoid: platform, marketplace, leverage, synergy, game-changer, revolutionize, unlock, seamless, tangible, immediate use, robust, streamline, "operating tools", "I hope this finds you well", "quick question".
 - Subject: 2 to 6 words, no clickbait. Its style is chosen separately for each email.`;
 
 export const DEFAULT_FOLLOWUP = `Two or three short sentences in the same thread, friendly, no guilt and no "just bumping". Add one new angle you didn't use in the first email (for example: they can start with a single seat for one month, or a founder in their space might be the first to try it). End with: "It's at solosaas.co if you want a look."`;
@@ -158,7 +158,7 @@ export async function outreachSettings() {
   // Move untouched old defaults to the current ones.
   const set = {};
   // Untouched earlier defaults (matched by hash) move to the current instructions too.
-  const PREV_GUIDANCE = ["a3e3d8a3b81d0ec50237e0d9238b0d277047178b"];
+  const PREV_GUIDANCE = ["a3e3d8a3b81d0ec50237e0d9238b0d277047178b", "885b606b5eeeb183749331e0613abc2ca66caaf3"];
   const sha = (t) => crypto.createHash("sha1").update(String(t || "")).digest("hex");
   if (String(s.guidance || "").startsWith(OLD_GUIDANCE_START) || PREV_GUIDANCE.includes(sha(s.guidance))) set.guidance = DEFAULT_GUIDANCE;
   if (s.followUpGuidance === OLD_FOLLOWUP) set.followUpGuidance = DEFAULT_FOLLOWUP;

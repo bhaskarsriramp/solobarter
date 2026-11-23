@@ -214,6 +214,12 @@ function matchTools(r, tools) {
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
+/** Does the email say the core mechanic: seats offered, credits earned? */
+export function explainsHowItWorks(body) {
+  const t = String(body || "").toLowerCase();
+  return /\bseats?\b/.test(t) && /\bcredits?\b/.test(t);
+}
+
 /** First name from the email address when it looks like one (anna@x.io → Anna), else "". */
 export function firstNameOf(email) {
   const local = String(email || "").split("@")[0];
@@ -277,16 +283,19 @@ export function emailShape() {
     const i = Math.floor(Math.random() * sizes.length);
     if (sizes[i] < 3) sizes[i]++;
   }
-  const middle = shuffle(["the observation about their product", "the mission", "why it's relevant to them", "how little it takes"]);
+  // "How SoloSaaS works" always comes early (right after the observation, or first); the rest varies.
+  const tail = shuffle(["why it's relevant to them", "how little it takes"]);
+  if (Math.random() < 0.5) tail.splice(Math.floor(Math.random() * (tail.length + 1)), 0, "the mission (short, tied to how it works)");
+  const head = Math.random() < 0.75 ? ["the observation about their product", "how SoloSaaS works (seats → credits → tools)"] : ["how SoloSaaS works (seats → credits → tools)", "the observation about their product"];
+  const middle = [...head, ...tail];
   return {
     sizes,
     order: middle,
     opening: pick([
       "open with a short, plain observation about what their product does",
       "open with a question about their product or their users",
-      "open with the mission in one short line, then connect it to them",
       "open with a specific detail (a feature, a plan, or who it's for) and why it caught your eye",
-      "open with one sentence on what founders like them usually struggle with, tied to their product",
+      "open with what they could get on SoloSaaS, in one plain sentence about them",
       "open with the reason you're writing, in one direct sentence",
     ]),
     close: pick([
@@ -388,6 +397,15 @@ export async function draftLead(lead, mailboxName = "") {
   let out;
   try {
     out = await askJSON(draftPrompt(lead, settings, mailboxName, tools, campaign?.source || "", recent), "outreach-draft");
+    // A draft that never explains how it works (seats in, credits out) confuses people. Ask once more.
+    if (out?.body && !explainsHowItWorks(out.body)) {
+      const again = await askJSON(
+        draftPrompt(lead, settings, mailboxName, tools, campaign?.source || "", recent) +
+          '\n\nIMPORTANT: your previous draft never explained how SoloSaaS works. Include one plain sentence in the first half saying they offer seats of their plan, earn credits when founders claim them, and spend the credits on tools they need.',
+        "outreach-draft"
+      );
+      if (again?.body && explainsHowItWorks(again.body)) out = again;
+    }
   } finally {
     greeting.release();
   }
