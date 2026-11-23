@@ -14,7 +14,7 @@ export const SUPPORT_EMAIL = "hi@solosaas.co";
 export const ADDRESS_LINES = ["Hyderabad, Telangana, India"];
 
 /** One date for the whole set, so the pages cannot disagree about their age. */
-export const LAST_UPDATED = "21 November 2026";
+export const LAST_UPDATED = "23 November 2026";
 
 export const FOUNDER = {
   name: "Sreeram Bhaskar",

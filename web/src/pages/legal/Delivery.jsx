@@ -27,6 +27,7 @@ export default function Delivery() {
             ["A seat you claim", "Instantly. The code appears on the claim page the moment you claim, with where to redeem it if the founder added one."],
             ["Credits you earn", `When the founder who claimed your seat confirms it works, or automatically after ${r.reportHours} hours if they report no problem.`],
             ["Seats you offer", "Live once reviewed, usually within a day. We email you when they are approved."],
+            ["Lifetime deal", "Instantly. Lifetime switches on the moment your payment is confirmed, and the invoice is emailed to you."],
             ["A replacement code", `If you report a code, the founder has ${r.cureHours} hours to send a new one; it appears on the same claim page and we email you.`],
           ]}
         />

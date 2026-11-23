@@ -45,6 +45,7 @@ Credits only move between founders, so every wallet together always adds up to $
 - First claim: free.
 - After that: a 10% fee per claim, or a one-time Lifetime deal that removes claim fees.
 - Credits can't be bought for cash or cashed out.
+- Refunds: the Lifetime deal and claim fees are not refundable once confirmed (Lifetime works the moment it's paid). If a claimed code never works, the fee returns to the buyer's SoloSaaS balance. Duplicate or failed payments are refunded in full. Details: https://solosaas.co/refunds
 
 ## FAQ
 

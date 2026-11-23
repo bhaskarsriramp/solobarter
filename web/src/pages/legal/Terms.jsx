@@ -119,8 +119,9 @@ export default function Terms() {
       <Section n="7" title="Fees">
         <P>
           {BRAND} does not charge for offering seats, and {r.feesEnabled ? "any fee for claiming is shown before you confirm a claim." : "claiming is currently free."}{" "}
-          If we introduce fees or paid plans, we will show the price before you pay anything and update these terms beforehand. Nothing is ever
-          charged without you confirming it first.
+          You can also buy the one-time Lifetime deal. Payments are made through Razorpay, nothing renews, and nothing is ever charged without you
+          confirming it first. The Lifetime deal and claim fees are not refundable except as set out in{" "}
+          <A to="/refunds">Cancellation & Refunds</A>. If we change fees or add paid plans, we will update these terms beforehand.
         </P>
       </Section>
 
@@ -160,7 +161,7 @@ export default function Terms() {
       <Section n="11" title="Liability">
         <P>
           {BRAND} is provided "as is". To the extent Indian law allows, {ORG} is not liable for products offered or claimed through {BRAND}, for lost
-          profits or data, or for indirect losses. Since {BRAND} currently charges nothing, our total liability for any claim is limited to INR 5,000,
+          profits or data, or for indirect losses. Our total liability for any claim is limited to INR 5,000,
           or the amount you paid us in the twelve months before the claim if that is higher.
         </P>
       </Section>
