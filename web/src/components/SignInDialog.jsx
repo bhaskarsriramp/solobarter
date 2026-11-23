@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Loader2, Mail, X } from "lucide-react";
 import { LogoMark } from "./Logo";
+import { useWaitlist } from "./waitlist";
 
 export default function SignInDialog({ open, onClose, onSuccess }) {
+  const waitlistOn = !!useWaitlist().on;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -150,7 +152,7 @@ export default function SignInDialog({ open, onClose, onSuccess }) {
         <p className="mt-5 text-xs text-neutral-500">
           New here?{" "}
           <a href="/#start" onClick={onClose} className="text-neutral-950 underline underline-offset-2">
-            Paste your website to join
+            {waitlistOn ? "Join the waitlist with your work email" : "Paste your website to join"}
           </a>
         </p>
       </div>

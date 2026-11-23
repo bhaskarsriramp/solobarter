@@ -99,7 +99,7 @@ function OtpDialog({ email, onClose, onVerified, onResend }) {
           onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
           disabled={busy}
           aria-label="6-digit code"
-          className="mt-7 w-full h-16 rounded-2xl border border-neutral-300 bg-white text-center text-[30px] tracking-[0.5em] pl-[0.5em] font-mono-geist font-semibold placeholder-neutral-300 focus:outline-none focus:border-neutral-950"
+          className="keep-size mt-7 w-full h-16 rounded-2xl border border-neutral-300 bg-white text-center text-[30px] tracking-[0.5em] pl-[0.5em] font-mono-geist font-semibold placeholder-neutral-300 focus:outline-none focus:border-neutral-950"
         />
         {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
         {note && <p className="mt-3 text-sm text-emerald-700">{note}</p>}

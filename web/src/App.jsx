@@ -104,7 +104,9 @@ export default function App() {
   // Signed-in founders skip the landing page; signed-out visitors can't open app pages.
   // Until /api/auth/me answers we render nothing, so neither page flashes first.
   const publicOnly = (el) => (!authChecked ? null : user ? <Navigate to="/explore" replace /> : el);
-  const signedIn = (el) => (!authChecked ? <PageSkeleton /> : user ? el : <Navigate to="/" replace />);
+  // Signed out on a private page (e.g. /admin): open the sign-in box, then come back here.
+  const signedIn = (el) =>
+    !authChecked ? <PageSkeleton /> : user ? el : <Navigate to={`/?signin&next=${encodeURIComponent(location.pathname + location.search)}`} replace />;
 
   // Landing page and the public policy pages carry the footer.
   const showFooter = location.pathname === "/" || LEGAL_LINKS.some((l) => l.to === location.pathname);

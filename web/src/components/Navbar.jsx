@@ -379,7 +379,9 @@ export default function Navbar({ user, startup, pool, onLogout, onLoginSuccess, 
         onSuccess={(u, s, b) => {
           setSignInOpen(false);
           onLoginSuccess?.(u, s, b);
-          navigate("/explore");
+          // Back to the page that asked for sign-in (e.g. /admin), else Explore.
+          const next = new URLSearchParams(window.location.search).get("next") || "";
+          navigate(next.startsWith("/") && !next.startsWith("//") ? next : "/explore");
         }}
       />
     </>

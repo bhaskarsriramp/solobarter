@@ -27,15 +27,6 @@
     scroll-behavior: smooth;
   }
 
-  /* iOS Safari zooms into any field whose text is under 16px. On phones every field
-     is 16px, so tapping a field never zooms the page (pinch-zoom still works). */
-  @media (max-width: 767px) {
-    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
-    select,
-    textarea {
-      font-size: 16px !important;
-    }
-  }
 }
 
 /* Dialogs: on phones they rise from the bottom as a sheet; on wider screens they fade in centred. */
@@ -161,3 +152,16 @@ details.faq[open] .faq-icon {
 
 /* Safari/iOS draws its own caps-lock arrow inside password fields; we don't want it. */
 input::-webkit-caps-lock-indicator { display: none !important; content: none; visibility: hidden; }
+
+/*
+ * iOS Safari zooms the page into any field whose text is smaller than 16px and doesn't zoom
+ * back out. On phones and touch screens every input, select and textarea is at least 16px; fields that
+ * are already bigger (like the 6-digit code box) carry .keep-size so they stay as designed.
+ */
+@media (max-width: 767px), (hover: none) and (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(.keep-size),
+  select:not(.keep-size),
+  textarea:not(.keep-size) {
+    font-size: 16px !important;
+  }
+}
