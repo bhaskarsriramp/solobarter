@@ -24,6 +24,7 @@ import { recordLedgerTxn } from "../services/fees.js";
 import { LIFETIME, inrOf, isLifetime, lifetimeStock } from "../services/billing.js";
 import { detectCountry, currencyFor } from "../services/geo.js";
 import { limit, HOUR } from "../services/rateLimit.js";
+import { sendLifetimeInvoice } from "../services/invoiceEmail.js";
 
 const router = express.Router();
 
@@ -168,6 +169,21 @@ router.post("/verify", async (req, res) => {
       await Startup.updateOne({ _id: me._id }, { $set: { lifetimeAt: new Date(), lifetimePaymentId: paymentId } });
       const number = await Payment.countDocuments({ kind: "lifetime", status: "success", paidAt: { $lte: pay.paidAt } });
       console.log(`[billing] Lifetime #${number} startup=${me._id} ${me.name} ${paid}`);
+      // The invoice, once: only the call that flipped the payment to "success" gets here.
+      // Not awaited, so a slow mail server never delays the buyer's confirmation.
+      sendLifetimeInvoice({
+        number,
+        total: LIFETIME.total,
+        monthlyClaims: LIFETIME.monthlyClaims,
+        startupName: me.name,
+        email: req.user.email,
+        country: pay.country,
+        amount: pay.amount,
+        currency: pay.currency,
+        paymentId,
+        orderId,
+        paidAt: pay.paidAt,
+      });
       return res.json({ ok: true, kind: "lifetime", number });
     }
 
