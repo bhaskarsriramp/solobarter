@@ -23,17 +23,17 @@ export default function WaitlistThanks({ open, position, email, domain, liveAt, 
       aria-modal="true"
       aria-labelledby="wl-thanks-title"
     >
-      <div className="relative w-full max-w-md rounded-2xl bg-white border border-neutral-200 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.45)] p-7 sm:p-8 text-center">
-        <button onClick={onClose} className="absolute top-3 right-3 p-2 rounded-lg text-neutral-400 hover:text-neutral-950 hover:bg-neutral-100" aria-label="Close">
+      <div className="relative w-full max-w-[540px] rounded-3xl bg-white border border-neutral-200 shadow-[0_40px_100px_-30px_rgba(0,0,0,0.5)] px-6 py-9 sm:px-10 sm:py-11 text-center">
+        <button onClick={onClose} className="absolute top-4 right-4 p-2 rounded-lg text-neutral-400 hover:text-neutral-950 hover:bg-neutral-100" aria-label="Close">
           <X className="w-5 h-5" />
         </button>
         <div className="text-[13px] font-medium text-emerald-700">You're on the waitlist</div>
-        <h2 id="wl-thanks-title" className="mt-2 text-2xl font-semibold tracking-[-0.02em]">Thanks for joining</h2>
-        <div className="mt-5 inline-flex items-baseline gap-1.5 px-5 py-3 rounded-2xl bg-neutral-50 border border-neutral-200">
+        <h2 id="wl-thanks-title" className="mt-2 text-[28px] sm:text-[32px] font-semibold tracking-[-0.025em]">Thanks for joining</h2>
+        <div className="mt-6 inline-flex items-baseline gap-2 px-7 py-4 rounded-2xl bg-neutral-50 border border-neutral-200">
           <span className="text-sm text-neutral-500">Your spot</span>
-          <span className="text-4xl font-semibold tracking-[-0.03em] text-neutral-950">#{position}</span>
+          <span className="text-5xl font-semibold tracking-[-0.03em] text-neutral-950">#{position}</span>
         </div>
-        <p className="mt-5 text-[15px] leading-relaxed text-neutral-600">
+        <p className="mt-6 text-base leading-relaxed text-neutral-600 max-w-[42ch] mx-auto">
           SoloSaaS goes live <b className="font-semibold text-neutral-950">{liveInText(liveAt)}</b>. We'll email you at{" "}
           <span className="font-medium text-neutral-950 [overflow-wrap:anywhere]">{email}</span> the moment it opens, with every startup that joined with you.
         </p>
@@ -42,7 +42,7 @@ export default function WaitlistThanks({ open, position, email, domain, liveAt, 
             We couldn't read {domain} automatically, so we'll check it by hand before launch. Your spot is saved.
           </p>
         )}
-        <p className="mt-6 text-xs text-neutral-400">{failed ? "Click anywhere to close." : "Close this to see what we read from your website."}</p>
+        <p className="mt-7 text-[13px] text-neutral-400">{failed ? "Click anywhere to close." : "Close this to see what we read from your website."}</p>
       </div>
     </div>
   );

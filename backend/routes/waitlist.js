@@ -27,6 +27,7 @@ import { scanForWaitlist } from "./onboard.js";
 
 const router = express.Router();
 
+const WORK_EMAIL = "Use your work email of your startup.";
 const TEASER_MIN = 5; // categories show once this many founders have joined
 const hashCode = (email, code) => crypto.createHash("sha256").update(`${email}:${code}`).digest("hex");
 const counted = { status: { $in: ["reading", "joined"] } };
@@ -74,11 +75,9 @@ router.get("/public", limit({ name: "wl-public", max: 300, windowMs: HOUR }), as
 /** Every check on a work email and its website. Returns { email, domain } or { status, error }. */
 async function checkEmail(raw) {
   const email = tidyEmail(raw);
-  if (!email) return { status: 400, error: "Enter a valid email address." };
+  if (!email) return { status: 400, error: WORK_EMAIL };
   const domain = email.split("@")[1];
-  if (FREE_EMAIL_PROVIDERS.has(domain)) return { status: 400, error: "Use your work email at your startup's domain, not Gmail, Yahoo or Outlook. It's how we know you run it." };
-  if (isDisposableDomain(domain)) return { status: 400, error: "Temporary email addresses can't join. Use your work email at your startup's domain." };
-  if (!isPublicHostname(domain)) return { status: 400, error: "Use your work email at your startup's domain." };
+  if (FREE_EMAIL_PROVIDERS.has(domain) || isDisposableDomain(domain) || !isPublicHostname(domain)) return { status: 400, error: WORK_EMAIL };
   if ((await Ban.exists({ kind: "email", value: email })) || (await Ban.exists({ kind: "domain", value: domain }))) {
     return { status: 403, error: "This email can't be used on SoloSaaS." };
   }
@@ -86,6 +85,43 @@ async function checkEmail(raw) {
   if (mx === false) return { status: 400, error: `${domain} can't receive email. Check the address for typos.` };
   return { email, domain };
 }
+
+// The website check is our own request (no TinyFish), but don't repeat it on every keystroke.
+const liveCache = new Map(); // domain -> { at, ok, message }
+async function siteIsLive(domain) {
+  const hit = liveCache.get(domain);
+  if (hit && Date.now() - hit.at < 10 * MIN) return hit;
+  if (await WaitlistEntry.exists({ domain, status: { $in: ["reading", "joined"] } })) return { ok: true };
+  const live = await checkLive(domain);
+  const r = { at: Date.now(), ok: live.ok || !!live.unsure, message: live.message || "" };
+  liveCache.set(domain, r);
+  if (liveCache.size > 5000) liveCache.clear();
+  return r;
+}
+
+/** Everything that must be true before a code is sent. Returns { email, domain } or { status, error, code }. */
+async function fullCheck(raw) {
+  const c = await checkEmail(raw);
+  if (c.error) return c;
+  const { email, domain } = c;
+  if (await User.exists({ email })) return { status: 409, error: "You already have a SoloSaaS account. Sign in instead.", code: "has_account" };
+  if (await Startup.exists({ domain, ownerId: { $ne: null } })) return { status: 409, error: `${domain} is already on SoloSaaS.`, code: "has_account" };
+  const live = await siteIsLive(domain);
+  if (!live.ok) return { status: 400, error: `We checked ${domain}: ${live.message}` };
+  return { email, domain };
+}
+
+/** POST /api/waitlist/check { email } → { ok } or { error }: lets the page enable the button once the email is good. */
+router.post("/check", limit({ name: "wl-check-ip", max: 120, windowMs: 15 * MIN, message: "Too many checks." }), async (req, res) => {
+  try {
+    const c = await fullCheck(req.body?.email);
+    if (c.error) return res.status(c.status).json({ error: c.error, code: c.code });
+    return res.json({ ok: true, email: c.email, domain: c.domain });
+  } catch (err) {
+    console.error("[waitlist] check:", err.message);
+    return res.status(500).json({ error: "Something went wrong. Please try again." });
+  }
+});
 
 router.post(
   "/start",
@@ -95,14 +131,9 @@ router.post(
       const s = await waitlistSettings();
       if (!s.on) return res.status(409).json({ error: "The waitlist is closed. SoloSaaS is open: sign up from the home page." });
 
-      const c = await checkEmail(req.body?.email);
-      if (c.error) return res.status(c.status).json({ error: c.error });
+      const c = await fullCheck(req.body?.email);
+      if (c.error) return res.status(c.status).json({ error: c.error, code: c.code });
       const { email, domain } = c;
-
-      // Already on the list (this email, or a teammate at the same startup): no new code needed to know that,
-      // but they still verify, so we never reveal someone's position without the inbox.
-      if (await User.exists({ email })) return res.status(409).json({ error: "You already have a SoloSaaS account. Sign in instead.", code: "has_account" });
-      if (await Startup.exists({ domain, ownerId: { $ne: null } })) return res.status(409).json({ error: `${domain} is already on SoloSaaS.`, code: "has_account" });
 
       // Codes, counted in the database: 3 an hour per address, 20 a day per network.
       const now = Date.now();
@@ -112,13 +143,6 @@ router.post(
       ]);
       if (toEmail >= 3) return res.status(429).json({ error: "We've sent a few codes already. Check your inbox and spam, or try again in an hour.", code: "rate_limited" });
       if (fromIp >= 20) return res.status(429).json({ error: "Too many codes requested. Please try again tomorrow.", code: "rate_limited" });
-
-      // The website must be a live, real page before anything else (free: our own request, no TinyFish).
-      const onList = await WaitlistEntry.exists({ domain, status: { $in: ["reading", "joined"] } });
-      if (!onList) {
-        const live = await checkLive(domain);
-        if (!live.ok && !live.unsure) return res.status(400).json({ error: `We checked ${domain}: ${live.message}` });
-      }
 
       const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, "0");
       await WaitlistOtp.create({ email, codeHash: hashCode(email, code), expiresAt: new Date(now + 10 * MIN), ip: req.ip || "" });

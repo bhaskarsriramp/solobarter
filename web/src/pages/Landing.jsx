@@ -7,7 +7,8 @@ import { ArrowRight, Check, Loader2, Plus } from "lucide-react";
 import { HeroVisual, HowItWorks, SeeInAction, BenefitsSection, CreditsSection, TrustSection, ProductPreview } from "./landingSections";
 import ClaimedDialog from "../components/ClaimedDialog";
 import WaitlistThanks from "../components/WaitlistThanks";
-import { refreshWaitlist, useWaitlist } from "../components/waitlist";
+import { liveInText, refreshWaitlist, useWaitlist } from "../components/waitlist";
+import WaitlistJoin, { ReadingDialog } from "../components/WaitlistJoin";
 
 /* ───────────────────────── helpers ───────────────────────── */
 
@@ -159,159 +160,6 @@ function ReadyCard({ result, onOpen }) {
   );
 }
 
-/* ───────────────────────── waitlist ───────────────────────── */
-
-/**
- * Waitlist sign-up: work email → 6-digit code. Once the code checks out the server starts reading
- * the website, and onJoined gets the founder's entry (position, reading status, card).
- */
-function WaitlistForm({ onJoined, disabled }) {
-  const [step, setStep] = useState("email"); // email | code
-  const [email, setEmail] = useState("");
-  const [code, setCode] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [errorCode, setErrorCode] = useState("");
-  const [note, setNote] = useState("");
-  const codeRef = useRef(null);
-
-  const send = async (resend = false) => {
-    if (!email.trim() || busy) return;
-    setBusy(true);
-    setError("");
-    setErrorCode("");
-    setNote("");
-    try {
-      const res = await fetch("/api/waitlist/start", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim() }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setErrorCode(data.code || "");
-        throw new Error(data.error || "Something went wrong. Please try again.");
-      }
-      setEmail(data.email || email.trim());
-      setStep("code");
-      setCode("");
-      setNote(resend ? "New code sent." : "");
-      setTimeout(() => codeRef.current?.focus(), 50);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const verify = async (e) => {
-    e?.preventDefault();
-    const c = code.replace(/\D/g, "");
-    if (c.length !== 6 || busy) return;
-    setBusy(true);
-    setError("");
-    try {
-      const res = await fetch("/api/waitlist/verify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, code: c }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "That code didn't work. Try again.");
-      onJoined(data);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const shell = "flex flex-col sm:flex-row gap-2 p-1.5 rounded-[14px] border border-neutral-300 bg-white focus-within:border-neutral-950 transition shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_32px_-18px_rgba(0,0,0,0.18)]";
-  const btn = "h-[46px] px-[18px] rounded-[10px] bg-brand-600 text-white text-[15px] font-medium hover:bg-brand-700 transition disabled:opacity-60 inline-flex items-center justify-center gap-2 shrink-0";
-
-  return (
-    <div id="start" className="scroll-mt-28" style={{ marginTop: 32, maxWidth: 520 }}>
-      {step === "email" ? (
-        <form onSubmit={(e) => { e.preventDefault(); send(false); }} className={shell}>
-          <input
-            id="start-url"
-            type="email"
-            autoComplete="email"
-            placeholder="you@yourstartup.com"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            disabled={busy || disabled}
-            aria-label="Your work email"
-            className="flex-1 min-w-0 h-11 px-3 bg-transparent text-[15px] placeholder-neutral-400 focus:outline-none"
-          />
-          <button type="submit" disabled={busy || disabled} className={btn}>
-            {busy ? <><Loader2 className="w-4 h-4 animate-spin" /> Checking</> : <>Join the waitlist <ArrowRight className="w-4 h-4" /></>}
-          </button>
-        </form>
-      ) : (
-        <form onSubmit={verify}>
-          <p className="mb-3 text-sm text-neutral-600">
-            We sent a 6-digit code to <b className="font-medium text-neutral-950 break-all">{email}</b>.
-          </p>
-          <div className={shell}>
-            <input
-              ref={codeRef}
-              id="start-url"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              maxLength={6}
-              placeholder="000000"
-              value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-              disabled={busy || disabled}
-              aria-label="6-digit code"
-              className="flex-1 min-w-0 h-11 px-3 bg-transparent text-[20px] tracking-[0.4em] font-mono-geist placeholder-neutral-300 focus:outline-none"
-            />
-            <button type="submit" disabled={busy || disabled || code.length !== 6} className={btn}>
-              {busy ? <><Loader2 className="w-4 h-4 animate-spin" /> Checking</> : <>Verify <ArrowRight className="w-4 h-4" /></>}
-            </button>
-          </div>
-          <div className="mt-3 flex flex-wrap gap-4 text-sm">
-            <button type="button" onClick={() => { setStep("email"); setError(""); setNote(""); }} className="text-neutral-500 hover:text-neutral-950 underline underline-offset-2">
-              Change email
-            </button>
-            <button type="button" onClick={() => send(true)} disabled={busy} className="text-neutral-500 hover:text-neutral-950 underline underline-offset-2">
-              Resend code
-            </button>
-            {note && <span className="text-emerald-700">{note}</span>}
-          </div>
-        </form>
-      )}
-      {error && (
-        <p className="mt-3 text-sm text-red-600">
-          {error}{" "}
-          {errorCode === "has_account" && (
-            <button type="button" onClick={() => window.dispatchEvent(new Event("open-signin"))} className="underline underline-offset-2 font-medium">
-              Sign in
-            </button>
-          )}
-        </p>
-      )}
-    </div>
-  );
-}
-
-function WaitlistTeaser({ waitlist }) {
-  if (!waitlist.categories?.length) return null;
-  return (
-    <div className="mt-6" style={{ maxWidth: 520 }}>
-      <div className="text-[13px] text-neutral-500">
-        <b className="font-semibold text-neutral-950">{waitlist.count} startups</b> have joined so far, offering
-      </div>
-      <div className="mt-2 flex flex-wrap gap-1.5">
-        {waitlist.categories.map((c) => (
-          <span key={c} className="px-2.5 py-1 rounded-md border border-neutral-200 bg-white text-xs font-medium text-neutral-700">{c}</span>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 /* ───────────────────────── page ───────────────────────── */
 
 const FAQS = [
@@ -383,8 +231,7 @@ export default function Landing() {
     setEntry(data);
     refreshWaitlist();
     if (data.status === "joined" || data.status === "failed") return showResult(data);
-    // Reading the website: show the steps, then the card and the thank-you.
-    if (window.innerWidth < 1024) setTimeout(() => visualRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+    // Reading the website: a dialog shows the steps, then the card and the thank-you.
     clearInterval(pollRef.current);
     pollRef.current = setInterval(async () => {
       try {
@@ -534,16 +381,19 @@ export default function Landing() {
 
             {waitlistOn && (
               <>
-                <WaitlistForm onJoined={onJoined} disabled={!!entry && entry.status === "reading"} />
+                <WaitlistJoin onJoined={onJoined} />
                 <div style={{ marginTop: 18, display: "flex", flexWrap: "wrap", gap: 18, fontSize: 13, color: "#525252" }}>
-                  {["Work email only", "Free to list", "Verified founders only"].map((t) => (
-                    <span key={t} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                  {[
+                    ["Work email only", "hidden sm:inline-flex"],
+                    ["Verified founders only", "inline-flex"],
+                    ["Free to list for life", "inline-flex"],
+                  ].map(([t, cls]) => (
+                    <span key={t} className={`${cls} items-center gap-1.5`}>
                       <Check className="w-[15px] h-[15px] text-emerald-700" strokeWidth={2.4} aria-hidden="true" />
                       {t}
                     </span>
                   ))}
                 </div>
-                <WaitlistTeaser waitlist={waitlist} />
               </>
             )}
 
@@ -593,9 +443,7 @@ export default function Landing() {
           </div>
 
           <div ref={visualRef} className="scroll-mt-24">
-            {waitlistOn && entry?.status === "reading" ? (
-              <ScanProgress domain={entry.domain} steps={entry.steps?.length ? entry.steps : ["Checking your website is live"]} />
-            ) : scanResult ? (
+            {scanResult ? (
               <ReadyCard result={scanResult} onOpen={() => setProfileOpen(true)} />
             ) : scanning ? (
               <ScanProgress domain={domainOf(url)} steps={scanSteps} />
@@ -666,10 +514,11 @@ export default function Landing() {
           profile={entry.profile}
           readOnly
           badge={`#${entry.position} on the waitlist`}
-          footnote={`This is how ${entry.profile?.name || entry.domain} will look to other founders on launch day.`}
+          footnote={`SoloSaaS will be live for public ${liveInText(waitlist.liveAt)}. Great day ahead.`}
           onClose={thanksOpen ? () => setThanksOpen(false) : leaveWaitlistView}
         />
       )}
+      {entry?.status === "reading" && <ReadingDialog domain={entry.domain} steps={entry.steps} />}
       {entry && (
         <WaitlistThanks
           open={thanksOpen}

@@ -89,7 +89,7 @@ export default function Waitlist() {
           <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${pct}%` }} />
         </div>
         <p className="mt-2 text-xs text-neutral-500">
-          {reached ? "Goal reached. Launch when you're ready: emails go out one every ~1.5 seconds." : `${s.goal - founders} more startups to go.`} The category teaser shows on the home page from 5 startups.
+          {reached ? "Goal reached. Launch when you're ready: emails go out one every ~1.5 seconds." : `${s.goal - founders} more startups to go.`}
         </p>
       </Card>
 
