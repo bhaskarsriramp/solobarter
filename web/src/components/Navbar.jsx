@@ -4,6 +4,7 @@ import { LayoutGrid, Ticket, Layers, Coins, Shield, ShieldCheck, LogOut, CheckCi
 import Logo from "./Logo";
 import { Sk } from "./Skeleton";
 import SignInDialog from "./SignInDialog";
+import { useWaitlist } from "./waitlist";
 import { StartupLogo } from "./trade";
 import { creditText } from "./pool";
 
@@ -101,6 +102,14 @@ export default function Navbar({ user, startup, pool, onLogout, onLoginSuccess, 
   const location = useLocation();
   const [signInOpen, setSignInOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  // Waitlist mode: no Sign in button for visitors; "Join the waitlist" instead of "Get started".
+  // Admins and existing founders sign in at solosaas.co/?signin.
+  const waitlist = useWaitlist();
+  const waitlistOn = !!waitlist.on;
+  const ctaLabel = waitlistOn ? "Join the waitlist" : "Get started";
+  useEffect(() => {
+    if (new URLSearchParams(location.search).has("signin")) setSignInOpen(true);
+  }, [location.search]);
 
   // Other parts of the page can ask for the sign-in dialog (e.g. a startup that is already claimed).
   useEffect(() => {
@@ -245,11 +254,13 @@ export default function Navbar({ user, startup, pool, onLogout, onLoginSuccess, 
               </div>
             )}
             <div className="hidden md:flex items-center gap-2 text-sm">
-              <button onClick={() => setSignInOpen(true)} className={`px-3 py-2 rounded-lg transition ${quiet}`}>
-                Sign in
-              </button>
+              {!waitlistOn && (
+                <button onClick={() => setSignInOpen(true)} className={`px-3 py-2 rounded-lg transition ${quiet}`}>
+                  Sign in
+                </button>
+              )}
               <a href="/#start" onClick={goStart} className="px-4 py-2 rounded-lg font-medium transition bg-brand-600 text-white hover:bg-brand-700">
-                Get started
+                {ctaLabel}
               </a>
             </div>
             </>
@@ -343,18 +354,20 @@ export default function Navbar({ user, startup, pool, onLogout, onLoginSuccess, 
             </div>
             <div className="p-4 border-t border-neutral-100 space-y-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
               <a href="/#start" onClick={goStart} className="w-full h-12 rounded-xl bg-brand-600 text-white text-[15px] font-medium inline-flex items-center justify-center gap-2">
-                Get started <ArrowRight className="w-4 h-4" />
+                {ctaLabel} <ArrowRight className="w-4 h-4" />
               </a>
-              <button
-                onClick={() => {
-                  close();
-                  setSignInOpen(true);
-                }}
-                className="w-full h-12 rounded-xl border border-neutral-200 text-[15px] font-medium hover:bg-neutral-50"
-              >
-                Sign in
-              </button>
-              <p className="pt-1 text-center text-xs text-neutral-500">Free to list · verified founders only</p>
+              {!waitlistOn && (
+                <button
+                  onClick={() => {
+                    close();
+                    setSignInOpen(true);
+                  }}
+                  className="w-full h-12 rounded-xl border border-neutral-200 text-[15px] font-medium hover:bg-neutral-50"
+                >
+                  Sign in
+                </button>
+              )}
+              <p className="pt-1 text-center text-xs text-neutral-500">{waitlistOn ? "Work email only · verified founders only" : "Free to list · verified founders only"}</p>
             </div>
           </>
         )}

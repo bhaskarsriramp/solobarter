@@ -33,8 +33,18 @@ function Section({ title, children, hint }) {
   );
 }
 
-function ChipPicker({ value, onChange, max, exclude = [], tone }) {
+function ChipPicker({ value, onChange, max, exclude = [], tone, readOnly = false }) {
   const [open, setOpen] = useState(false);
+  if (readOnly) {
+    return (
+      <div className="flex flex-wrap gap-1.5">
+        {value.map((c) => (
+          <span key={c} className={`px-2.5 py-1 rounded-md border text-xs font-medium ${tone === "ink" ? "bg-brand-600 border-brand-600 text-white" : "bg-white border-neutral-950 text-neutral-950"}`}>{c}</span>
+        ))}
+        {!value.length && <span className="text-sm text-neutral-400">None yet</span>}
+      </div>
+    );
+  }
   const toggle = (c) => {
     if (value.includes(c)) onChange(value.filter((x) => x !== c));
     else if (value.length < max) onChange([...value, c]);
@@ -75,7 +85,11 @@ function ChipPicker({ value, onChange, max, exclude = [], tone }) {
 
 const SOCIAL_ICONS = { twitter: Twitter, linkedin: Linkedin, github: Github, youtube: Youtube, instagram: Instagram };
 
-export default function ProfileDialog({ open, profile, onClose, onSubmit, submitting }) {
+/**
+ * readOnly + badge: the waitlist view. Shows what we read from the founder's site, nothing to edit
+ * or submit (their spot is already saved), with their waitlist position in the top bar.
+ */
+export default function ProfileDialog({ open, profile, onClose, onSubmit, submitting, readOnly = false, badge = "", footnote = "" }) {
   const [offers, setOffers] = useState([]);
   const [needs, setNeeds] = useState([]);
 
@@ -113,6 +127,7 @@ export default function ProfileDialog({ open, profile, onClose, onSubmit, submit
           <LogoMark className="w-6 h-6 shrink-0" />
           <span className="text-sm text-neutral-400 hidden sm:inline">/</span>
           <span className="text-sm font-medium truncate">Your startup</span>
+          {badge && <span className="ml-1 shrink-0 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-medium text-emerald-700">{badge}</span>}
         </div>
         <button onClick={onClose} className="p-2 -mr-2 rounded-lg text-neutral-500 hover:text-neutral-950 hover:bg-neutral-100" aria-label="Close">
           <X className="w-5 h-5" />
@@ -220,12 +235,12 @@ export default function ProfileDialog({ open, profile, onClose, onSubmit, submit
               <div>
                 <div className="text-sm font-medium">You offer</div>
                 <p className="text-xs text-neutral-500 mt-0.5 mb-3">What other startups get from you.</p>
-                <ChipPicker value={offers} onChange={setOffers} max={3} tone="ink" />
+                <ChipPicker value={offers} onChange={setOffers} max={3} tone="ink" readOnly={readOnly} />
               </div>
               <div>
                 <div className="text-sm font-medium">You need</div>
                 <p className="text-xs text-neutral-500 mt-0.5 mb-3">We'll show you startups that make these first.</p>
-                <ChipPicker value={needs} onChange={setNeeds} max={4} exclude={offers} />
+                <ChipPicker value={needs} onChange={setNeeds} max={4} exclude={offers} readOnly={readOnly} />
               </div>
             </div>
 
@@ -279,6 +294,14 @@ export default function ProfileDialog({ open, profile, onClose, onSubmit, submit
       </div>
 
       {/* Footer action */}
+      {readOnly ? (
+        <footer className="shrink-0 border-t border-neutral-200 bg-white gutter py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <p className="text-sm text-neutral-500">{footnote}</p>
+          <button onClick={onClose} className="h-11 px-6 rounded-lg border border-neutral-300 text-sm font-medium hover:bg-neutral-50 transition">
+            Done
+          </button>
+        </footer>
+      ) : (
       <footer className="shrink-0 border-t border-neutral-200 bg-white gutter py-4 flex flex-col sm:flex-row sm:items-center sm:justify-end gap-3">
         <button
           onClick={() => onSubmit({ offers, needs })}
@@ -288,6 +311,7 @@ export default function ProfileDialog({ open, profile, onClose, onSubmit, submit
           Proceed <ArrowRight className="w-4 h-4" />
         </button>
       </footer>
+      )}
     </div>
   );
 }

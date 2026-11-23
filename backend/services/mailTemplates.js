@@ -36,3 +36,44 @@ export function magicLinkEmail({ link, domain, isNew }) {
           <p style="margin:24px 0 0;font-size:13px;line-height:1.5;color:#a3a3a3;">This link works for 10 minutes. If you didn't ask for it, you can ignore this email.</p>`),
   };
 }
+
+/** The 6-digit code that confirms a waitlist email. */
+export function waitlistCodeEmail({ code, domain }) {
+  const spaced = String(code).split("").join(" ");
+  return {
+    subject: `${code} is your SoloSaaS code`,
+    text: `Your SoloSaaS code is ${code}\n\nEnter it on solosaas.co to join the waitlist${domain ? ` with ${domain}` : ""}. It works for 10 minutes.\n\nIf you didn't ask for it, ignore this email.`,
+    html: wrap(`
+          <h1 style="margin:28px 0 8px;font-size:22px;line-height:1.25;font-weight:600;letter-spacing:-0.02em;">Your code to join the waitlist</h1>
+          <p style="margin:0 0 20px;font-size:15px;line-height:1.55;color:#525252;">Enter this on solosaas.co${domain ? ` to join with <strong>${domain}</strong>` : ""}.</p>
+          <div style="display:inline-block;padding:14px 22px;border:1px solid #e5e5e5;border-radius:12px;background:#fafafa;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:30px;font-weight:700;letter-spacing:0.18em;color:#0a0a0a;">${spaced}</div>
+          <p style="margin:24px 0 0;font-size:13px;line-height:1.5;color:#a3a3a3;">This code works for 10 minutes. If you didn't ask for it, you can ignore this email.</p>`),
+  };
+}
+
+/** Launch day: SoloSaaS is open, with a sign-in link that sets their password. */
+export function waitlistLaunchEmail({ name, link, position, founders }) {
+  const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const subject = `SoloSaaS is open. ${founders} startups are in`;
+  const p = (t) => `<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#525252;">${t}</p>`;
+  return {
+    subject,
+    text: [
+      `SoloSaaS is open, and ${name} is in.`,
+      "",
+      `You joined the waitlist as #${position}. ${founders} startups joined with you, and you can see all of them now: what they make, who it's for, and the plans they'd offer.`,
+      "",
+      "Found a tool you'd use? Offer a seat or two of your own plan. Once a seat is approved you get a $200 credit line, so you can claim right away, before anyone claims yours.",
+      "",
+      `See the startups: ${link}`,
+      "",
+      "The link works for 7 days and lets you set your password. Questions? Just reply.",
+    ].join("\n"),
+    html: wrap(`
+          <h1 style="margin:28px 0 14px;font-size:22px;line-height:1.25;font-weight:600;letter-spacing:-0.02em;">SoloSaaS is open, and ${esc(name)} is in</h1>
+          ${p(`You joined the waitlist as #${esc(position)}. <strong style="color:#0a0a0a;">${esc(founders)} startups</strong> joined with you, and you can see all of them now: what they make, who it's for, and the plans they'd offer.`)}
+          ${p("Found a tool you'd use? Offer a seat or two of your own plan. Once a seat is approved you get a $200 credit line, so you can claim right away, before anyone claims yours.")}
+          <a href="${link}" style="display:inline-block;margin-top:6px;background:#0a0a0a;color:#ffffff;text-decoration:none;font-size:15px;font-weight:500;padding:12px 20px;border-radius:10px;">See the startups</a>
+          <p style="margin:24px 0 0;font-size:13px;line-height:1.5;color:#a3a3a3;">The link works for 7 days and lets you set your password. Questions? Just reply to this email.</p>`),
+  };
+}

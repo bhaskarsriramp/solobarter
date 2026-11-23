@@ -4,6 +4,7 @@ import Scan from "../models/Scan.js";
 import ScanDraft from "../models/ScanDraft.js";
 import Startup from "../models/Startup.js";
 import Ban from "../models/Ban.js";
+import { WaitlistEntry, waitlistSettings } from "../models/Waitlist.js";
 import { normalizeDomain } from "../services/emailAuth.js";
 import { isPublicHostname } from "../services/netGuard.js";
 import { limit, HOUR } from "../services/rateLimit.js";
@@ -32,10 +33,13 @@ async function processScanJob(scanId, domain) {
     await Scan.findByIdAndUpdate(scanId, { status: "done", result: profile, $push: { steps: "Done" } });
     // Every visitor waiting on this scan has their own draft: fill them all in.
     await ScanDraft.updateMany({ scanId, profileData: null }, { $set: { profileData: profile, expiresAt: draftExpiry() } });
+    // Waitlist founders waiting on this scan are now on the list with their card.
+    await WaitlistEntry.updateMany({ scanId, status: "reading" }, { $set: { status: "joined", profile, error: "" } });
     console.log(`[onboard] scan ${domain} done in ${Math.round((Date.now() - t) / 1000)} s`);
   } catch (err) {
     console.error(`[onboard] scan ${domain} failed:`, err.message);
     await Scan.findByIdAndUpdate(scanId, { status: "failed", error: err.message });
+    await WaitlistEntry.updateMany({ scanId, status: "reading" }, { $set: { status: "failed", error: String(err.message || "").slice(0, 300) } }).catch(() => {});
   } finally {
     running.delete(domain);
   }
@@ -49,6 +53,30 @@ async function makeDraft(scanId, domain, profileData = null) {
 }
 
 /**
+ * Start (or reuse) a scan for a verified waitlist founder. Same cache, one-at-a-time rule and
+ * daily cap as the public scan; no per-IP limit, because the email was verified first.
+ * Returns { scanId, result } (result is set when a recent scan could be reused).
+ */
+export async function scanForWaitlist(domain, ip = "") {
+  const recent = await Scan.findOne({
+    domain,
+    status: "done",
+    "result.profileVersion": PROFILE_VERSION,
+    createdAt: { $gt: new Date(Date.now() - CACHE_DAYS * 24 * 60 * 60 * 1000) },
+  }).sort({ createdAt: -1 });
+  if (recent) return { scanId: recent._id, result: recent.result };
+  if (running.has(domain)) {
+    const inFlight = await Scan.findOne({ domain, status: { $in: ["queued", "running"] } }).sort({ createdAt: -1 });
+    if (inFlight) return { scanId: inFlight._id, result: null };
+  }
+  const allDay = await Scan.countDocuments({ createdAt: { $gt: new Date(Date.now() - 24 * HOUR) } });
+  if (allDay >= PAID_PER_DAY) throw Object.assign(new Error("We're getting a lot of sign-ups right now. Your spot is saved and we'll read your website shortly."), { code: "busy" });
+  const scan = await Scan.create({ domain, status: "queued", steps: [], ip });
+  processScanJob(scan._id.toString(), domain);
+  return { scanId: scan._id, result: null };
+}
+
+/**
  * POST /api/onboard/scan  { url } → { scanId, draftId, domain, cached }
  * scanId is for watching progress (shared by everyone scanning that site); draftId is this
  * visitor's own copy, used to edit the preview and to sign up.
@@ -58,6 +86,10 @@ router.post(
   limit({ name: "scan-req", max: 30, windowMs: HOUR, message: "Too many website checks from your network." }),
   async (req, res) => {
     try {
+      // While the waitlist is on, websites are only read for founders who verified their work email.
+      if ((await waitlistSettings()).on) {
+        return res.status(409).json({ error: "SoloSaaS is in waitlist mode. Join with your work email on the home page.", code: "waitlist" });
+      }
       const domain = normalizeDomain(typeof req.body?.url === "string" ? req.body.url : "");
       // Real public websites only: no IP addresses, localhost or internal names.
       if (!domain || !isPublicHostname(domain)) {
