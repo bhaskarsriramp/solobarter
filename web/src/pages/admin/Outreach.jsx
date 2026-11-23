@@ -726,27 +726,43 @@ function SendDialog({ open, onClose, onDone, camp = "", campName = "" }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [done, setDone] = useState(null);
+  const [picked, setPicked] = useState(null); // mailbox ids to send from
   useEffect(() => {
     if (open) {
       setDone(null);
       setErr("");
+      setPicked(null);
     }
   }, [open]);
+  // Default: if all approved are resends tied to mailboxes, only those; else every active mailbox.
+  useEffect(() => {
+    if (!pv || picked) return;
+    const pins = pv.mailboxes.filter((m) => m.pinned > 0).map((m) => m._id);
+    setPicked(pins.length && !pv.free ? pins : pv.mailboxes.map((m) => m._id));
+  }, [pv, picked]);
   const hours = spread === "custom" ? Number(custom) : Number(spread);
   const maxN = max === "" ? null : Math.max(0, Math.round(Number(max) || 0));
   const plan = useMemo(() => {
-    if (!pv) return null;
-    const per = pv.mailboxes.map((m) => ({ ...m, take: Math.min(m.room, maxN ?? m.room) }));
-    const capacity = per.reduce((a, m) => a + m.take, 0);
-    const total = Math.min(pv.approved, capacity);
-    const busiest = Math.max(0, ...per.map((m) => Math.min(m.take, Math.ceil(total / Math.max(1, per.filter((x) => x.take).length)))));
+    if (!pv || !picked) return null;
+    const per = pv.mailboxes.map((m) => {
+      const on = picked.includes(m._id);
+      const take = on ? Math.min(m.room, maxN ?? m.room) : 0;
+      return { ...m, on, take, pinnedGo: Math.min(take, m.pinned) };
+    });
+    // Tied emails go only from their mailbox; the rest fill whatever room is left.
+    const pinnedGo = per.reduce((a, m) => a + m.pinnedGo, 0);
+    const freeGo = Math.min(pv.free, per.reduce((a, m) => a + (m.take - m.pinnedGo), 0));
+    const total = pinnedGo + freeGo;
+    const active = per.filter((m) => m.take);
+    const busiest = Math.max(0, ...active.map((m) => Math.min(m.take, m.pinnedGo + Math.ceil(freeGo / Math.max(1, active.length)))));
     return { per, total, waiting: pv.approved - total, gap: busiest ? Math.round((hours * 60) / busiest) : 0 };
-  }, [pv, maxN, hours]);
+  }, [pv, maxN, hours, picked]);
+  const toggle = (id) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   const go = async () => {
     setBusy(true);
     setErr("");
     try {
-      setDone(await api("/outreach/send", { method: "POST", body: { spreadHours: hours, maxPerMailbox: maxN ?? undefined, campaign: camp || undefined } }));
+      setDone(await api("/outreach/send", { method: "POST", body: { spreadHours: hours, maxPerMailbox: maxN ?? undefined, campaign: camp || undefined, mailboxes: picked } }));
       onDone();
     } catch (e) {
       setErr(e.message);
@@ -775,7 +791,7 @@ function SendDialog({ open, onClose, onDone, camp = "", campName = "" }) {
             Done
           </button>
         </div>
-      ) : !pv ? (
+      ) : !pv || !plan ? (
         <div className="mt-4 h-24 rounded-xl bg-neutral-50 animate-pulse" />
       ) : (
         <div className="mt-3 space-y-4 text-sm">
@@ -792,14 +808,20 @@ function SendDialog({ open, onClose, onDone, camp = "", campName = "" }) {
             <span className="text-xs font-medium text-neutral-600">Max emails per mailbox in this window</span>
             <input type="number" min="0" value={max} onChange={(e) => setMax(e.target.value)} placeholder="As many as its daily cap allows" className={`${input} mt-1.5`} />
           </label>
+          <div className="text-xs font-medium text-neutral-600 -mb-2">Send from</div>
           <div className="rounded-xl border border-neutral-200 divide-y divide-neutral-100">
             {plan.per.map((m) => (
-              <div key={m.email} className="flex justify-between px-3 py-2 text-xs">
-                <span className="text-neutral-700">{m.email}</span>
-                <span className="text-neutral-500 tabular-nums">
-                  up to <b className="text-neutral-950">{m.take}</b> · {m.room} left of {m.cap}/day
+              <label key={m._id} className={`flex items-center justify-between gap-3 px-3 py-2 text-xs cursor-pointer ${m.on ? "" : "opacity-50"}`}>
+                <span className="flex items-center gap-2 min-w-0 text-neutral-700">
+                  <input type="checkbox" checked={m.on} onChange={() => toggle(m._id)} />
+                  <span className="truncate">{m.email}</span>
+                  {m.pinned > 0 && <span className="shrink-0 text-brand-700">{m.pinned} resend{m.pinned === 1 ? "" : "s"}</span>}
                 </span>
-              </div>
+                <span className="text-neutral-500 tabular-nums shrink-0">
+                  {m.on ? <>up to <b className="text-neutral-950">{m.take}</b> · </> : null}
+                  {m.room} left of {m.cap}/day
+                </span>
+              </label>
             ))}
             {!plan.per.length && <div className="px-3 py-2 text-xs text-red-600">No active mailboxes.</div>}
           </div>
@@ -1175,11 +1197,11 @@ function MailboxForm({ presets, initial, onSaved, onCancel }) {
           <input type="date" value={f.startedAt} onChange={set("startedAt")} className={`${input} mt-1`} />
         </label>
         <label className="block">
-          <span className="text-xs font-medium text-neutral-600">Daily cap</span>
-          <input type="number" min="0" value={f.dailyCap} onChange={set("dailyCap")} placeholder="Auto (warm-up)" className={`${input} mt-1`} />
+          <span className="text-xs font-medium text-neutral-600">Emails per day</span>
+          <input type="number" min="0" max="1000" value={f.dailyCap} onChange={set("dailyCap")} placeholder="Auto (warm-up)" className={`${input} mt-1`} />
         </label>
       </div>
-      <p className="text-[11px] text-neutral-400">Auto cap by age: 8/day in week 1, 12 in week 2, 16 in week 3, 22 in week 4, then 30.</p>
+      <p className="text-[11px] text-neutral-400">Type any number to set your own daily limit. Leave it empty for the automatic warm-up limit (8/day in week 1, 12 in week 2, 16 in week 3, 22 in week 4, then 30).</p>
       {err && <p className="text-red-600">{err}</p>}
       <div className="flex justify-end gap-2">
         <button onClick={onCancel} className={`${btn} text-neutral-600 hover:bg-neutral-100`}>

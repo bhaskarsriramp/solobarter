@@ -101,7 +101,7 @@ function mailboxFields(b, creating) {
   for (const k of ["smtpHost", "imapHost"]) if (b[k] !== undefined && !preset) out[k] = String(b[k]).trim();
   for (const k of ["smtpPort", "imapPort"]) if (b[k] !== undefined && !preset) out[k] = Number(b[k]) || undefined;
   if (b.fromName !== undefined) out.fromName = String(b.fromName).trim().slice(0, 60);
-  if (b.dailyCap !== undefined) out.dailyCap = Math.max(0, Math.min(200, Math.round(Number(b.dailyCap) || 0)));
+  if (b.dailyCap !== undefined) out.dailyCap = Math.max(0, Math.min(1000, Math.round(Number(b.dailyCap) || 0)));
   if (b.startedAt) out.startedAt = new Date(b.startedAt);
   if (b.password) out.pass = sealPassword(b.password);
   if (creating && !out.smtpHost) throw bad("Pick a provider or enter the SMTP server.");
@@ -338,19 +338,26 @@ router.post("/approve-all", wrap(async (req, res) => {
 /** Preview what a send would do, without scheduling. */
 router.get("/send-preview", wrap(async (req, res) => {
   const mailboxes = await OutreachMailbox.find({ active: true }).lean();
-  const approved = await OutreachLead.countDocuments({ status: "approved", ...byCampaign(req.query.campaign) });
+  const approvedList = await OutreachLead.find({ status: "approved", ...byCampaign(req.query.campaign) }).select("pinMailbox").lean();
+  const approved = approvedList.length;
+  // Resends tied to one mailbox, by mailbox id; the rest can go from any.
+  const pinned = {};
+  for (const l of approvedList) if (l.pinMailbox) pinned[String(l.pinMailbox)] = (pinned[String(l.pinMailbox)] || 0) + 1;
+  const free = approvedList.filter((l) => !l.pinMailbox).length;
   const rooms = [];
   for (const mb of mailboxes) {
     const scheduled = await OutreachLead.countDocuments({ mailbox: mb._id, status: { $in: ["scheduled", "sending"] } });
-    rooms.push({ email: mb.email, cap: capFor(mb), room: Math.max(0, capFor(mb) - (await sentLast24h(mb._id)) - scheduled) });
+    rooms.push({ _id: String(mb._id), email: mb.email, cap: capFor(mb), room: Math.max(0, capFor(mb) - (await sentLast24h(mb._id)) - scheduled), pinned: pinned[String(mb._id)] || 0 });
   }
-  res.json({ approved, mailboxes: rooms });
+  res.json({ approved, free, mailboxes: rooms });
 }));
 
 router.post("/send", wrap(async (req, res) => {
-  const { spreadHours, maxPerMailbox, campaign } = req.body || {};
+  const { spreadHours, maxPerMailbox, campaign, mailboxes } = req.body || {};
   if (!(Number(spreadHours) > 0)) throw bad("Pick how long to spread the emails over.");
-  res.json(await scheduleApproved({ spreadHours, maxPerMailbox, campaign: byCampaign(campaign).campaign }));
+  const mailboxIds = Array.isArray(mailboxes) ? mailboxes.filter(isId) : null;
+  if (Array.isArray(mailboxes) && !mailboxIds.length) throw bad("Pick at least one mailbox.");
+  res.json(await scheduleApproved({ spreadHours, maxPerMailbox, campaign: byCampaign(campaign).campaign, mailboxIds }));
 }));
 
 router.post("/unschedule-all", wrap(async (req, res) => {

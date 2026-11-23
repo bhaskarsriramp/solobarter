@@ -540,10 +540,10 @@ export function randomTimes(n, windowMs, start = Date.now() + 60e3) {
  * Schedule approved emails. Each mailbox takes at most `maxPerMailbox` in this window and never goes
  * past its 24-hour cap (counting what it already sent and has scheduled). The rest stay approved.
  */
-export async function scheduleApproved({ spreadHours, maxPerMailbox, leadIds = null, campaign = null }) {
+export async function scheduleApproved({ spreadHours, maxPerMailbox, leadIds = null, campaign = null, mailboxIds = null }) {
   const windowMs = Math.max(0.25, Math.min(72, Number(spreadHours) || 1)) * HOUR;
-  const mailboxes = await OutreachMailbox.find({ active: true }).lean();
-  if (!mailboxes.length) throw new Error("Add a mailbox first.");
+  const mailboxes = await OutreachMailbox.find({ active: true, ...(mailboxIds?.length ? { _id: { $in: mailboxIds } } : {}) }).lean();
+  if (!mailboxes.length) throw new Error(mailboxIds?.length ? "Pick at least one active mailbox." : "Add a mailbox first.");
   const q = { status: "approved", ...(leadIds?.length ? { _id: { $in: leadIds } } : {}), ...(campaign ? { campaign } : {}) };
   const leads = await OutreachLead.find(q).sort({ updatedAt: 1 }).lean();
 
@@ -555,8 +555,9 @@ export async function scheduleApproved({ spreadHours, maxPerMailbox, leadIds = n
     const n = Math.min(left, Math.max(0, Number(maxPerMailbox) || left));
     room.push({ mb, n, list: [] });
   }
-  // Deal leads out at random across mailboxes that still have room.
-  const order = [...leads].sort(() => Math.random() - 0.5);
+  // Deal leads out at random across mailboxes that still have room; pinned resends first, so
+  // other emails don't take their mailbox's room.
+  const order = [...leads].sort(() => Math.random() - 0.5).sort((a, b) => (b.pinMailbox ? 1 : 0) - (a.pinMailbox ? 1 : 0));
   for (const lead of order) {
     // A resend goes only through the mailbox it's pinned to; it waits if that one has no room.
     const pin = lead.pinMailbox ? String(lead.pinMailbox) : "";
