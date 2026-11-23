@@ -424,6 +424,8 @@ export async function draftLead(lead, mailboxName = "") {
       .lean(),
     outreachStage(),
   ]);
+  // A resend must not echo the email they already got.
+  for (const e of lead.earlierSends || []) recentDocs.unshift({ subject: e.subject, body: lead.body });
   const recent = recentDocs.map((d) => ({ subject: d.subject, opening: String(d.body).split(/\n+/).filter((l) => l.trim() && !/^(hi|hey|hello)\b/i.test(l.trim()) && !/^[A-Z][a-z]+\s*[,—]\s*$/.test(l.trim())).slice(0, 1).join(" ").slice(0, 160) }));
   const greeting = await chooseGreeting(lead, lead.research?.name);
   let out;
@@ -556,8 +558,10 @@ export async function scheduleApproved({ spreadHours, maxPerMailbox, leadIds = n
   // Deal leads out at random across mailboxes that still have room.
   const order = [...leads].sort(() => Math.random() - 0.5);
   for (const lead of order) {
-    const open = room.filter((r) => r.list.length < r.n);
-    if (!open.length) break;
+    // A resend goes only through the mailbox it's pinned to; it waits if that one has no room.
+    const pin = lead.pinMailbox ? String(lead.pinMailbox) : "";
+    const open = room.filter((r) => r.list.length < r.n && (!pin || String(r.mb._id) === pin));
+    if (!open.length) continue;
     open[Math.floor(Math.random() * open.length)].list.push(lead);
   }
   let scheduled = 0;
@@ -574,6 +578,36 @@ export async function scheduleApproved({ spreadHours, maxPerMailbox, leadIds = n
     }
   }
   return { scheduled, waiting: leads.length - scheduled, perMailbox: room.map((r) => ({ email: r.mb.email, scheduled: r.list.length, room: r.n })) };
+}
+
+/* ───────────── Resend from another mailbox ───────────── */
+
+/** Sent emails that can go out again from `mailboxId` (no reply, bounce or opt-out; not already from it). */
+export async function resendCandidates({ mailboxId, campaign = null }) {
+  const q = { status: "sent", mailbox: { $ne: mailboxId }, "followUp.status": { $ne: "sending" }, ...(campaign !== null ? { campaign } : {}) };
+  const leads = await OutreachLead.find(q).select("email").lean();
+  const out = [];
+  for (const l of leads) if (!(await isOptedOut(l.email))) out.push(l._id);
+  return out;
+}
+
+/**
+ * Put sent emails back in the queue, pinned to one mailbox. The earlier send is kept in
+ * earlierSends. rewrite=true: they wait in To review (the caller rewrites them); else Approved.
+ */
+export async function queueResend({ mailboxId, campaign = null, rewrite = false }) {
+  const ids = await resendCandidates({ mailboxId, campaign });
+  let moved = 0;
+  for (const id of ids) {
+    const l = await OutreachLead.findOne({ _id: id, status: "sent" });
+    if (!l) continue;
+    l.earlierSends.push({ mailbox: l.mailbox, fromEmail: l.fromEmail, subject: l.subject, sentAt: l.sentAt, messageId: l.messageId, followUpMessageId: l.followUp?.messageId || "" });
+    Object.assign(l, { status: rewrite ? "draft" : "approved", pinMailbox: mailboxId, mailbox: null, fromEmail: "", scheduledAt: null, sentAt: null, messageId: "", error: "", tries: 0 });
+    Object.assign(l.followUp, { status: "none", dueAt: null, sentAt: null, messageId: "" });
+    await l.save();
+    moved++;
+  }
+  return { moved, ids };
 }
 
 /* ───────────── Sending ───────────── */
@@ -723,17 +757,19 @@ export async function handleMessage(mb, parsed) {
   const isBounce = BOUNCE_FROM_RE.test(from) || BOUNCE_FROM_RE.test(parsed.from?.text || "") || /undeliverable|delivery status notification|returned mail|failure notice/i.test(subject);
 
   let lead = null;
-  if (refs.length) lead = await OutreachLead.findOne({ $or: [{ messageId: { $in: refs } }, { "followUp.messageId": { $in: refs } }] });
+  if (refs.length) lead = await OutreachLead.findOne({ $or: [{ messageId: { $in: refs } }, { "followUp.messageId": { $in: refs } }, { "earlierSends.messageId": { $in: refs } }, { "earlierSends.followUpMessageId": { $in: refs } }] });
   if (!lead && isBounce) {
     // Bounce bodies quote the original message-id or the address that failed.
     const ids = text.match(/<[^<>\s]+@[^<>\s]+>/g) || [];
-    if (ids.length) lead = await OutreachLead.findOne({ $or: [{ messageId: { $in: ids } }, { "followUp.messageId": { $in: ids } }] });
+    if (ids.length) lead = await OutreachLead.findOne({ $or: [{ messageId: { $in: ids } }, { "followUp.messageId": { $in: ids } }, { "earlierSends.messageId": { $in: ids } }] });
     if (!lead) {
       const addrs = [...new Set((text.match(/[\w.+-]+@[\w-]+\.[\w.-]+/g) || []).map((a) => a.toLowerCase()))];
       lead = await OutreachLead.findOne({ email: { $in: addrs }, mailbox: mb._id, status: { $in: ["sent"] } });
     }
   }
   if (!lead && from && !isBounce) lead = await OutreachLead.findOne({ email: from, mailbox: mb._id, status: { $in: ["sent", "replied"] } });
+  // A late reply to an earlier send (before it was resent from another mailbox).
+  if (!lead && from && !isBounce) lead = await OutreachLead.findOne({ email: from, "earlierSends.mailbox": mb._id, status: { $nin: ["optout", "bounced"] } });
   if (!lead) return;
 
   const at = parsed.date || new Date();

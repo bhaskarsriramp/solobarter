@@ -72,10 +72,25 @@ const leadSchema = new Schema(
     greetingStyle: { type: String, default: "" }, // which greeting template this draft used (max 2 per campaign)
     addedBy: { type: String, default: "" },
     campaign: { type: Schema.Types.ObjectId, ref: "OutreachCampaign", default: null, index: true },
+    // Resend: only this mailbox may send it.
+    pinMailbox: { type: Schema.Types.ObjectId, ref: "OutreachMailbox", default: null },
+    // Earlier sends of this email from other mailboxes (kept so late replies still match).
+    earlierSends: [
+      {
+        _id: false,
+        mailbox: { type: Schema.Types.ObjectId, ref: "OutreachMailbox", default: null },
+        fromEmail: { type: String, default: "" },
+        subject: { type: String, default: "" },
+        sentAt: { type: Date, default: null },
+        messageId: { type: String, default: "" },
+        followUpMessageId: { type: String, default: "" },
+      },
+    ],
   },
   { timestamps: true }
 );
 leadSchema.index({ status: 1, scheduledAt: 1 });
+leadSchema.index({ "earlierSends.messageId": 1 });
 leadSchema.index({ "followUp.status": 1, "followUp.dueAt": 1 });
 
 /** A batch of founders from one place (e.g. "Product Hunt, Nov week 3"). Source is optional and is mentioned in the email. */

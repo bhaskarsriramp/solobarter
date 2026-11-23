@@ -502,6 +502,11 @@ function LeadCard({ lead, onChange, mailboxes = [], campaignName = "" }) {
             <span className="font-medium truncate">{r.name || lead.domain}</span>
             <StatusBadge s={lead.status} />
             {lead.status === "scheduled" && <span className="text-xs text-neutral-500">{dateTime(lead.scheduledAt)} from {lead.fromEmail}</span>}
+            {lead.earlierSends?.length > 0 && !["sent", "replied"].includes(lead.status) && (
+              <span className="text-xs text-neutral-500">
+                Resend{lead.pinMailbox ? ` from ${mailboxes.find((m) => m._id === lead.pinMailbox)?.email || "the new mailbox"}` : ""} · first sent from {lead.earlierSends[lead.earlierSends.length - 1].fromEmail}
+              </span>
+            )}
           </div>
           <div className="text-xs text-neutral-500 truncate">
             {lead.email} · {lead.domain}
@@ -632,6 +637,87 @@ const SPREADS = [
   ["custom", "Custom"],
 ];
 
+/** Send already-sent emails again from one mailbox (rewritten first, by default). */
+function ResendDialog({ open, onClose, onDone, camp = "", campName = "", mailboxes = [] }) {
+  const [mb, setMb] = useState("");
+  const [rewriteFirst, setRewriteFirst] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [done, setDone] = useState(null);
+  useEffect(() => {
+    if (open) {
+      setDone(null);
+      setErr("");
+      setRewriteFirst(true);
+      setMb((v) => v || mailboxes.find((m) => m.active && /@solosaas\.co$/i.test(m.email))?._id || "");
+    }
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { data: pv } = useApi(open && mb ? `/outreach/resend-preview?mailbox=${mb}&campaign=${camp}` : null);
+  const chosen = mailboxes.find((m) => m._id === mb);
+  const others = mailboxes.filter((m) => m.active && m._id !== mb);
+  const go = async () => {
+    setBusy(true);
+    setErr("");
+    try {
+      const r = await api("/outreach/resend", { method: "POST", body: { mailbox: mb, campaign: camp || undefined, rewrite: rewriteFirst } });
+      setDone(r);
+      onDone(r);
+    } catch (e) {
+      setErr(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Sheet open={open} onClose={onClose} label="Resend from another mailbox">
+      <h2 className="text-lg font-semibold tracking-tight pr-8">Resend from another mailbox</h2>
+      <p className="text-sm text-neutral-500">{campName ? `Campaign: ${campName}. ` : "All campaigns. "}Emails already sent from other mailboxes go out again from the one you pick. Anyone who replied, bounced or asked to stop is skipped.</p>
+      {done ? (
+        <div className="mt-4 text-sm text-neutral-700 space-y-2">
+          <p>
+            <b>{done.moved}</b> {done.moved === 1 ? "email is" : "emails are"} set to go from {done.from}.
+          </p>
+          <p className="text-neutral-500">
+            {done.rewrite ? "They're being rewritten now and will wait in To review. Read a few, approve, then Send approved." : "They're in Approved. Use Send approved to schedule them."}
+          </p>
+          <button onClick={onClose} className={`${dark} mt-2`}>
+            Done
+          </button>
+        </div>
+      ) : (
+        <div className="mt-4 space-y-4 text-sm">
+          <label className="block">
+            <span className="text-xs font-medium text-neutral-600">Send from</span>
+            <select value={mb} onChange={(e) => setMb(e.target.value)} className={`${input} mt-1.5`}>
+              <option value="">Pick a mailbox</option>
+              {mailboxes.map((m) => (
+                <option key={m._id} value={m._id}>
+                  {m.email}
+                  {m.active ? "" : " (paused)"}
+                </option>
+              ))}
+            </select>
+          </label>
+          {mb && <p className="text-neutral-700">{pv ? <><b>{pv.count}</b> sent {pv.count === 1 ? "email" : "emails"} can go again from {chosen?.email}.</> : "Counting…"}</p>}
+          <label className="flex items-start gap-2.5">
+            <input type="checkbox" checked={rewriteFirst} onChange={(e) => setRewriteFirst(e.target.checked)} className="mt-0.5" />
+            <span>
+              <span className="font-medium">Rewrite them first (recommended)</span>
+              <span className="block text-xs text-neutral-500">Fresh wording with the current instructions, so it isn't a copy of the email they already got. Copies look like spam to inboxes and to people.</span>
+            </span>
+          </label>
+          {chosen && !chosen.active && <p className="text-xs text-amber-700">This mailbox is paused. Turn it on before sending.</p>}
+          {others.length > 0 && <p className="text-xs text-neutral-500">Only {chosen?.email || "this mailbox"} will send these. Pause the others if you don't want them sending anything else.</p>}
+          {err && <p className="text-sm text-red-600">{err}</p>}
+          <button onClick={go} disabled={busy || !mb || !pv?.count} className={dark}>
+            {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />} {rewriteFirst ? "Rewrite and queue" : "Queue as approved"} {pv?.count || ""}
+          </button>
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
 function SendDialog({ open, onClose, onDone, camp = "", campName = "" }) {
   const { data: pv } = useApi(open ? `/outreach/send-preview?campaign=${camp}` : null);
   const [spread, setSpread] = useState("3");
@@ -748,6 +834,7 @@ function Queue({ campaigns, camp, setCamp, reloadCampaigns }) {
   const [newCamp, setNewCamp] = useState(null); // callback after create
   const campName = campaigns?.campaigns?.find((x) => x._id === camp)?.name || (camp === "none" ? "No campaign" : "");
   const [sendOpen, setSendOpen] = useState(false);
+  const [resendOpen, setResendOpen] = useState(false);
   const [confirm, setConfirm] = useState(null);
   const mbs = useApi("/outreach/mailboxes");
   // Keep the "Reading sites" list fresh while it works.
@@ -815,6 +902,9 @@ function Queue({ campaigns, camp, setCamp, reloadCampaigns }) {
               Unschedule all
             </button>
           )}
+          <button onClick={() => setResendOpen(true)} className={ghost}>
+            <RefreshCw className="w-3.5 h-3.5" /> Resend from another mailbox
+          </button>
           <button onClick={() => setSendOpen(true)} disabled={!c.approved} className={dark}>
             <Send className="w-4 h-4" /> Send approved ({c.approved || 0})
           </button>
@@ -833,6 +923,18 @@ function Queue({ campaigns, camp, setCamp, reloadCampaigns }) {
           ))}
         </div>
       )}
+      <ResendDialog
+        open={resendOpen}
+        onClose={() => setResendOpen(false)}
+        camp={camp}
+        campName={campName}
+        mailboxes={mbs.data?.mailboxes || []}
+        onDone={(r) => {
+          if (r.rewrite) api("/outreach/redraft-all").then(setRw).catch(() => {});
+          setGroup(r.rewrite ? "review" : "approved");
+          reload();
+        }}
+      />
       <SendDialog open={sendOpen} onClose={() => setSendOpen(false)} onDone={reload} camp={camp} campName={campName} />
       <CampaignDialog
         open={!!newCamp}

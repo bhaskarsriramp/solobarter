@@ -6,7 +6,7 @@ import express from "express";
 import mongoose from "mongoose";
 import { requireAuth } from "./auth.js";
 import { DEFAULT_FOLLOWUP, DEFAULT_GUIDANCE, OutreachCampaign, OutreachLead, OutreachMailbox, OutreachOptout, OutreachSettings, outreachSettings } from "../models/Outreach.js";
-import { PRESETS, addOptout, capFor, draftLead, importLeads, scheduleApproved, sealPassword, sendLeadNow, sendTestCopy, sentLast24h, testMailbox, warmupCap } from "../services/outreach.js";
+import { PRESETS, queueResend, resendCandidates, addOptout, capFor, draftLead, importLeads, scheduleApproved, sealPassword, sendLeadNow, sendTestCopy, sentLast24h, testMailbox, warmupCap } from "../services/outreach.js";
 
 const router = express.Router();
 router.use(requireAuth, (req, res, next) => (req.user?.role === "admin" ? next() : res.status(403).json({ error: "Admin access required" })));
@@ -274,13 +274,11 @@ router.post("/leads/:id/:action", wrap(async (req, res) => {
  */
 let rewrite = { running: false, done: 0, failed: 0, total: 0, campaign: "" };
 router.get("/redraft-all", wrap(async (_req, res) => res.json(rewrite)));
-router.post("/redraft-all", wrap(async (req, res) => {
-  if (rewrite.running) throw bad(`Already rewriting (${rewrite.done + rewrite.failed} of ${rewrite.total}).`);
-  const leads = await OutreachLead.find({ status: "draft", subject: { $ne: "" }, research: { $ne: null }, ...byCampaign(req.body?.campaign) }).select("_id").lean();
-  if (!leads.length) throw bad("No drafts to rewrite.");
-  const mb = await OutreachMailbox.findOne({ active: true }).select("fromName").lean();
-  rewrite = { running: true, done: 0, failed: 0, total: leads.length, campaign: String(req.body?.campaign || "") };
-  const queue = leads.map((l) => l._id);
+/** Rewrite these drafts in the background, three at a time (fromName: who the email is written as). */
+async function startRewrite(ids, campaign, fromName) {
+  rewrite = { running: true, done: 0, failed: 0, total: ids.length, campaign: String(campaign || "") };
+  const queue = [...ids];
+  const mb = { fromName };
   const worker = async () => {
     while (queue.length) {
       const id = queue.shift();
@@ -300,7 +298,36 @@ router.post("/redraft-all", wrap(async (req, res) => {
     }
   };
   Promise.all([worker(), worker(), worker()]).finally(() => (rewrite.running = false));
+}
+
+router.post("/redraft-all", wrap(async (req, res) => {
+  if (rewrite.running) throw bad(`Already rewriting (${rewrite.done + rewrite.failed} of ${rewrite.total}).`);
+  const leads = await OutreachLead.find({ status: "draft", subject: { $ne: "" }, research: { $ne: null }, ...byCampaign(req.body?.campaign) }).select("_id").lean();
+  if (!leads.length) throw bad("No drafts to rewrite.");
+  const mb = await OutreachMailbox.findOne({ active: true }).select("fromName").lean();
+  startRewrite(leads.map((l) => l._id), req.body?.campaign, mb?.fromName);
   res.json(rewrite);
+}));
+
+/** Resend already-sent emails from one mailbox (e.g. a new one on solosaas.co). */
+const campaignArg = (v) => (isId(v) ? new mongoose.Types.ObjectId(String(v)) : v === "none" ? null : undefined);
+router.get("/resend-preview", wrap(async (req, res) => {
+  if (!isId(req.query.mailbox)) throw bad("Pick a mailbox.");
+  const c = campaignArg(req.query.campaign);
+  const ids = await resendCandidates({ mailboxId: new mongoose.Types.ObjectId(String(req.query.mailbox)), ...(c !== undefined ? { campaign: c } : {}) });
+  res.json({ count: ids.length });
+}));
+router.post("/resend", wrap(async (req, res) => {
+  const { mailbox, campaign, rewrite: doRewrite = true } = req.body || {};
+  if (!isId(mailbox)) throw bad("Pick a mailbox.");
+  const mb = await OutreachMailbox.findById(mailbox).lean();
+  if (!mb) throw bad("Mailbox not found.");
+  if (doRewrite && rewrite.running) throw bad("A rewrite is already running. Try again in a few minutes.");
+  const c = campaignArg(campaign);
+  const r = await queueResend({ mailboxId: mb._id, rewrite: !!doRewrite, ...(c !== undefined ? { campaign: c } : {}) });
+  if (!r.moved) throw bad("Nothing to resend: no sent emails without a reply, bounce or opt-out.");
+  if (doRewrite) startRewrite(r.ids, campaign, mb.fromName);
+  res.json({ moved: r.moved, rewrite: !!doRewrite, from: mb.email });
 }));
 
 router.post("/approve-all", wrap(async (req, res) => {
