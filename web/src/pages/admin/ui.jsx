@@ -6,10 +6,11 @@ import { Sk } from "../../components/Skeleton";
 /* ───────────── Data ───────────── */
 
 export async function api(path, { method = "GET", body } = {}) {
-  const res = await fetch(`/api/admin${path}`, {
+  const prefix=["launch","discovery"].includes(import.meta.env.MODE) && path.startsWith("/outreach")?"/api/discovery/admin":"/api/admin";
+  const res = await fetch(`${prefix}${path}`, {
     method,
-    headers: body ? { "Content-Type": "application/json" } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
+    headers: body || method!=="GET" ? { "Content-Type": "application/json" } : undefined,
+    body: method === "GET" ? undefined : JSON.stringify(body ?? {}),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || "Something went wrong.");
@@ -166,7 +167,7 @@ export function Chips({ options, value, onChange, counts }) {
 
 export function Segmented({ options, value, onChange }) {
   return (
-    <div className="inline-flex rounded-lg bg-neutral-100 p-1 text-sm">
+    <div className="inline-flex flex-wrap rounded-lg bg-neutral-100 p-1 text-sm">
       {options.map(([k, l]) => (
         <button key={k} onClick={() => onChange(k)} className={`px-3 h-8 rounded-md ${value === k ? "bg-white shadow-sm font-medium" : "text-neutral-600"}`}>
           {l}

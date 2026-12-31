@@ -50,6 +50,14 @@ const config = {
 
   // Wallet top-ups / Founding Pass stay closed until a payment provider is connected.
   paymentsEnabled: optional("PAYMENTS_ENABLED") === "on",
+  ads:{
+    live:optional("ADS_MODE")==="live",
+    enabled:optional("ADS_ENABLED")==="on",
+    payments:optional("ADS_PAYMENTS_ENABLED")==="on",
+    key:optional("RZP_KEY_ID"),
+    secret:optional("RZP_KEY_SECRET"),
+    webhook:optional("RZP_WEBHOOK_SECRET")
+  },
 
   jwtSecret,
   codeVaultKey,

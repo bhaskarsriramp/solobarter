@@ -1,0 +1,100 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import express from 'express';
+import nodemailer from 'nodemailer';
+import dns from 'node:dns';
+import mongoose from 'mongoose';
+import {randomUUID} from 'node:crypto';
+
+test("admin campaign queue without delivery",{skip:!process.env.TEST_MONGO_URI},async t=>{
+  const prefix="test"+randomUUID().replaceAll("-","")+"_";
+  const plural=mongoose.pluralize();
+  mongoose.pluralize(name=>prefix+plural(name));
+  const {installOutreach}=await import('./services/discoveryOutreach.js');
+  const {OutreachMailbox,OutreachLead}=await import('./models/Outreach.js');
+  await mongoose.connect(process.env.TEST_MONGO_URI,{dbName:"SolosaasDiscovery",autoIndex:false,autoCreate:false});
+  const app=express();
+  app.use(express.json(),(req,res,next)=>{
+    if(req.headers.test)req.founder={_id:"techiebhaskar7@gmail.com",verifiedAt:new Date()};
+    next()
+  });
+  const server=app.listen(0,"127.0.0.1");
+  t.after(async()=>{
+    server.close();
+    for(const model of Object.values(mongoose.models)){
+      if(model.collection.name.startsWith(prefix))await model.collection.drop().catch(e=>{if(e.code!==26)throw e});
+    }
+    mongoose.pluralize(plural);
+    await mongoose.disconnect()
+  });
+  assert.ok(OutreachLead.collection.name.startsWith(prefix));
+  await installOutreach(app);
+  const url="http://127.0.0.1:"+server.address().port+"/api/discovery/admin/outreach/";
+  assert.equal((await fetch(url+'mailboxes')).status,403);
+  async function call(path,body,method=body?"POST":"GET"){
+    const r=await fetch(url+path,{method,headers:{test:'1','Content-Type':'application/json'},body:JSON.stringify(body)});
+    const data=await r.json();
+    assert.ok(r.ok,path+" "+data.error);
+    return data
+  }
+  const {campaign}=await call("campaigns",{name:"Demo"});
+  const messages=[];
+  t.mock.method(nodemailer,"createTransport",()=>({
+    verify:async()=>true,
+    sendMail:async message=>{
+      messages.push(message);
+      return {messageId:"<mock-"+messages.length+"@example.org>"};
+    }
+  }));
+  const lookup=dns.lookup;
+  t.mock.method(dns,"lookup",(host,options,cb)=>host==="smtp.example.org"
+    ? cb(null,[{address:"1.1.1.1",family:4}])
+    : lookup(host,options,cb));
+  const {mailbox}=await call("mailboxes",{email:"demo@example.org",smtpHost:"smtp.example.org",smtpPort:465,password:randomUUID()});
+  const mb=await OutreachMailbox.findById(mailbox._id);
+  assert.ok(mb.pass.codeEnc);
+  assert.ok(!mailbox.pass);
+  const {mailboxes}=await call("mailboxes");
+  assert.equal(mailboxes.length,1);
+  assert.ok(!mailboxes[0].pass);
+  const lead=await OutreachLead.create({website:"https://example.org",email:"test@example.org",domain:"example.org",subject:"Test",body:"Draft",status:"draft",campaign:campaign._id});
+  await call("leads/"+lead.id+"/approve",{});
+  assert.equal((await call("send",{campaign:campaign._id,spreadHours:2,mailboxes:[mb.id]})).scheduled,1);
+  const other=await OutreachLead.create({website:"https://example.net",domain:"example.net",email:"other@example.net",status:"approved",body:"Test",subject:"Hello"});
+  assert.equal((await call("unschedule-all",{campaign:"none"})).moved,0);
+  assert.equal((await call("unschedule-all",{campaign:campaign._id})).moved,1);
+  assert.equal((await call("send",{campaign:"none",spreadHours:1,mailboxes:[mb.id]})).scheduled,1);
+  assert.equal((await OutreachLead.findById(lead.id)).status,"approved");
+  assert.equal((await OutreachLead.findById(other.id)).status,"scheduled");
+  await call("mailboxes/"+mb.id,{active:false},"PATCH");
+  assert.equal((await OutreachLead.findById(other.id)).status,"approved");
+  await call("mailboxes/"+mb.id,{active:true,dailyCap:6},"PATCH");
+  assert.equal((await call("mailboxes")).mailboxes[0].dailyCap,6);
+  assert.equal((await call("stats?range=7d")).perDay.length,7);
+  assert.equal((await call("stats?range=28d")).perDay.length,28);
+  assert.equal((await fetch(url+"stats?campaign=invalid",{headers:{test:"1"}})).status,400);
+  await call("campaigns/"+campaign._id,{archived:true},"PATCH");
+  assert.equal((await call("campaigns")).campaigns[0].archived,true);
+  await call("optouts",{value:"test@example.org"});
+  const [entry]=await call("optouts");
+  await call("optouts/"+entry._id,{},"DELETE");
+  assert.equal((await call("optouts")).length,0);
+  await call("settings",{followUpEnabled:true,followUpDays:3},"PUT");
+  await call("leads/"+lead.id,{subject:"Revised",body:"Founder discovery",followUpBody:"Hello again",followUpEnabled:true},"PATCH");
+  await call("leads/"+lead.id+"/test",{mailboxId:mb.id,to:"qa@example.org"});
+  assert.equal(messages[0].to,"qa@example.org");
+  assert.equal((await OutreachLead.findById(lead.id)).status,"approved");
+  await call("leads/"+lead.id+"/send-now",{mailboxId:mb.id});
+  assert.equal(messages[1].subject,"Revised");
+  assert.equal((await OutreachLead.findById(lead.id)).followUp.status,"pending");
+  const {handleMessage,sendLeadNow}=await import("./services/outreach.js");
+  await handleMessage(mb,{from:{value:[{address:lead.email}]},text:"Interested",inReplyTo:"<mock-2@example.org>"});
+  assert.equal((await OutreachLead.findById(lead.id)).followUp.status,"cancelled");
+  assert.equal((await call("sent")).rows[0].status,"replied");
+  await call("optouts",{value:other.email});
+  assert.equal((await sendLeadNow(other.id,mb.id)).status,"optout");
+  assert.equal(messages.length,2);
+  await call("mailboxes/"+mb.id,{},"DELETE");
+  assert.equal((await call("mailboxes")).mailboxes.length,0);
+  for(const path of ['campaigns','stats','sent','settings','leads?group=review','optouts'])await call(path);
+});

@@ -153,21 +153,25 @@ function CampaignDialog({ open, initial, onClose, onSaved }) {
 
 function Campaigns({ campaigns, reload, openQueue }) {
   const [form, setForm] = useState(null); // "new" | campaign
+  const [archiveError,setArchiveError]=useState("");
   const [showArchived, setShowArchived] = useState(false);
   if (!campaigns) return <div className="h-40 rounded-2xl border border-neutral-200 animate-pulse bg-neutral-50" />;
   const rows = campaigns.campaigns.filter((c) => showArchived || !c.archived);
   const archive = async (c) => {
-    await api(`/outreach/campaigns/${c._id}`, { method: "PATCH", body: { archived: !c.archived } });
+    setArchiveError("");
+    try { await api(`/outreach/campaigns/${c._id}`, { method: "PATCH", body: { archived: !c.archived } }); }
+    catch(e){setArchiveError(e.message);return}
     reload();
   };
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-neutral-500">One campaign per list of founders, so you can see which sources get replies. Totals here are all-time.</p>
-        <button onClick={() => setForm("new")} className={dark}>
+        <button onClick={() => setForm("new")} className={dark+" shrink-0 whitespace-nowrap"}>
           <Plus className="w-4 h-4" /> New campaign
         </button>
       </div>
+      {archiveError && <p role="alert" className="text-red-600">{archiveError}</p>}
       {!rows.length && !campaigns.noCampaign ? (
         <Empty>No campaigns yet. Create one, then add founders to it from the Queue.</Empty>
       ) : (
@@ -175,7 +179,7 @@ function Campaigns({ campaigns, reload, openQueue }) {
           {rows.map((c) => (
             <tr key={c._id} className={c.archived ? "opacity-60" : ""}>
               <td className="px-3 py-2.5">
-                <div className="font-medium">{c.name}</div>
+                <button className="font-medium text-left underline underline-offset-2 break-all" onClick={()=>openQueue(c._id)}>{c.name}</button>
                 <div className="text-xs text-neutral-500">
                   Created {ago(c.createdAt)}
                   {c.notes ? ` · ${c.notes}` : ""}
@@ -209,7 +213,7 @@ function Campaigns({ campaigns, reload, openQueue }) {
           ))}
           {campaigns.noCampaign && (
             <tr>
-              <td className="px-3 py-2.5 text-neutral-500">No campaign (added before campaigns)</td>
+              <td className="px-3 py-2.5 text-neutral-500"><button className="underline" onClick={()=>openQueue("none")}>No campaign</button></td>
               <td />
               <td className="px-3 py-2.5 tabular-nums">{num(campaigns.noCampaign.inQueue)}</td>
               <td className="px-3 py-2.5 tabular-nums">{num(campaigns.noCampaign.sent)}</td>
@@ -319,7 +323,7 @@ function Overview({ campaigns, camp, setCamp }) {
           </Card>
           <Card title="Right now">
             <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-neutral-600">
-              <span>Reading sites: <b className="text-neutral-950">{num((p.new || 0) + (p.researching || 0))}</b></span>
+              <span>Preparing drafts: <b className="text-neutral-950">{num((p.new || 0) + (p.researching || 0))}</b></span>
               <span>Drafts to review: <b className="text-neutral-950">{num(p.draft)}</b></span>
               <span>Approved: <b className="text-neutral-950">{num(p.approved)}</b></span>
               <span>Scheduled: <b className="text-neutral-950">{num(p.scheduled)}</b></span>
@@ -349,7 +353,7 @@ function ImportBox({ onDone, campaigns, camp, onNewCampaign }) {
       const r = await api("/outreach/leads/import", { method: "POST", body: { text, campaign: target } });
       setRes(r);
       if (r.added) setText("");
-      onDone();
+      onDone(r.added ? target : null);
     } catch (e) {
       setErr(e.message);
     } finally {
@@ -849,17 +853,17 @@ function Queue({ campaigns, camp, setCamp, reloadCampaigns }) {
   const [group, setGroup] = useState("review");
   const [q, setQ] = useState("");
   const { data, error, reload: reloadLeads } = useApi(`/outreach/leads?group=${group}&q=${encodeURIComponent(q)}&campaign=${camp}`);
-  const reload = () => {
+  const reload = React.useCallback(() => {
     reloadLeads();
     reloadCampaigns();
-  };
+  }, [reloadLeads, reloadCampaigns]);
   const [newCamp, setNewCamp] = useState(null); // callback after create
   const campName = campaigns?.campaigns?.find((x) => x._id === camp)?.name || (camp === "none" ? "No campaign" : "");
   const [sendOpen, setSendOpen] = useState(false);
   const [resendOpen, setResendOpen] = useState(false);
   const [confirm, setConfirm] = useState(null);
   const mbs = useApi("/outreach/mailboxes");
-  // Keep the "Reading sites" list fresh while it works.
+  // Keep the "Preparing drafts" list fresh while it works.
   useEffect(() => {
     if (!data?.counts?.working) return undefined;
     const t = setInterval(reload, 15000);
@@ -886,14 +890,14 @@ function Queue({ campaigns, camp, setCamp, reloadCampaigns }) {
   const c = data?.counts || {};
   return (
     <div className="space-y-5">
-      <ImportBox onDone={reload} campaigns={campaigns} camp={camp} onNewCampaign={(cb) => setNewCamp(() => cb)} />
+      <ImportBox onDone={target=>{if(target){setCamp(target);setGroup("working");setQ("")}reload()}} campaigns={campaigns} camp={camp} onNewCampaign={(cb) => setNewCamp(() => cb)} />
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs font-medium text-neutral-600">Showing</span>
         <CampaignPicker campaigns={campaigns} value={camp} onChange={setCamp} />
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Chips
-          options={[["review", "To review"], ["working", "Reading sites"], ["approved", "Approved"], ["scheduled", "Scheduled"], ["problems", "Problems"], ["skipped", "Skipped"]]}
+          options={[["review", "To review"], ["working", "Preparing drafts"], ["approved", "Approved"], ["scheduled", "Scheduled"], ["problems", "Problems"], ["skipped", "Skipped"]]}
           value={group}
           onChange={setGroup}
           counts={c}
@@ -993,11 +997,11 @@ function Queue({ campaigns, camp, setCamp, reloadCampaigns }) {
       </Confirm>
       <Confirm
         open={confirm === "unschedule"}
-        title="Unschedule everything?"
+        title={camp ? `Unschedule emails in ${campName}?` : "Unschedule emails across all campaigns?"}
         cta="Unschedule"
         onClose={() => setConfirm(null)}
         onConfirm={async () => {
-          await api("/outreach/unschedule-all", { method: "POST" });
+          await api("/outreach/unschedule-all", { method: "POST", body: { campaign: camp } });
           reload();
         }}
       >
@@ -1126,14 +1130,14 @@ function Sent({ campaigns, camp, setCamp }) {
 
 /* ───────────── Mailboxes ───────────── */
 
-const tenDaysAgo = () => new Date(Date.now() - 10 * 86400e3).toISOString().slice(0, 10);
+const today = () => new Date().toISOString().slice(0, 10);
 
 function MailboxForm({ presets, initial, onSaved, onCancel }) {
   const editing = !!initial;
   const [f, setF] = useState(
     initial
       ? { fromName: initial.fromName, dailyCap: initial.dailyCap || "", startedAt: String(initial.startedAt || "").slice(0, 10), password: "" }
-      : { email: "", fromName: "", preset: "zoho_in", smtpHost: "", smtpPort: 465, imapHost: "", imapPort: 993, password: "", startedAt: tenDaysAgo(), dailyCap: "" }
+      : { email: "", fromName: "", preset: "zoho_in", smtpHost: "", smtpPort: 465, imapHost: "", imapPort: 993, password: "", startedAt: today(), dailyCap: "" }
   );
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -1231,14 +1235,17 @@ function Mailboxes() {
     reload();
   };
   const toggle = async (mb) => {
-    await api(`/outreach/mailboxes/${mb._id}`, { method: "PATCH", body: { active: !mb.active } });
+    try {
+      await api(`/outreach/mailboxes/${mb._id}`, { method: "PATCH", body: { active: !mb.active } });
+      setTests(t=>({...t,[mb._id]:""}));
+    } catch(e){setTests(t=>({...t,[mb._id]:e.message}));return}
     reload();
   };
   return (
     <div className="space-y-4">
-      <div className="flex justify-between items-center gap-3">
-        <p className="text-sm text-neutral-500">Use an app password, not the account password. Replies are read from each inbox; nothing is added to the emails you send.</p>
-        <button onClick={() => setForm("new")} className={dark}>
+      <div className="flex flex-wrap justify-between items-center gap-3">
+        <p className="text-sm text-neutral-500">Connect with an app password. Enable IMAP to track replies and opt-outs.</p>
+        <button onClick={() => setForm("new")} className={dark+" shrink-0 whitespace-nowrap"}>
           <Plus className="w-4 h-4" /> Add mailbox
         </button>
       </div>
@@ -1335,6 +1342,8 @@ function Settings() {
   const [f, setF] = useState(null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [saveError,setSaveError]=useState("");
+  const [optError,setOptError]=useState("");
   const [newOpt, setNewOpt] = useState("");
   useEffect(() => {
     if (data) setF(data);
@@ -1348,10 +1357,11 @@ function Settings() {
   const save = async () => {
     setBusy(true);
     try {
+      setSaveError("");
       const { defaults, ...body } = f;
       setF({ ...(await api("/outreach/settings", { method: "PUT", body })), defaults });
       setSaved(true);
-    } finally {
+    } catch(e){setSaveError(e.message)} finally {
       setBusy(false);
     }
   };
@@ -1403,14 +1413,17 @@ function Settings() {
         <button onClick={save} disabled={busy} className={dark}>
           {busy && <Loader2 className="w-4 h-4 animate-spin" />} Save settings
         </button>
+        {saveError && <p role="alert" className="text-red-600">{saveError}</p>}
         {saved && <span className="text-sm text-emerald-700">Saved</span>}
       </div>
       <Card title="Never email" sub="Shared by every mailbox. Bounces and people who ask to stop are added automatically.">
         <div className="flex gap-2">
-          <input value={newOpt} onChange={(e) => setNewOpt(e.target.value)} placeholder="email@domain.com or domain.com" className={`${input} max-w-xs`} />
+          <input value={newOpt} style={{minWidth:0}} onChange={(e) => setNewOpt(e.target.value)} placeholder="email@domain.com or domain.com" className={`${input} max-w-xs`} />
           <button
             onClick={async () => {
-              await api("/outreach/optouts", { method: "POST", body: { value: newOpt } });
+              setOptError("");
+              try { await api("/outreach/optouts", { method: "POST", body: { value: newOpt } }); }
+              catch(e){setOptError(e.message);return}
               setNewOpt("");
               opt.reload();
             }}
@@ -1420,7 +1433,8 @@ function Settings() {
             Add
           </button>
         </div>
-        <ul className="mt-3 divide-y divide-neutral-100 text-sm max-h-72 overflow-y-auto">
+        {(optError||opt.error)&&<p role="alert" className="text-red-600">{optError||opt.error}</p>}
+        <ul className="mt-3 divide-y divide-neutral-100 text-sm max-h-72 overflow-y-auto break-all">
           {(opt.data || []).map((o) => (
             <li key={o._id} className="flex items-center justify-between py-2">
               <span>
@@ -1428,7 +1442,9 @@ function Settings() {
               </span>
               <button
                 onClick={async () => {
-                  await api(`/outreach/optouts/${o._id}`, { method: "DELETE" });
+                  setOptError("");
+                  try { await api(`/outreach/optouts/${o._id}`, { method: "DELETE" }); }
+                  catch(e){setOptError(e.message);return}
                   opt.reload();
                 }}
                 className="text-xs text-neutral-500 hover:text-red-600"
@@ -1444,26 +1460,30 @@ function Settings() {
   );
 }
 
-export default function Outreach() {
+export default function Outreach({direct,onDirect}) {
   const [tab, setTab] = useState(() => {
     try {
-      return sessionStorage.getItem("outreach-tab") || "overview";
+      const selected = (direct && new URLSearchParams(location.search).get("tab")) || sessionStorage.getItem("outreach-tab");
+      return TABS.some(([id])=>id===selected) || (direct && selected==="direct") ? selected : "overview";
     } catch {
       return "overview";
     }
   });
   useEffect(() => {
     try {
+      if(direct) window.history.replaceState(window.history.state,"","?admin=outreach&tab="+tab);
       sessionStorage.setItem("outreach-tab", tab);
     } catch {}
   }, [tab]);
   const [camp, setCamp] = useState("");
-  const { data: campaigns, reload: reloadCampaigns } = useApi("/outreach/campaigns");
+  const { data: campaigns, error: campaignError, reload: reloadCampaigns } = useApi("/outreach/campaigns");
   const shared = { campaigns, camp, setCamp };
   return (
     <div className="space-y-5">
       <PageHead title="Outreach" sub="Write to founders from your mailboxes, a few at a time, and track what comes back." />
-      <Segmented options={TABS} value={tab} onChange={setTab} />
+      <Segmented options={direct?[...TABS,["direct","Direct email"]]:TABS} value={tab} onChange={v=>{setTab(v);if(v==="direct")onDirect?.()}} />
+      {campaignError && <ErrorNote message={campaignError} onRetry={reloadCampaigns}/>}
+      {tab==="direct" && direct}
       {tab === "overview" && <Overview {...shared} />}
       {tab === "campaigns" && (
         <Campaigns

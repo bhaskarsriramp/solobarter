@@ -25,7 +25,9 @@ const cooldownUntil = new Map(); // apiKey -> timestamp
 
 async function loadPool() {
   if (pool.length && Date.now() - poolAt < KEYS_TTL_MS) return pool;
-  const docs = await TinyApiKey.find().lean();
+  const docs = process.env.DISCOVERY_TINY_KEYS
+    ? JSON.parse(process.env.DISCOVERY_TINY_KEYS).map((key,i)=>({key,label:"scanner-"+i}))
+    : await TinyApiKey.find().lean();
   pool = (docs || [])
     .filter((d) => (d.tiny_api_key || d.api_key || d.key) && d.active !== false && d.status !== "disabled")
     .map((d) => {

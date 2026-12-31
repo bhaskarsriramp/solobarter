@@ -1,4 +1,15 @@
-# Deploying Solo Barter
+# Deploying SoloSaaS Discovery
+
+Use the `discovery-production` branch of `bhaskarsriramp/solobarter`. Keep secrets in the existing VM environment. Stage only reviewed source and tests. After testing and committing, run from the repository root
+
+```powershell
+git push origin HEAD:refs/heads/discovery-production
+.\deploy\discovery-release.ps1
+```
+
+Pushing alone leaves production unchanged. The release command uses gcloud IAP to tell the Discovery VM to pull the matching commit from GitHub. Uncommitted files are excluded. The VM builds in a fresh directory under `~/solo-releases`, checks the API and publishes the new web entry point. The active backend directory is shown by `systemctl show solo -p WorkingDirectory --value`. Its parent contains the deployed commit in `REVISION`. To revert a release, revert the change in Git, test and run the same release sequence.
+
+## Legacy Solo Barter only
 
 Push to `solobranch`. GitHub Actions SSHes into **solosaas-vm** and runs `~/deploy.sh`, which pulls the branch and runs `deploy/vm-deploy.sh` from it: build the web app, copy the backend, restart pm2, check `/api/health`, reload nginx.
 

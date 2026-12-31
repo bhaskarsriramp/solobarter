@@ -4,7 +4,7 @@ import cors from "cors";
 import cookieParser from "cookie-parser";
 import mongoose from "mongoose";
 
-import authRoutes from "./routes/auth.js";
+import authRoutes, {requireAuth} from "./routes/auth.js";
 import onboardRoutes from "./routes/onboard.js";
 import startupRoutes from "./routes/startups.js";
 import matchRoutes from "./routes/matches.js";
@@ -78,7 +78,7 @@ app.use("/api/startups", startupRoutes);
 app.use("/api/matches", matchRoutes);
 app.use("/api/trades", tradeRoutes);
 app.use("/api/wallet", walletRoutes);
-app.use("/api/admin/outreach", adminOutreachRoutes);
+app.use("/api/admin/outreach", requireAuth, adminOutreachRoutes);
 app.use("/api/admin/waitlist", adminWaitlistRoutes);
 app.use("/api/admin/dms", adminDmRoutes);
 app.use("/api/waitlist", waitlistRoutes);

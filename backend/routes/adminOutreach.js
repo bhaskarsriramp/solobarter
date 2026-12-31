@@ -4,12 +4,12 @@
  */
 import express from "express";
 import mongoose from "mongoose";
-import { requireAuth } from "./auth.js";
+
 import { DEFAULT_FOLLOWUP, DEFAULT_GUIDANCE, OutreachCampaign, OutreachLead, OutreachMailbox, OutreachOptout, OutreachSettings, outreachSettings } from "../models/Outreach.js";
 import { PRESETS, queueResend, resendCandidates, addOptout, capFor, draftLead, importLeads, scheduleApproved, sealPassword, sendLeadNow, sendTestCopy, sentLast24h, testMailbox, warmupCap } from "../services/outreach.js";
 
 const router = express.Router();
-router.use(requireAuth, (req, res, next) => (req.user?.role === "admin" ? next() : res.status(403).json({ error: "Admin access required" })));
+router.use( (req, res, next) => (req.user?.role === "admin" ? next() : res.status(403).json({ error: "Admin access required" })));
 
 const DAY = 86400000;
 const isId = (v) => mongoose.isValidObjectId(String(v || ""));
@@ -17,13 +17,18 @@ const wrap = (fn) => async (req, res) => {
   try {
     await fn(req, res);
   } catch (err) {
-    if (!err.status) console.error("[outreach]", req.method, req.path, err);
+    if (!err.status) console.error("[outreach]", req.method, req.path, err.name, err.code);
     res.status(err.status || 500).json({ error: err.status ? err.message : "Something went wrong." });
   }
 };
 const bad = (message) => Object.assign(new Error(message), { status: 400 });
 /** ?campaign=<id> | none | (empty = all) → a filter on leads. */
-const byCampaign = (v) => (isId(v) ? { campaign: new mongoose.Types.ObjectId(String(v)) } : v === "none" ? { campaign: null } : {});
+const byCampaign = (v) => {
+  if (v === undefined || v === "") return {};
+  if (v === "none") return {campaign:null};
+  if (typeof v !== "string" || !isId(v)) throw bad("Select a valid campaign.");
+  return {campaign:new mongoose.Types.ObjectId(v)};
+};
 
 /* ───────────── Campaigns ───────────── */
 
@@ -96,7 +101,7 @@ function mailboxFields(b, creating) {
     if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email)) throw bad("Enter a valid email address.");
     out.email = email;
   }
-  const preset = PRESETS[b.preset];
+  const preset = Object.hasOwn(PRESETS,b.preset)?PRESETS[b.preset]:null;
   if (preset) Object.assign(out, { smtpHost: preset.smtpHost, smtpPort: preset.smtpPort, imapHost: preset.imapHost, imapPort: preset.imapPort });
   for (const k of ["smtpHost", "imapHost"]) if (b[k] !== undefined && !preset) out[k] = String(b[k]).trim();
   for (const k of ["smtpPort", "imapPort"]) if (b[k] !== undefined && !preset) out[k] = Number(b[k]) || undefined;
@@ -104,6 +109,8 @@ function mailboxFields(b, creating) {
   if (b.dailyCap !== undefined) out.dailyCap = Math.max(0, Math.min(1000, Math.round(Number(b.dailyCap) || 0)));
   if (b.startedAt) out.startedAt = new Date(b.startedAt);
   if (b.password) out.pass = sealPassword(b.password);
+  if(!creating && (out.smtpHost || out.imapHost || out.smtpPort || out.imapPort))throw bad("Create a new mailbox to change servers.");
+  if(creating && (![465,587].includes(out.smtpPort || 465) || (out.imapHost && (out.imapPort || 993)!==993)))throw bad("Use secure SMTP (465 or 587) and IMAP (993).");
   if (creating && !out.smtpHost) throw bad("Pick a provider or enter the SMTP server.");
   if (creating && !out.pass) throw bad("Enter the app password.");
   return out;
@@ -310,7 +317,7 @@ router.post("/redraft-all", wrap(async (req, res) => {
 }));
 
 /** Resend already-sent emails from one mailbox (e.g. a new one on solosaas.co). */
-const campaignArg = (v) => (isId(v) ? new mongoose.Types.ObjectId(String(v)) : v === "none" ? null : undefined);
+const campaignArg = (v) => byCampaign(v).campaign;
 router.get("/resend-preview", wrap(async (req, res) => {
   if (!isId(req.query.mailbox)) throw bad("Pick a mailbox.");
   const c = campaignArg(req.query.campaign);
@@ -361,7 +368,7 @@ router.post("/send", wrap(async (req, res) => {
 }));
 
 router.post("/unschedule-all", wrap(async (req, res) => {
-  const r = await OutreachLead.updateMany({ status: "scheduled" }, { $set: { status: "approved", mailbox: null, scheduledAt: null } });
+  const r = await OutreachLead.updateMany({ status: "scheduled", ...byCampaign(req.body?.campaign) }, { $set: { status: "approved", mailbox: null, scheduledAt: null } });
   res.json({ moved: r.modifiedCount });
 }));
 
@@ -370,7 +377,7 @@ router.post("/unschedule-all", wrap(async (req, res) => {
 function rangeOf(q) {
   const to = q.to ? new Date(`${q.to}T23:59:59.999Z`) : new Date();
   const days = { "7d": 7, "28d": 28, "90d": 90 }[q.range] || 0;
-  const from = q.from ? new Date(`${q.from}T00:00:00Z`) : new Date(to.getTime() - (days || 7) * DAY);
+  const from = q.from ? new Date(`${q.from}T00:00:00Z`) : new Date(Date.UTC(to.getUTCFullYear(),to.getUTCMonth(),to.getUTCDate()) - ((days || 7) - 1) * DAY);
   if (!(from < to)) throw bad("The start date must be before the end date.");
   return { from, to };
 }

@@ -121,34 +121,16 @@ const OLD_FOLLOWUPS = [
   `Two or three short sentences in the same thread, friendly, no guilt and no "just bumping". Add one new angle you didn't use in the first email (for example: they can start with a single seat for one month, or a founder in their space might be the first to try it). End with: "It's at solosaas.co if you want a look."`,
 ];
 
-export const DEFAULT_GUIDANCE = `Write a short email from one indie SaaS founder to another. Its only job is to make them curious and a little excited, so they visit solosaas.co. The website explains how it works; the email does not. It should sound like a founder in the same boat, honest and a bit playful, never a sales pitch.
+export const DEFAULT_GUIDANCE = `Write a short personal note from one founder to another. Mention one real feature from the research. Explain how listing on solosaas.co helps founders find relevant tools and helps others discover their product. Invite them to take a look. Avoid claims about traction, payment or free access. Keep the subject short and specific.`;
 
-What every email does, in this order:
-1. A warm, specific line about their product: the problem it solves, from the research. One sentence. Never list features or explain their product back to them.
-2. The relatable hook: as a fellow founder, you'd bet listing sites and launch directories didn't bring them many signups, probably close to zero. Say it as a friendly guess about founders like us, never as a fact about them. Vary the wording.
-3. Not another listing site: say lightly that you're not here to pitch another listing site, then that you're building a place where founders use each other's products, so each of them reaches a bigger audience at no cost. Present tense ("I'm building"). Never say "I built SoloSaaS" or describe it as finished.
-4. In simple terms, both ways: other founders get their product on a Pro plan, and they get Pro plans of tools they'd use anyway. Give two or three kinds of tools as examples (from "Their likely needs" below, or common ones like SEO, email marketing, social media, analytics, design) and always make the list open-ended, so it's clear there's much more (for example "an SEO, email marketing or social media tool, and plenty more"). Never a product name, and never sound like those are the only options.
-5. Curiosity: how it works, and how it helps them and the other founders, is at solosaas.co (plain text). Make them want to look. No signup steps, no "join", no waitlist.
-6. A short warm line to finish, like "Let's support and grow each other", in fresh words each time.
-Keep it short: 60 to 95 words, 5 or 6 short paragraphs of one or two sentences.
-
-Rules:
-- Founder to founder: plain, everyday words, short sentences, warm and a little cheeky. Plain text, no bullet points, no bold, no emojis, no exclamation marks, no words in capitals.
-- Don't gush. One kind word about their product, tied to what it really does.
-- Never invent facts about their product, their traction or their numbers. The signups line is always a guess ("I'd bet", "probably").
-- Never claim who is already on it or how many founders (no "we have founders who..."). No credits, seats, points or rules.
-- Never invent anything about yourself: no "I've been following you", "I use your product", "a friend mentioned you". Only say where we found them if a source is given.
-- Avoid: definitely, genuinely, completely, swap, marketplace, leverage, synergy, game-changer, revolutionize, unlock, seamless, robust, streamline, journey, "I hope this finds you well", "quick question", "touch base", "I'm not selling anything".
-- Subject: 2 to 6 words, lowercase is fine, sounds like a founder's note, no clickbait. Its style is chosen separately for each email.`;
-
-export const DEFAULT_FOLLOWUP = `Two or three short sentences in the same thread, founder to founder, friendly, no guilt and no "just bumping". One new angle you didn't use in the first email (for example: other founders could be among their first real users, or a kind of tool they'd get on a Pro plan). No credits, seats, signup steps, "join" or claims about who is on it. End with a curious, light pointer to solosaas.co.`;
+export const DEFAULT_FOLLOWUP = `Write a short, friendly check-in with one new idea about who could use their product. Ask whether they would like to list on solosaas.co. Never imply they replied.`;
 
 const settingsSchema = new Schema(
   {
     key: { type: String, default: "main", unique: true },
     guidance: { type: String, default: DEFAULT_GUIDANCE },
     followUpGuidance: { type: String, default: DEFAULT_FOLLOWUP },
-    followUpEnabled: { type: Boolean, default: true },
+    followUpEnabled: { type: Boolean, default: false },
     followUpDays: { type: Number, default: 4 },
     signature: { type: String, default: "{name}\nFounder, SoloSaaS" },
     optoutLine: { type: String, default: "Not for you? Reply \"no\" and I won't email again." },
@@ -164,7 +146,7 @@ export const OutreachOptout = mongoose.model("OutreachOptout", optoutSchema);
 export const OutreachSettings = mongoose.model("OutreachSettings", settingsSchema);
 
 export async function outreachSettings() {
-  const s = (await OutreachSettings.findOne({ key: "main" }).lean()) || (await OutreachSettings.create({ key: "main" })).toObject();
+  const s = await OutreachSettings.findOneAndUpdate({key:"main"},{$setOnInsert:{key:"main"}},{upsert:true,new:true,setDefaultsOnInsert:true}).lean();
   // Move untouched old defaults to the current ones.
   const set = {};
   // Untouched earlier defaults (matched by hash) move to the current instructions too.
