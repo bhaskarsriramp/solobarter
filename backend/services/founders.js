@@ -1,6 +1,7 @@
 import {installAdmin,isAdmin} from "./discoveryAdmin.js";
 import {installAnalytics} from "./productAnalytics.js";
 import {installCommunity} from "./community.js";
+import {installNotifications} from "./communityNotify.js";
 import {installInsights} from "./founderInsights.js";
 import {installPromotions} from "./promotions.js";
 import {transaction} from "./adPayments.js";
@@ -55,7 +56,9 @@ export async function installFounders(app,{db,digest,wrap,fail,mail=smtp,scan}){
   }));
   await installAdmin(app,{db,digest,wrap,fail,mail,scan});
   const noteInterest=await installInsights(app,{db,wrap,fail,permitted});
-  await installCommunity(app,{db,wrap,fail,permitted});
+  const notifications=await installNotifications({db});
+  await installCommunity(app,{db,wrap,fail,permitted,notify:notifications.notify});
+  notifications.start();
   const record=await installAnalytics(app,{db,digest,wrap,fail,permitted,noteInterest});
   const eligible=await installPromotions(app,{db,digest,wrap,fail,permitted,record});
   app.post(base+"/auth/:action",wrap(async(req,res)=>{

@@ -108,7 +108,9 @@ export default function Discovery(){
       return;
     }
     const next=user.domains.includes(requested)?requested:user.domains[0]||"";
-    const destination={discover:next,...(feed?{tab}:{})};
+    // Keep the product an email link pointed to.
+    const keep=["view","section"].filter(k=>feed&&params.has(k)).map(k=>[k,params.get(k)]);
+    const destination={discover:next,...(feed?{tab}:{}),...Object.fromEntries(keep)};
     try{
       const data=await request("GET");
       setItems(data.items);

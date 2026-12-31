@@ -10,6 +10,7 @@ import {installOutreach,startOutreach} from "./services/discoveryOutreach.js";
 import {isAdmin} from "./services/discoveryAdmin.js";
 import { isAllowedUrl } from "./services/netGuard.js";
 import {connectCache,cachedProfile,forgetProfile} from "./services/cache.js";
+import {installPreferences} from "./services/communityNotify.js";
 import {installLogos} from "./services/logos.js";
 
 const app = express();
@@ -32,6 +33,7 @@ let active = 0;
 app.get("/api/health",(_,res)=>res.status(db.readyState===1?200:503).json({ready:db.readyState===1}));
 connectCache(config.redisUrl);
 installLogos(app,{listings:access,wrap});
+installPreferences(app,{users:()=>db.collection("founders"),wrap});
 app.use("/api/discovery",(req,res,next)=>{
   res.set("Cache-Control","no-store");
   if(req.method!=="GET" && (req.get("origin")!==origin || !req.is("application/json")))

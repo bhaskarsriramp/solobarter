@@ -52,12 +52,12 @@ export function AccountDialog({initial,enabled,close,request,done}){
 
 // Reopening a product in the same visit is instant.
 const seen=new Map();
-function ProfileDialog({row,request,close,onSave,pending,saveError}){
+function ProfileDialog({row,start,request,close,onSave,pending,saveError}){
   const ref=useRef(null),panel=useRef(null);
   const [profile,setProfile]=useState(()=>seen.get(row.domain)||null);
   const [error,setError]=useState("");
   const [retry,setRetry]=useState(0);
-  const [section,setSection]=useState("overview");
+  const [section,setSection]=useState(["reviews","comments"].includes(start)?start:"overview");
   const community=useCommunity(row.domain,request);
   React.useLayoutEffect(()=>{
     const dialog=ref.current;
@@ -155,11 +155,11 @@ export function Feed({account,product,request,navigate,tab}){
   const view=params.get("view");
   function open(row){
     pick(row);
-    setParams(prev=>{const next=new URLSearchParams(prev);next.delete("view");next.append("view",row.domain);return next},{state:{fromFeed:true}});
+    setParams(prev=>{const next=new URLSearchParams(prev);next.delete("view");next.delete("section");next.append("view",row.domain);return next},{state:{fromFeed:true}});
   }
   function close(){
     if(location.state?.fromFeed)go(-1);
-    else setParams(prev=>{const next=new URLSearchParams(prev);next.delete("view");return next},{replace:true});
+    else setParams(prev=>{const next=new URLSearchParams(prev);next.delete("view");next.delete("section");return next},{replace:true});
   }
   useEffect(()=>{
     if(tab==="analytics"||tab==="promote"){setBusy(false);return}
@@ -209,7 +209,7 @@ export function Feed({account,product,request,navigate,tab}){
       {tab!=="saved"&&!r.score&&(i?rows[i-1].score>0:tab==="demand")&&<p className="more-label">{i?"Other products to explore":"No direct matches yet. Explore other products below."}</p>}
       <ProductRow row={r} onOpen={open} tab={tab} onSave={toggle} pending={!!saving||busy}/>
     </React.Fragment>)}
-    {opened&&<ProfileDialog key={opened.domain} row={opened} request={request} close={close} onSave={toggle} pending={!!saving||busy} saveError={saveError}/>}
+    {opened&&<ProfileDialog key={opened.domain} row={opened} start={params.get("section")} request={request} close={close} onSave={toggle} pending={!!saving||busy} saveError={saveError}/>}
     {error&&<p role="alert">{error} <button onClick={()=>setRetry(n=>n+1)}>Try again</button></p>}
     {busy?<LoaderCircle className="animate-spin"/>:!error&&data?.nextOffset!=null&&<button className="ds-btn" disabled={!!saving} onClick={()=>data.nextOffset===offset?setRetry(n=>n+1):setOffset(data.nextOffset)}>Show more products</button>}
   </section>

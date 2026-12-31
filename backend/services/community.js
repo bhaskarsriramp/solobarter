@@ -14,7 +14,7 @@ export function summary(reviews){
   return {total,average:total?Math.round(reviews.reduce((n,r)=>n+r.rating,0)/total*10)/10:0,counts};
 }
 
-export async function installCommunity(app,{db,wrap,fail,permitted}){
+export async function installCommunity(app,{db,wrap,fail,permitted,notify}){
   const users=db.collection("founders"),listings=db.collection("listings");
   const kinds={review:db.collection("productReviews"),comment:db.collection("productComments")};
   await kinds.review.createIndex({listing:1,email:1},{unique:true});
@@ -59,6 +59,12 @@ export async function installCommunity(app,{db,wrap,fail,permitted}){
       me:{name:people.get(me)?.displayName||"",...(({product,maker})=>({product,maker}))(author(me)),canReview:!req.founder.domains.includes(p.domain)&&maker!==me}});
   }));
 
+  /** A failed notification must never fail the post itself. */
+  async function tell(kind,id,product,author){
+    if(!notify)return;
+    try{await notify({kind,id,product,author,owner:(await owners([product])).get(product.domain)})}
+    catch(e){console.error("Notification not queued",e.name)}
+  }
   /** Saves a first or changed display name, or explains why the post can't go ahead. */
   async function named(req,res){
     if(!await permitted("community:"+req.founder._id,20,3600000)){fail(res,"You’re posting too quickly. Try again later.",429);return false}
@@ -81,7 +87,11 @@ export async function installCommunity(app,{db,wrap,fail,permitted}){
     const now=new Date(),key={listing:p._id,email:req.founder._id};
     const values={rating,body,good:text(req.body.good,160),better:text(req.body.better,160)};
     const old=await kinds.review.findOneAndUpdate(key,{$set:{...values,editedAt:now}},{includeResultMetadata:false});
-    if(!old)await kinds.review.insertOne({_id:randomUUID(),...key,...values,at:now,votes:[]});
+    if(!old){
+      const id=randomUUID();
+      await kinds.review.insertOne({_id:id,...key,...values,at:now,votes:[]});
+      await tell("review",id,p,req.founder._id);
+    }
     res.json({ok:true});
   }));
   app.post(base+"/community/comment",wrap(async(req,res)=>{
@@ -96,7 +106,9 @@ export async function installCommunity(app,{db,wrap,fail,permitted}){
       parent=target.parent||target._id;
     }
     if(!await named(req,res))return;
-    await kinds.comment.insertOne({_id:randomUUID(),listing:p._id,email:req.founder._id,body,at:new Date(),votes:[],...(parent?{parent}:{})});
+    const id=randomUUID();
+    await kinds.comment.insertOne({_id:id,listing:p._id,email:req.founder._id,body,at:new Date(),votes:[],...(parent?{parent}:{})});
+    await tell("comment",id,p,req.founder._id);
     res.json({ok:true});
   }));
   const target=req=>({col:Object.hasOwn(kinds,req.body?.type)?kinds[req.body.type]:null,id:String(req.body?.id)});

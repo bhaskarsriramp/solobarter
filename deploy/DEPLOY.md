@@ -71,6 +71,12 @@ Two separate keys, one per direction:
 
 The VM reaches GitHub through the alias `github-solobarter` in `~/.ssh/config`, so the repo remote is `git@github-solobarter:bhaskarsriramp/solobarter.git`.
 
+## Comment and review emails
+
+Makers are emailed about new comments and reviews from a dedicated Zoho mailbox. They stay off until it is set.
+Run `bash ~/solo-source/deploy/set-community-mail.sh` on the VM: it asks for the app password without showing it,
+checks the login with Zoho, saves both values in `~/.bashrc` and restarts the service.
+
 ## Redis
 
 `redis-server` runs on the VM, on localhost only, with `/etc/redis/solo.conf` (160 MB cap, append-only file).

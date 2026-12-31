@@ -99,6 +99,13 @@ const config = {
     from: optional("CONFIRMATION_MAIL_FROM", "SoloSaaS <confirmation@solosaas.co>"),
   },
 
+  // Tells makers about new comments and reviews. Off until both are set (deploy/set-community-mail.sh).
+  communityMail: {
+    user: optional("COMMUNITY_MAIL_USER"),
+    pass: optional("COMMUNITY_MAIL_PASS"),
+    from: optional("COMMUNITY_MAIL_FROM", `SoloSaaS <${optional("COMMUNITY_MAIL_USER")}>`),
+  },
+
   // Where "new seats to review" alerts go.
   adminAlertEmail: optional("ADMIN_ALERT_EMAIL", "hi@solosaas.co"),
 
