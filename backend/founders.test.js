@@ -22,7 +22,7 @@ test("OTP, account persistence and directional recommendations",{skip:!process.e
   const prefix="test_"+randomUUID()+"_";
   const db={getClient:()=>connection.getClient(),collection:name=>connection.db.collection(prefix+name)};
   t.after(async()=>{
-    for(const name of ["listings","limits","founders","founderSessions","founderCodes","productInvites","founderOutreach","productActivity","productAnalyticsAccess","adLedger","adCampaigns","adAccounts","adSettings","landingEvents","founderInterests","founderUsage"])await db.collection(name).drop().catch(e=>{if(e.code!==26)throw e});
+    for(const name of ["listings","limits","founders","founderSessions","founderCodes","productInvites","founderOutreach","productActivity","productAnalyticsAccess","adLedger","adCampaigns","adAccounts","adSettings","landingEvents","founderInterests","founderUsage","productReviews","productComments"])await db.collection(name).drop().catch(e=>{if(e.code!==26)throw e});
     await connection.close();
   });
   let code;

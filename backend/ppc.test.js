@@ -18,7 +18,7 @@ test("Checkout requires matching credentials and isolates live funds",()=>{
 });
 import {discoveryFeed} from "./services/founders.js";
 
-test("Prepaid ranking, checkout, deduplication and network cap",{skip:!process.env.TEST_MONGO_URI},async t=>{
+test("Prepaid ranking, checkout, deduplication and one charge per account",{skip:!process.env.TEST_MONGO_URI},async t=>{
   const conn=await mongoose.createConnection(process.env.TEST_MONGO_URI,{dbName:"ppc_test_"+randomUUID().replaceAll("-","")}).asPromise();
   const db=conn.db;
   db.getClient=()=>conn.getClient();
@@ -96,10 +96,10 @@ test("Prepaid ranking, checkout, deduplication and network cap",{skip:!process.e
   await until(async()=>await balance()===975);
   const links=await Promise.all(Array.from({length:20},(_,i)=>feed("user"+i)));
   await Promise.all(links.map((f,i)=>click(f.rows[0].go,"user"+i)));
-  await until(async()=>await balance()===950&&visits===22);
+  await until(async()=>await balance()===475&&visits===22);
   assert.equal((await feed()).rows[0].domain,domain);
-  assert.equal(await ledger.countDocuments({type:"click"}),2);
-  assert.equal(await balance(),950);
+  assert.equal(await ledger.countDocuments({type:"click"}),21);
+  assert.equal(await balance(),475);
   assert.equal((await post("campaign",{...campaign,active:false})).status,200);
   assert.equal((await feed()).rows[0].domain,"free.test");
 });

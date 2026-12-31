@@ -32,7 +32,7 @@ function Tags({label,values}){
   return <div className="facts"><strong>{label}</strong><div>{values.map(v=><span key={v}>{v}</span>)}</div></div>;
 }
 const networks={twitter:"X",linkedin:"LinkedIn",github:"GitHub",product_hunt:"Product Hunt",youtube:"YouTube",tiktok:"TikTok"};
-export function OverviewAndFacts({product:p,saved,onSave,pending,error,go}){
+export function OverviewAndFacts({product:p,saved,onSave,pending,error,go,tabs,panel}){
   useProductView(p.domain);
   const tags=[...new Set([p.category,...(p.offers||[])].filter(Boolean))];
   const integrations=p.integrations?.join(", ");
@@ -47,6 +47,8 @@ export function OverviewAndFacts({product:p,saved,onSave,pending,error,go}){
       </div>
     </section>
     {error&&<p role="alert">{error}</p>}
+    {tabs}
+    {panel||<>
     <div className="overview-grid">
       <section>
         <h2>Overview</h2><p>{p.description||p.problem||p.tagline}</p>
@@ -65,6 +67,7 @@ export function OverviewAndFacts({product:p,saved,onSave,pending,error,go}){
     </div>
     {p.screenshots?.map(src=><img key={src} loading="lazy" alt={p.name+" product preview"} src={src} referrerPolicy="no-referrer" onError={e=>e.target.hidden=true}/>)}
     {!!p.howItWorks?.length&&<details><summary>How it works</summary>{p.howItWorks.map((s,i)=><p key={i}><strong>{i+1}. {s.title} </strong>{s.description}</p>)}</details>}
+    </>}
   </>;
 }
 export default function ProductDetails({product:p}){

@@ -17,6 +17,7 @@ app.disable("x-powered-by");
 app.set("trust proxy", "loopback");
 installAdWebhook(app,mongoose.connection);
 app.use("/api/discovery/admin",express.json({limit:"160kb"}));
+app.use("/api/discovery/community",express.json({limit:"16kb"}));
 app.use(express.json({limit:"4kb"}), cookieParser());
 const origin = "https://solosaas.co";
 const digest = value => createHmac("sha256",process.env.JWT_SECRET).update(value).digest("hex");

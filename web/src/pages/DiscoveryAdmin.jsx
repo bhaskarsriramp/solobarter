@@ -1,14 +1,15 @@
 import ProductManager from "./ProductManager";
 import ProductAnalytics from "./ProductAnalytics";
 import Promote from "./Promote";
+import {CommunityAdmin} from "./Community";
 import FounderInsights,{useInsights,place,spent} from "./FounderInsights";
 import Outreach from "./admin/Outreach";
 import React,{useEffect,useState} from "react";
-import {Activity,ArrowUpRight,Boxes,Check,Copy,LayoutDashboard,Link2,Mail,Plus,RefreshCw,Search,Users,X} from "lucide-react";
+import {Activity,ArrowUpRight,Boxes,Check,Copy,LayoutDashboard,Link2,Mail,MessageSquare,Plus,RefreshCw,Search,Users,X} from "lucide-react";
 import "./adminDiscovery.css";
 
 const root="/api/discovery/admin";
-const sections=[["Overview",LayoutDashboard],["Analytics",Activity],["Products",Boxes],["Submit product",Plus],["Founder links",Link2],["Founders",Users],["Outreach",Mail]];
+const sections=[["Overview",LayoutDashboard],["Analytics",Activity],["Products",Boxes],["Submit product",Plus],["Founder links",Link2],["Founders",Users],["Community",MessageSquare],["Outreach",Mail]];
 sections.splice(2,0,["Promotions",Activity]);
 const slug=name=>name.toLowerCase().replaceAll(" ","-");
 function currentPage(){
@@ -171,6 +172,7 @@ export default function Admin({account,request,login,logout}){
         }}>Replace link</button>}</div>
       </div>}
       {controls(Object.keys(label))}<Table headers={["Product","Recipient","Status","Opens","Created","Used","Link"]} rows={links.filter(i=>match(i.domain,i.email,find(i.domain)?.name)&&(filter==="All"||filter===i.status)).map(i=>[i._id,i.domain,i.email,<Status value={i.status}/>,i.opens,stamp(i.createdAt),stamp(i.usedAt),<button onClick={()=>{pick(i._id);window.scrollTo(0,0)}}>View link</button>])}/></>}
+    {page==="Community"&&<CommunityAdmin version={data} {...{request,stamp,Table}}/>}
     {page==="Founders"&&<>
       {founder&&<FounderInsights email={founder} request={request} close={()=>showFounder("")} {...{stamp,Stats,Table}}/>}
       {insights.error&&<p role="alert">{insights.error}</p>}

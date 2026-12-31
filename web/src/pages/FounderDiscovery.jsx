@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from "react";
 import {useLocation,useNavigate,useSearchParams} from "react-router-dom";
 import {Logo,OverviewAndFacts,visitUrl,trackProduct} from "./ProductDetails";
+import {useCommunity,CommunityTabs,CommunityPanel} from "./Community";
 import ProductAnalytics from "./ProductAnalytics";
 import Promote from "./Promote";
 import {ArrowUpRight,Bookmark,Tag,LoaderCircle,Mail,Search,X} from "lucide-react";
@@ -56,6 +57,8 @@ function ProfileDialog({row,request,close,onSave,pending,saveError}){
   const [profile,setProfile]=useState(()=>seen.get(row.domain)||null);
   const [error,setError]=useState("");
   const [retry,setRetry]=useState(0);
+  const [section,setSection]=useState("overview");
+  const community=useCommunity(row.domain,request);
   React.useLayoutEffect(()=>{
     const dialog=ref.current;
     const trigger=document.activeElement;
@@ -79,8 +82,10 @@ function ProfileDialog({row,request,close,onSave,pending,saveError}){
     onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===e.currentTarget)close()}}>
     <div className="listing-panel" ref={panel} tabIndex={-1}>
       <div className="listing-bar"><button type="button" aria-label="Close product details" onClick={close}><X size={22}/></button></div>
-      {shown&&<OverviewAndFacts product={shown} go={row.go} saved={!!saved} pending={pending} error={saveError} onSave={()=>onSave({...row,saved:!!saved})}/>}
-      {!profile&&(error?<p role="alert">{error} <button onClick={()=>setRetry(n=>n+1)}>Try again</button></p>:
+      {shown&&<OverviewAndFacts product={shown} go={row.go} saved={!!saved} pending={pending} error={saveError} onSave={()=>onSave({...row,saved:!!saved})}
+        tabs={<CommunityTabs tab={section} select={setSection} data={community.data}/>}
+        panel={section!=="overview"&&<CommunityPanel tab={section} community={community} name={shown.name||row.domain}/>}/>}
+      {!profile&&section==="overview"&&(error?<p role="alert">{error} <button onClick={()=>setRetry(n=>n+1)}>Try again</button></p>:
         <p role="status">{shown?"Loading more details…":"Loading "+row.domain+"…"}</p>)}
     </div>
   </dialog>

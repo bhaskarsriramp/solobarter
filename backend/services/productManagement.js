@@ -63,7 +63,7 @@ export function manageProducts(app,{db,wrap,fail,transaction,root}){
       if(!deleted)return false;
       await db.collection("productActivity").deleteMany({listing:deleted._id},{session});
       await db.collection("productAnalyticsAccess").deleteOne({_id:deleted._id},{session});
-      await db.collection("founderInterests").deleteMany({listing:deleted._id},{session});
+      for(const name of ["founderInterests","productReviews","productComments"])await db.collection(name).deleteMany({listing:deleted._id},{session});
       for(const name of ["adCampaigns","live_adCampaigns"])await db.collection(name).updateOne({_id:deleted._id},{$set:{active:false,removed:true}},{session});
       await db.collection("founders").updateMany({$or:[{domains:domain},{bookmarks:domain}]},{$pull:{domains:domain,bookmarks:domain}},{session});
       await db.collection("productInvites").updateMany({domain,deletedAt:{$exists:false}},{$set:{deletedAt:now,revokedAt:now}},{session});
