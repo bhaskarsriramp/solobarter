@@ -1,15 +1,14 @@
 /**
  * Single place where SoloSaaS reads its settings.
  *
- * Production (solosaas-vm): every value comes from `export NAME=...` lines in
- * ~/.bashrc. deploy/vm-deploy.sh loads them and starts pm2 with --update-env,
- * the same way the Clipo VM works. No secret ever lives in the repo.
+ * Production: systemd sources the VM user's private ~/.bashrc before Node starts.
+ * Keep exports above the non-interactive shell return.
  *
  * Local development: copy backend/.env.example to backend/.env (gitignored).
- * `dotenv/config` is imported first so .env is loaded before any other module
- * reads process.env. It never overrides variables that are already set.
+ * Local values never override variables already in the environment.
  */
-import "dotenv/config";
+import dotenv from "dotenv";
+if (process.env.NODE_ENV?.trim() !== "production") dotenv.config();
 
 function required(name) {
   const v = process.env[name];
