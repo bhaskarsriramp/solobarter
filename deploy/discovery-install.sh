@@ -9,8 +9,10 @@ git archive "$sha" backend web | tar -x -C "$release"
 cd "$release"
 npm ci --prefix web --include=dev --ignore-scripts --no-audit --no-fund
 npm --prefix web run build -- --mode launch
+rm -rf -- "$release/web/node_modules"
 npm ci --prefix backend --omit=dev --ignore-scripts --no-audit --no-fund
 node --check backend/discovery.js
+node --test backend/discoveryDeploy.test.js
 test -s web/dist/index.html
 printf '%s\n' "$sha" > REVISION
 
@@ -32,12 +34,13 @@ rollback() {
 }
 trap rollback ERR
 set_backend "$release/backend"
-curl --retry 12 --retry-delay 2 --retry-connrefused -fsS http://127.0.0.1:5017/api/health | grep -q '"ready":true'
+curl --retry 12 --retry-delay 2 --retry-connrefused -fsS http://127.0.0.1:5017/api/health | grep -Fq "$sha"
 # Retain assets for browsers that still have the previous page open.
 for asset in web/dist/*; do
   if [[ "$asset" != web/dist/index.html ]]; then sudo cp -r "$asset" "$site/"; fi
 done
 sudo install -m 644 web/dist/index.html "$site/index.next"
 sudo mv "$site/index.next" "$site/index.html"
+sudo install -m 644 REVISION "$site/revision.txt"
 trap - ERR
 echo "Activated $sha"

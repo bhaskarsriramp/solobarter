@@ -1,4 +1,6 @@
 import {installFounders} from "./services/founders.js";
+import {queueDiscovery} from "./services/discoveryDeploy.js";
+import {readFileSync,existsSync} from "node:fs";
 import {installAdWebhook} from "./services/adPayments.js";
 import express from "express";
 import cookieParser from "cookie-parser";
@@ -26,7 +28,10 @@ const wrap = fn => (req,res,next)=>Promise.resolve(fn(req,res,next)).catch(next)
 const fullProfile = {_id:0,owner:0,seededBy:0,submittedAt:0};
 let active = 0;
 
-app.get("/api/health",(_,res)=>res.status(db.readyState===1?200:503).json({ready:db.readyState===1}));
+const revisionFile=new URL("../REVISION",import.meta.url);
+const revision=existsSync(revisionFile)?readFileSync(revisionFile,"utf8").trim():undefined;
+app.get("/api/health",(_,res)=>res.set("Cache-Control","no-store").status(db.readyState===1?200:503).json({ready:db.readyState===1,revision}));
+app.post("/api/deploy/discovery",wrap(queueDiscovery));
 app.use("/api/discovery",(req,res,next)=>{
   res.set("Cache-Control","no-store");
   if(req.method!=="GET" && (req.get("origin")!==origin || !req.is("application/json")))
