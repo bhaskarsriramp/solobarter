@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import ProductDetails from "./ProductDetails";
 import {LoaderCircle, LogOut, Menu, X, BarChart3, Megaphone, Shield} from "lucide-react";
-import DiscoveryLanding,{landingEvent} from "./DiscoveryLanding";
+import LandingV2,{landingEvent} from "./LandingV2";
 import "./discovery.css";
 const key = "solo.preview.listings.v1";
 const live = import.meta.env.MODE === "launch";
@@ -191,5 +191,5 @@ export default function Discovery(){
         <button className="ds-btn" disabled={busy||submitting||!product.scannedAt} onClick={()=>connect(account)}>{connected?"Go to Discovery":"Submit Product"}</button></section>}
       </>}
     </main></div>;
-  return <DiscoveryLanding {...{session,dialog,submit,url,type,busy,error,items}}/>;
+  return <LandingV2 {...{session,dialog,submit,url,type,busy,error}}/>;
 }
