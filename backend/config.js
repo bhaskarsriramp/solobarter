@@ -46,6 +46,8 @@ const config = {
   appUrl: optional("APP_URL", "https://solosaas.co"),
 
   mongoUri: required("MONGO_URI"),
+  // Speeds up profiles and logos and buffers visitor events. The site works without it.
+  redisUrl: optional("REDIS_URL", isProd ? "redis://127.0.0.1:6379" : ""),
 
   // Wallet top-ups / Founding Pass stay closed until a payment provider is connected.
   paymentsEnabled: optional("PAYMENTS_ENABLED") === "on",

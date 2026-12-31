@@ -9,6 +9,8 @@ import { scan } from "./services/discoveryScan.js";
 import {installOutreach,startOutreach} from "./services/discoveryOutreach.js";
 import {isAdmin} from "./services/discoveryAdmin.js";
 import { isAllowedUrl } from "./services/netGuard.js";
+import {connectCache,cachedProfile,forgetProfile} from "./services/cache.js";
+import {installLogos} from "./services/logos.js";
 
 const app = express();
 app.disable("x-powered-by");
@@ -27,6 +29,8 @@ const fullProfile = {_id:0,owner:0,seededBy:0,submittedAt:0};
 let active = 0;
 
 app.get("/api/health",(_,res)=>res.status(db.readyState===1?200:503).json({ready:db.readyState===1}));
+connectCache(config.redisUrl);
+installLogos(app,{listings:access,wrap});
 app.use("/api/discovery",(req,res,next)=>{
   res.set("Cache-Control","no-store");
   if(req.method!=="GET" && (req.get("origin")!==origin || !req.is("application/json")))
@@ -48,9 +52,11 @@ app.get("/api/discovery",wrap(async(req,res)=>{
   res.json({items,account:req.founder?{email:req.founder._id,domains,admin:isAdmin(req.founder)}:null,signupEnabled:req.signupEnabled});
 }));
 app.get("/api/discovery/profile",wrap(async(req,res)=>{
-  const row=await access().findOne({domain:String(req.query.domain),scannedAt:{$exists:true}},{projection:fullProfile});
+  const domain=String(req.query.domain);
+  if(domain.length>253)return fail(res,"Product not found.",404);
+  const row=await cachedProfile(domain,()=>access().findOne({domain,scannedAt:{$exists:true}},{projection:fullProfile}));
   if(!row)return fail(res,"Product not found.",404);
-  res.json(row);
+  res.json(req.founder?{...row,saved:!!req.founder.bookmarks?.includes(domain)}:row);
 }));
 async function withinBudget(ip){
   const hour=Math.floor(Date.now()/3600000);
@@ -87,6 +93,7 @@ app.post("/api/discovery",wrap(async(req,res)=>{
     const row=await access().findOneAndUpdate({_id:existing._id,owner:req.owner,updatedAt:existing.updatedAt},
       {$set:{...profile,updatedAt:new Date()}},{projection:fullProfile,returnDocument:"after",includeResultMetadata:false});
     if(!row) return fail(res,"Listing changed during the scan. Please reload.",409);
+    await forgetProfile(domain);
     return res.json({...row,categories});
   }
   const now=new Date();

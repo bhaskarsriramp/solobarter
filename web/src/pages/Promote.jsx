@@ -16,12 +16,14 @@ function loadCheckout(){
 }
 
 function PromoteGuide({product,data,onDismiss}){
-  const ref=React.useRef(null);
+  const ref=React.useRef(null),body=React.useRef(null);
   const budget=[1000,2500,5000,10000].find(n=>n>=data.price);
   const clicks=Math.floor(budget/data.price);
   React.useLayoutEffect(()=>{
     const dialog=ref.current;
     dialog.showModal();
+    // Otherwise the browser focuses, and outlines, the close button.
+    body.current.focus({preventScroll:true});
     return ()=>dialog.close();
   },[]);
   return <dialog className="promo-guide" ref={ref} aria-labelledby="guide-title"
@@ -29,23 +31,22 @@ function PromoteGuide({product,data,onDismiss}){
     <div className="guide-bar"><span><Megaphone size={19}/> How Promote works</span>
       <button aria-label="Close guide" onClick={onDismiss}><X size={21}/></button>
     </div>
-    <div className="guide-body">
+    <div className="guide-body" ref={body} tabIndex={-1}>
       <h2 id="guide-title">Reach founders who need what you offer</h2>
       <p>Promote puts <strong>{product.name}</strong> ahead of free listings in <strong>Tools for you</strong> when your product matches a founder’s needs.</p>
       <div className="guide-layout">
         <div className="guide-steps">
           <div><Layers/><section><strong>Get matched by relevance</strong>
-            <p>SoloSaaS compares what you offer with each product’s needs. Matching paid listings appear first and carry a Sponsored label.</p></section></div>
+            <p>SoloSaaS compares what you offer with each product’s needs. Matching paid listings appear on the top of the list.</p></section></div>
           <div><MousePointerClick/><section><strong>Pay only for Visit clicks</strong>
-            <p>Each valid sponsored Visit click costs {usd(data.price)}. Impressions, profile views and saves are free. Repeat clicks from the same account on your product cost nothing extra that UTC day.</p></section></div>
+            <p>Each valid & unique sponsored Visit click costs {usd(data.price)}. Impressions, profile views and saves are free. Repeat clicks from the same account on your product cost nothing extra that UTC day.</p></section></div>
           <div><Wallet/><section><strong>Stay in control of spending</strong>
-            <p>Top up your wallet, set an optional daily limit and start your campaign. Pause anytime. If your budget runs out, your free listing stays visible.</p></section></div>
+            <p>Top up your wallet and start your campaign. Pause anytime. If your budget runs out, your free listing stays visible.</p></section></div>
         </div>
         <aside>
           <small>Example budget</small>
           <div className="guide-math"><b>{usd(budget)}</b><ArrowRight/><b>{clicks} {clicks===1?"click":"clicks"}</b></div>
           <p>At {usd(data.price)} per click, this balance covers up to {clicks} paid {clicks===1?"click":"clicks"}. Actual visits depend on demand.</p>
-          <div className="guide-example"><strong>{product.name}</strong><span className="ad-label">Sponsored</span></div>
           <p>Track paid clicks and spending in Promote.</p>
         </aside>
       </div>
@@ -94,7 +95,7 @@ export default function Promote({product,request,admin=false}){
     });
   }
   const d=data;
-  const status=!d?"":d.blocked?"Paused by admin":!d.enabled?"Promotions disabled":!d.active?"Paused":d.changed?"Review new price":d.balance<d.price?"Balance too low":d.limit&&d.limit-d.spent<d.price?"Daily limit reached":"Active";
+  const status=!d?"":d.blocked?"Paused by admin":!d.enabled?"Promotions disabled":!d.active?"Paused":d.changed?"Review new price":d.balance<d.price?"Balance too low":"Active";
   return <section className="ppc">
     <div className="ppc-line"><h2>{admin?"Sponsored listings":"Promote "+product.name}</h2>
       <div className="promo-actions">
@@ -123,9 +124,8 @@ export default function Promote({product,request,admin=false}){
         <div className="ppc-summary">{[["Wallet balance",usd(d.balance)],["Spent today",usd(d.spent)],["Paid clicks",d.clicks],["Total spend",usd(d.cost)]].map(([label,value])=><div key={label}>{label}<b>{value}</b></div>)}</div>
         <form onSubmit={checkout}><label>Prepaid wallet<select name="amount">{[1000,2500,5000,10000].map(n=><option key={n} value={n}>{usd(n)}</option>)}</select></label>
           <button disabled={!d.checkout}>Top up</button></form>
-        <form onSubmit={e=>{e.preventDefault();update({domain,price:d.price,active:true,limit:cents(new FormData(e.currentTarget).get("limit"))})}}>
-          <label>Daily limit in USD (optional)<input name="limit" type="number" step=".01" min={d.price/100} max="10000" placeholder="No limit" defaultValue={d.limit?d.limit/100:""}/></label>
-          <button disabled={!d.enabled||d.blocked||d.balance<d.price}>{d.active&&!d.changed?"Update campaign":"Start campaign"}</button>
+        <form onSubmit={e=>{e.preventDefault();update({domain,price:d.price,active:true})}}>
+          {(!d.active||d.changed)&&<button disabled={!d.enabled||d.blocked||d.balance<d.price}>Start campaign</button>}
           {d.active&&<button type="button" onClick={()=>update({domain,active:false})}>Pause</button>}
         </form>
       </>}

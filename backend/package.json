@@ -23,6 +23,7 @@
     "mongoose": "^8.9.2",
     "node-cron": "^3.0.3",
     "nodemailer": "^10.6.1",
-    "razorpay": "^2.9.8"
+    "razorpay": "^2.9.8",
+    "redis": "^5.12.5"
   }
 }

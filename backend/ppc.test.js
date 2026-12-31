@@ -18,7 +18,7 @@ test("Checkout requires matching credentials and isolates live funds",()=>{
 });
 import {discoveryFeed} from "./services/founders.js";
 
-test("Prepaid ranking, checkout, deduplication and daily spend",{skip:!process.env.TEST_MONGO_URI},async t=>{
+test("Prepaid ranking, checkout, deduplication and network cap",{skip:!process.env.TEST_MONGO_URI},async t=>{
   const conn=await mongoose.createConnection(process.env.TEST_MONGO_URI,{dbName:"ppc_test_"+randomUUID().replaceAll("-","")}).asPromise();
   const db=conn.db;
   db.getClient=()=>conn.getClient();
@@ -48,7 +48,7 @@ test("Prepaid ranking, checkout, deduplication and daily spend",{skip:!process.e
   const post=(path,body,headers={})=>fetch(root+"/api/discovery/ads/"+path,{method:"POST",headers:{"content-type":"application/json",actor:owner,seller:"yes",...headers},body:JSON.stringify(body)});
   const feed=async(actor="viewer",tab="useful")=>discoveryFeed(listings,p,[p.domain],tab,0,[],await eligible({founder:{_id:actor,domains:[p.domain],verifiedAt:new Date()}},p));
   assert.equal((await feed()).rows[0].domain,"free.test");
-  const campaign={domain,price:25,active:true,limit:50};
+  const campaign={domain,price:25,active:true};
   const dashboard=headers=>fetch(root+"/api/discovery/ads?domain="+domain,{headers});
   const first=await dashboard({actor:owner,seller:"yes"});
   assert.equal(first.status,200);
@@ -97,8 +97,9 @@ test("Prepaid ranking, checkout, deduplication and daily spend",{skip:!process.e
   const links=await Promise.all(Array.from({length:20},(_,i)=>feed("user"+i)));
   await Promise.all(links.map((f,i)=>click(f.rows[0].go,"user"+i)));
   await until(async()=>await balance()===950&&visits===22);
-  assert.equal((await feed()).rows[0].domain,"free.test");
+  assert.equal((await feed()).rows[0].domain,domain);
   assert.equal(await ledger.countDocuments({type:"click"}),2);
   assert.equal(await balance(),950);
   assert.equal((await post("campaign",{...campaign,active:false})).status,200);
+  assert.equal((await feed()).rows[0].domain,"free.test");
 });

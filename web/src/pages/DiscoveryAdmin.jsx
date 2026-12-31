@@ -1,6 +1,7 @@
 import ProductManager from "./ProductManager";
 import ProductAnalytics from "./ProductAnalytics";
 import Promote from "./Promote";
+import FounderInsights,{useInsights,place,spent} from "./FounderInsights";
 import Outreach from "./admin/Outreach";
 import React,{useEffect,useState} from "react";
 import {Activity,ArrowUpRight,Boxes,Check,Copy,LayoutDashboard,Link2,Mail,Plus,RefreshCw,Search,Users,X} from "lucide-react";
@@ -66,6 +67,8 @@ export default function Admin({account,request,login,logout}){
   const [manage,openProduct]=useState(null);
   const [sender,selectSender]=useState("");
   const [period,range]=useState(30);
+  const [founder,showFounder]=useState("");
+  const insights=useInsights(request,!!account?.admin&&page==="Founders"&&data);
   useEffect(()=>{
     const sync=()=>go(currentPage(),false);
     window.addEventListener("popstate",sync);
@@ -86,7 +89,7 @@ export default function Admin({account,request,login,logout}){
   const invite=links.find(i=>i._id===selected);
   function go(name,push=true){
     if(push && name!==page) window.history.pushState(null,"","?admin="+slug(name));
-    setPage(name);openProduct(null);selectSender("");query("");choose("All");warn("");notice("");pick(null);write(null);
+    setPage(name);openProduct(null);showFounder("");selectSender("");query("");choose("All");warn("");notice("");pick(null);write(null);
     fill({url:"",email:"",permission:false});window.scrollTo(0,0)
   }
   function compose(i){sessionStorage.setItem("outreach-tab","direct");go("Outreach");fill({url:i.domain,email:i.email,permission:false})}
@@ -168,6 +171,10 @@ export default function Admin({account,request,login,logout}){
         }}>Replace link</button>}</div>
       </div>}
       {controls(Object.keys(label))}<Table headers={["Product","Recipient","Status","Opens","Created","Used","Link"]} rows={links.filter(i=>match(i.domain,i.email,find(i.domain)?.name)&&(filter==="All"||filter===i.status)).map(i=>[i._id,i.domain,i.email,<Status value={i.status}/>,i.opens,stamp(i.createdAt),stamp(i.usedAt),<button onClick={()=>{pick(i._id);window.scrollTo(0,0)}}>View link</button>])}/></>}
-    {page==="Founders"&&<>{controls()}<Table headers={["Verified account","Signed up","Last login","Products","Claimed with invite"]} rows={founders.filter(f=>match(f._id,...f.domains)).map(f=>[f._id,f._id,stamp(f.verifiedAt),stamp(f.lastLogin),f.domains.join(", ")||"—",linked.filter(i=>i.linkedTo===f._id).map(i=>i.domain).join(", ")||"—"])}/></>}
+    {page==="Founders"&&<>
+      {founder&&<FounderInsights email={founder} request={request} close={()=>showFounder("")} {...{stamp,Stats,Table}}/>}
+      {insights.error&&<p role="alert">{insights.error}</p>}
+      {controls()}<Table headers={["Verified account","Activity","Interested in","Time, 30 days","Visits, 30 days","Last active","Location","Signed up","Last login","Products","Claimed with invite"]} rows={founders.filter(f=>match(f._id,...f.domains)).map(f=>[f,insights.founders[f._id]||{}]).map(([f,t])=>[f._id,f._id,<button onClick={()=>{showFounder(f._id);window.scrollTo(0,0)}}>View</button>,
+        t.interests?.join(", ")||"—",spent(t.seconds),t.sessions||0,stamp(t.last),place(t),stamp(f.verifiedAt),stamp(f.lastLogin),f.domains.join(", ")||"—",linked.filter(i=>i.linkedTo===f._id).map(i=>i.domain).join(", ")||"—"])}/></>}
     </main></div>
 }

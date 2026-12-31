@@ -3,7 +3,8 @@ import Admin,{Claim} from "./DiscoveryAdmin";
 import React, { useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import ProductDetails from "./ProductDetails";
-import {LoaderCircle, LogOut, Menu, X, BarChart3, Megaphone, Shield} from "lucide-react";
+import {LoaderCircle, LogOut, Compass, Menu, X, BarChart3, Megaphone, Shield} from "lucide-react";
+import {useTimeSpent,BackToTop} from "./founderActivity";
 import LandingV2,{landingEvent} from "./LandingV2";
 import "./discovery.css";
 const key = "solo.preview.listings.v1";
@@ -37,8 +38,8 @@ function AccountMenu({account,target,tab,logout}){
     <button className="account-trigger" aria-label="Account menu" aria-expanded={open} aria-controls="account-links"
       ref={trigger} onClick={()=>setOpen(!open)}>{open?<X/>:<Menu/>}</button>
     <div id="account-links" className={open?"is-open":""} onClick={()=>setOpen(false)}>
-      {target&&[["analytics","Analytics",BarChart3],["promote","Promote",Megaphone]].map(([id,label,Icon])=>
-        <Link key={id} to={"?"+new URLSearchParams({discover:target,tab:id})} aria-current={tab===id?"page":undefined}>
+      {target&&[["useful","Discover",Compass],["analytics","Analytics",BarChart3],["promote","Promote",Megaphone]].map(([id,label,Icon])=>
+        <Link key={id} to={"?"+new URLSearchParams({discover:target,tab:id})} aria-current={(["demand","saved"].includes(tab)?"useful":tab)===id?"page":undefined}>
           <Icon size={17}/>{label}
         </Link>)}
       {account.admin&&<a href="/?admin"><Shield size={17}/>Admin</a>}
@@ -66,6 +67,7 @@ export default function Discovery(){
   const tab=["saved","demand","analytics","promote"].includes(params.get("tab"))?params.get("tab"):"useful";
 
   const requested=params.get("discover");
+  useTimeSpent(account&&!admin&&!claim&&(feed?{useful:"tools",demand:"needs"}[tab]||tab:domain?"listing":null));
   const target=account?.domains.includes(requested)?requested:account?.domains[0];
   const adding=feed&&account&&!target;
   const connected=account?.domains.includes(domain);
@@ -190,6 +192,6 @@ export default function Discovery(){
         <p>{connected?"Explore your personalized recommendations.":"Submit it to save it to your account and personalize Discovery."}</p></div>
         <button className="ds-btn" disabled={busy||submitting||!product.scannedAt} onClick={()=>connect(account)}>{connected?"Go to Discovery":"Submit Product"}</button></section>}
       </>}
-    </main></div>;
+    </main>{feed&&<BackToTop/>}</div>;
   return <LandingV2 {...{session,dialog,submit,url,type,busy,error}}/>;
 }

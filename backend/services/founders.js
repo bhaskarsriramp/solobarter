@@ -1,5 +1,6 @@
 import {installAdmin,isAdmin} from "./discoveryAdmin.js";
 import {installAnalytics} from "./productAnalytics.js";
+import {installInsights} from "./founderInsights.js";
 import {installPromotions} from "./promotions.js";
 import {transaction} from "./adPayments.js";
 import {randomBytes,randomInt} from "node:crypto";
@@ -43,7 +44,7 @@ export async function installFounders(app,{db,digest,wrap,fail,mail=smtp,scan}){
     if(req.cookies[sessionCookie]){
       try{
         const session=await sessions.findOne({_id:sid(req),expiresAt:{$gt:new Date()}});
-        if(session)req.founder=await users.findOne({_id:session.email},{projection:{domains:1,verifiedAt:1,promoteGuideSeen:1}});
+        if(session)req.founder=await users.findOne({_id:session.email},{projection:{domains:1,verifiedAt:1,promoteGuideSeen:1,bookmarks:1}});
       }catch(e){
         if(!req.path.startsWith("/go/"))throw e;
       }
@@ -52,7 +53,8 @@ export async function installFounders(app,{db,digest,wrap,fail,mail=smtp,scan}){
     next();
   }));
   await installAdmin(app,{db,digest,wrap,fail,mail,scan});
-  const record=await installAnalytics(app,{db,digest,wrap,fail,permitted});
+  const noteInterest=await installInsights(app,{db,wrap,fail,permitted});
+  const record=await installAnalytics(app,{db,digest,wrap,fail,permitted,noteInterest});
   const eligible=await installPromotions(app,{db,digest,wrap,fail,permitted,record});
   app.post(base+"/auth/:action",wrap(async(req,res)=>{
     const mode=req.params.action;

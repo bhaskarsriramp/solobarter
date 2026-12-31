@@ -70,3 +70,10 @@ Two separate keys, one per direction:
 | VM → GitHub (read the code) | `~bhask/.ssh/github_solobarter` on the VM | Repo Settings → Deploy keys, **read-only** |
 
 The VM reaches GitHub through the alias `github-solobarter` in `~/.ssh/config`, so the repo remote is `git@github-solobarter:bhaskarsriramp/solobarter.git`.
+
+## Redis
+
+`redis-server` runs on the VM, on localhost only, with `/etc/redis/solo.conf` (160 MB cap, append-only file).
+It caches product profiles (10 minutes) and logos (7 days), and queues visitor events for about a second before
+they are saved to MongoDB, which stays the permanent record. The site keeps working if Redis is stopped.
+Set `REDIS_URL` to use another address. nginx gives `/api/discovery/logo` its own higher rate limit.

@@ -13,7 +13,6 @@ const compare=[
   ["Focus on backlinks and DR","Focus on relevance"],
   ["Launch-day attention","Matches based on ongoing needs"]
 ];
-const promises=["Listing is free.","Sponsored matches are always labelled.","If we find no direct match, you can still explore other products."];
 const faq=[
   ["Is it free?","Yes, scanning and listing are free."],
   ["Do you sell backlinks or DR?","No. We match products by relevance."],
@@ -40,7 +39,6 @@ function Chart(){
       <text x="532" y="42" textAnchor="end">Domain Rating</text>
       <text className="blue" x="532" y="304" textAnchor="end">Customers</text>
     </svg>
-    <figcaption>Illustration, not real data.</figcaption>
   </figure>;
 }
 
@@ -71,7 +69,7 @@ export default function LandingV2({session,dialog,submit,url,type,busy,error}){
             <input ref={field} aria-label="Product website" placeholder="https://yourproduct.com" required maxLength={500} inputMode="url" autoCapitalize="none" value={url} onChange={e=>type(e.target.value)}/>
             <button className="v2-btn" disabled={busy} onClick={()=>landingEvent("scan_click")}>{busy?<><LoaderCircle className="animate-spin" size={18}/>Scanning…</>:<>Scan my product<ArrowRight size={18}/></>}</button>
           </form>
-          <small role="status">{error||"Free to scan. Free to list."}</small>
+          <small role="status">{error||"Free to list. No card required."}</small>
         </div>
         <Chart/>
       </section>
@@ -103,13 +101,8 @@ export default function LandingV2({session,dialog,submit,url,type,busy,error}){
       <section className="v2-soft"><div className="v2-width v2-split">
         <div><h2>Why not another directory?</h2><p>Many directories sell backlinks and a day of attention. We focus on whether the person seeing your product has a reason to need it.</p></div>
         <table><thead><tr><th scope="col">Typical launch directory</th><th scope="col">SoloSaaS</th></tr></thead>
-          <tbody>{compare.map(([a,b])=><tr key={a}><td>{a}</td><td><Check size={17} aria-hidden="true"/>{b}</td></tr>)}</tbody></table>
+          <tbody>{compare.map(([a,b])=><tr key={a}><td data-label="Typical launch directory">{a}</td><td data-label="SoloSaaS"><Check size={17} aria-hidden="true"/>{b}</td></tr>)}</tbody></table>
       </div></section>
-
-      <section className="v2-width v2-pad v2-vow">
-        <h2>Our promise</h2>
-        <ul className="v2-promise">{promises.map(x=><li key={x}><Check size={20} aria-hidden="true"/>{x}</li>)}</ul>
-      </section>
 
       <section className="v2-width v2-makers" id="makers">
         <div><h2>Get in front of founders who need what you built</h2><p>List your product for free and see who it may fit.</p></div>

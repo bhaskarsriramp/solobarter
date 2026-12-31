@@ -12,6 +12,14 @@ export function trackProduct(domain,action){
   fetch("/api/discovery/activity",{method:"POST",keepalive:true,headers:{"Content-Type":"application/json"},
     body:JSON.stringify({domain,action})}).catch(()=>{});
 }
+/** Our cached copy first, then the original address, then `fallback`. */
+export function Logo({product:p,fallback=null,...rest}){
+  const [failed,fail]=React.useState(0);
+  React.useEffect(()=>fail(0),[p.domain,p.logoUrl]);
+  if(!p.logoUrl||failed>1)return fallback;
+  const src=failed?p.logoUrl:"/api/discovery/logo?"+new URLSearchParams({domain:p.domain,v:Date.parse(p.updatedAt)||0});
+  return <img key={src} src={src} alt="" referrerPolicy="no-referrer" onError={()=>fail(n=>n+1)} {...rest}/>;
+}
 function useProductView(domain){
   React.useEffect(()=>{if(domain)trackProduct(domain,"view")},[domain]);
 }
@@ -26,15 +34,12 @@ function Tags({label,values}){
 const networks={twitter:"X",linkedin:"LinkedIn",github:"GitHub",product_hunt:"Product Hunt",youtube:"YouTube",tiktok:"TikTok"};
 export function OverviewAndFacts({product:p,saved,onSave,pending,error,go}){
   useProductView(p.domain);
-  const pricing=p.sourcePages?.find(s=>s.kind==="pricing");
-  const model=p.pricingModel==="one-time"?"One-time purchase":p.pricingModel;
-  const terms=[p.hasFreePlan&&"Free plan",model!=="null"&&model,p.freeTrialDays>0&&p.freeTrialDays+"-day trial"].filter(Boolean);
   const tags=[...new Set([p.category,...(p.offers||[])].filter(Boolean))];
   const integrations=p.integrations?.join(", ");
   const socials=Object.entries(p.socials||{}).filter(([,url])=>url);
   return <>
     <section className="identity">
-      {p.logoUrl&&<img src={p.logoUrl} alt="" referrerPolicy="no-referrer" onError={e=>e.target.hidden=true}/>}
+      <Logo product={p}/>
       <div><h1>{p.name||p.domain}{go&&<small className="ad-label">Sponsored</small>}</h1><p>{p.tagline||p.category}</p></div>
       <div className="profile-actions">
         <button disabled={pending} aria-pressed={saved} onClick={onSave}><Bookmark size={17} fill={saved?"currentColor":"none"}/>{saved?"Saved":"Save"}</button>
@@ -50,10 +55,6 @@ export function OverviewAndFacts({product:p,saved,onSave,pending,error,go}){
       </section>
       <aside>
         {(p.audience||p.icp?.length>0)&&<div><small>Built for</small>{p.audience||p.icp.join(", ")}</div>}
-        <div><small>Pricing</small>{terms.join(" · ")||p.pricingNote||"See website for pricing"}
-          {p.plans?.map((plan,i)=><p key={i}>{plan.name} {plan.price} {plan.period!=="null"&&plan.period}</p>)}
-          {pricing&&<Link url={pricing.url}>See pricing</Link>}
-        </div>
         {integrations&&<div><small>Works with</small>{integrations}</div>}
         {!!p.needs?.length&&<div><small>Suggested needs</small>{p.needs.join(", ")}</div>}
         {(socials.length>0||p.contactEmail)&&<div><small>Links & contact</small>
@@ -72,7 +73,7 @@ export default function ProductDetails({product:p}){
   const pricing=p.sourcePages?.find(s=>s.kind==="pricing");
   return <>
     <section className="identity">
-      {p.logoUrl && <img src={p.logoUrl} alt="" referrerPolicy="no-referrer" onError={e=>e.target.hidden=true}/>}
+      <Logo product={p}/>
       <div><small>{p.category || p.domain}</small><h1>{p.name}</h1>
       {p.tagline && <p>{p.tagline}</p>}</div>
       <Link url={visitUrl(p.domain)} visit={p.domain}>Visit website</Link>

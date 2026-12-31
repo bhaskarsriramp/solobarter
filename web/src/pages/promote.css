@@ -35,7 +35,7 @@ body:has(.promo-guide[open]){overflow:hidden}
 .guide-layout aside{padding:26px;background:#f5f6ff;border:1px solid #e2e5fe;border-radius:20px}
 .guide-layout small{font-weight:600;color:#494f83;font-size:14px}
 .guide-math{font-size:clamp(21px,2.2vw,29px);letter-spacing:-.04em;margin:10px 0;gap:12px;flex-wrap:wrap}
-.guide-example{margin:22px 0 12px;background:white;border:1px solid var(--line);border-radius:12px;padding:16px}
+.guide-body:focus{outline:none}
 .ppc .guide-done{background:#343aff;color:white;font-weight:600;padding:13px 22px;border:none}
 .ppc .guide-done:hover{background:#262be0}
 @media(max-width:760px){

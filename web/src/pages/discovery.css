@@ -196,10 +196,13 @@
 }
 @media(max-width:470px){.row-actions{flex-direction:column}}
 html:has(.listing-dialog[open]){overflow:hidden}
-.listing-dialog{margin:auto;border:none;border-radius:20px;width:min(960px,94vw);max-width:none;max-height:88dvh;padding:0;background:white;color:inherit;overscroll-behavior:contain;box-shadow:0 22px 90px #0c193139}
+.listing-dialog{margin:auto;border:none;border-radius:20px;width:min(960px,94vw);max-width:none;max-height:88dvh;padding:0;overflow:hidden;background:white;color:inherit;overscroll-behavior:contain;box-shadow:0 22px 90px #0c193139}
 .listing-dialog::backdrop{background:#101a3680;backdrop-filter:blur(3px)}
-.listing-panel{padding:0 26px 16px}
-.listing-bar{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;background:white;padding:8px 0;font-size:14px;color:#536078}
+.listing-dialog[open]{display:flex}
+.listing-panel{scrollbar-width:thin;flex:1;min-width:0;overflow-y:auto;overscroll-behavior:contain;padding:0 26px 16px}
+.listing-panel:focus{outline:none}
+.overview-grid aside:empty{display:none}
+.listing-bar{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:flex-end;background:white;padding:8px 0}
 .listing-bar button{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#14213b;background:#f3f5fa}
 .listing-bar button:hover{background:#e8ebf6}
 .listing-dialog .identity{background:white;border:0;border-radius:0;border-bottom:1px solid var(--line);padding:4px 0 24px;gap:16px}
@@ -210,7 +213,7 @@ html:has(.listing-dialog[open]){overflow:hidden}
 .listing-panel>p{padding:26px 0}
 @media(max-width:760px){
  .listing-dialog{inset:0;width:100%;height:100dvh;max-height:100dvh;border-radius:0;margin:0}
- .listing-panel{min-height:100%;padding:0 16px calc(16px + env(safe-area-inset-bottom))}
+ .listing-panel{padding:0 16px calc(16px + env(safe-area-inset-bottom))}
  .listing-bar{padding-top:calc(8px + env(safe-area-inset-top))}
  .listing-dialog .identity{display:grid;grid-template-columns:44px 1fr;gap:12px}
  .listing-dialog .identity img{width:44px;height:44px}.listing-dialog .identity img[hidden]+div{grid-column:1/-1}
@@ -256,4 +259,11 @@ html:has(.listing-dialog[open]){overflow:hidden}
  #account-links.is-open{display:grid;gap:2px}
  #account-links button span{display:inline}
  #account-links button:not(:first-child){border-top:1px solid var(--line);border-radius:0 0 9px 9px}
+}
+
+.to-top{position:fixed;z-index:20;right:max(24px,env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom));width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:#59657a;color:white;box-shadow:0 6px 20px #1323482e}
+.to-top:hover{background:#3d485c}
+@media(max-width:760px){
+ .feed-tabs>span,.row-actions{display:none}
+ .to-top{right:16px;bottom:calc(16px + env(safe-area-inset-bottom))}
 }

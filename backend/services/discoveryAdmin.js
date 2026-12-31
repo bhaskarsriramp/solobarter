@@ -3,6 +3,7 @@ import {tidyEmail} from "./emailAuth.js";
 import {isAllowedUrl} from "./netGuard.js";
 import config from "../config.js";
 import {manageProducts} from "./productManagement.js";
+import {forgetProfile} from "./cache.js";
 import {OutreachMailbox} from "../models/Outreach.js";
 import {deliver,capFor,sentLast24h} from "./outreach.js";
 
@@ -83,6 +84,7 @@ export async function installAdmin(app,{db,digest,wrap,fail,mail,scan}){
       return true;
     });
     if(!saved)return fail(res,"Already submitted. Check Products or Founder links.",409);
+    await forgetProfile(domain);
     res.json(view(i));
   }));
   app.post(root+"/link",wrap(async(req,res)=>{

@@ -38,7 +38,7 @@ export async function installPromotions(app,{db,digest,wrap,fail,permitted,recor
     ]);
     res.json({guideSeen:!!req.founder.promoteGuideSeen,mode,price:r.price,enabled:settings.enabled&&!r.paused,checkout:!!client&&settings.enabled,
       balance:w?.balance||0,active:!!c?.active,blocked:!!c?.blocked,changed:!!c&&c.price!==r.price,
-      limit:c?c.limit:200,spent:spent(c),history,clicks:summary[0]?.clicks||0,cost:summary[0]?.cost||0});
+      spent:spent(c),history,clicks:summary[0]?.clicks||0,cost:summary[0]?.cost||0});
   }));
   app.post(base+"/ads/guide-seen",wrap(async(req,res)=>{
     if(!req.founder?.verifiedAt)return fail(res,"Please sign in.",401);
@@ -46,7 +46,7 @@ export async function installPromotions(app,{db,digest,wrap,fail,permitted,recor
     res.json({ok:true});
   }));
   app.post(base+"/ads/campaign",wrap(async(req,res)=>{
-    const {domain,active,limit,price}=req.body||{},p=await owned(req,domain);
+    const {domain,active,price}=req.body||{},p=await owned(req,domain);
     if(!p)return fail(res,"Sign in with an account connected to this product.",403);
     const owner=req.founder._id;
     if(!active){
@@ -54,14 +54,13 @@ export async function installPromotions(app,{db,digest,wrap,fail,permitted,recor
       return res.json({ok:true});
     }
     const r=await policy();
-    if(active!==true||price!==r.price||!Number.isSafeInteger(limit)||limit<0||limit>1000000||(limit&&limit<price))
-      return fail(res,"Check the daily limit and current click price.");
+    if(active!==true||price!==r.price)return fail(res,"The click price changed. Reload and try again.");
     if(!settings.enabled||r.paused)return fail(res,"Promotions are currently paused.",409);
     if(!await wallets.findOne({_id:owner,balance:{$gte:price}}))return fail(res,"Top up your wallet first.");
     if(await campaigns.findOne({_id:p._id,blocked:true}))return fail(res,"Paused by admin.",403);
     // A connected account may start a campaign, never replace another account's campaign.
     try{
-      await campaigns.updateOne({_id:p._id,owner,blocked:{$ne:true}},{$set:{domain,active,limit,price,revision:randomUUID()}},{upsert:true});
+      await campaigns.updateOne({_id:p._id,owner,blocked:{$ne:true}},{$set:{domain,active,price,revision:randomUUID()},$unset:{limit:""}},{upsert:true});
     }catch(e){
       if(e.code!==11000)throw e;
       return fail(res,"This listing already has a campaign managed by another account or paused by admin.",409);
@@ -102,7 +101,6 @@ export async function installPromotions(app,{db,digest,wrap,fail,permitted,recor
       {$match:{"listing.offers":{$in:p.needs}}},{$project:{wallet:0,listing:0}}
     ]).toArray();
     for(const c of funded){
-      if(c.limit&&spent(c)+c.price>c.limit)continue;
       if(!await connected(c.owner,c.domain))continue;
       const payload=Buffer.from(JSON.stringify({mode,domain:c.domain,revision:c.revision,price:c.price,
         source:p.domain,expires:Date.now()+86400000,nonce:randomUUID()})).toString("base64url");
@@ -124,7 +122,6 @@ export async function installPromotions(app,{db,digest,wrap,fail,permitted,recor
       const settingsRow=await rules.findOne({_id:"main"},{session})||defaults;
       if(settingsRow.paused||settingsRow.price!==price)return;
       const total=(current.day===day?current.spent:0)+price;
-      if(current.limit&&total>current.limit)return;
       if(await ledger.findOne({_id:id},{session}))return;
       const debit=await wallets.updateOne({_id:email,balance:{$gte:price}},{$inc:{balance:-price}},{session});
       if(!debit.modifiedCount)return;

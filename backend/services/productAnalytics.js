@@ -1,4 +1,6 @@
 import geoip from "geoip-lite";
+import mongoose from "mongoose";
+import {enqueue,startQueue} from "./cache.js";
 import {isAdmin} from "./discoveryAdmin.js";
 
 const base="/api/discovery";
@@ -77,10 +79,37 @@ export async function productOwner(db,p,domain,session){
   return {owner:claim?.linkedTo||grant?.email,claimed:!!claim};
 }
 
-export async function installAnalytics(app,{db,wrap,fail,digest,permitted}){
+/** One hourly document per visitor and listing, with the country and city it came from. */
+function activityUpdate(e){
+  const update={$setOnInsert:{listing:new mongoose.Types.ObjectId(String(e.listing)),actor:e.actor,bucket:e.bucket,country:e.country,city:e.city},$min:{[e.action]:new Date(e.at)}};
+  if(repeated.has(e.action))update.$inc={[e.action+"Count"]:1};
+  return update;
+}
+export async function storeActivity(activity,e){
+  const update=activityUpdate(e);
+  try{await activity.updateOne({_id:e.key},update,{upsert:true})}
+  catch(error){
+    if(error.code!==11000)throw error;
+    await activity.updateOne({_id:e.key},update);
+  }
+}
+/** Store queued events in order and report how many were saved, so a retry never counts them twice. */
+export async function storeBatch(activity,events){
+  try{
+    await activity.bulkWrite(events.map(e=>({updateOne:{filter:{_id:e.key},update:activityUpdate(e),upsert:true}})),{ordered:true});
+    return events.length;
+  }catch(error){
+    const failed=[error.writeErrors??[]].flat()[0]?.index;
+    if(!failed&&error.code!==11000)throw error;
+    return failed||0;
+  }
+}
+
+export async function installAnalytics(app,{db,wrap,fail,digest,permitted,noteInterest}){
   const listings=db.collection("listings"),users=db.collection("founders");
   const activity=db.collection("productActivity"),access=db.collection("productAnalyticsAccess");
   await activity.createIndex({listing:1,bucket:1});
+  startQueue(events=>storeBatch(activity,events));
   app.post(base+"/landing-event",wrap(async(req,res)=>{
     const event=req.body?.event;
     if(!["scan_click","scan_complete","list_click","scan_cta"].includes(event))return fail(res,"Invalid event.");
@@ -92,16 +121,11 @@ export async function installAnalytics(app,{db,wrap,fail,digest,permitted}){
   async function record(req,id,action){
     const actor=req.founder?"account:"+req.founder._id:"browser:"+req.owner;
     const visitor=digest("analytics:"+id+":"+actor);
-    const now=new Date(),bucket=Math.floor(+now/hour)*hour;
+    const at=Date.now(),bucket=Math.floor(at/hour)*hour;
     // Separate counter documents from legacy timestamps in the rollout hour.
-    const key=visitor+":"+bucket+":v2";
-    const update={$setOnInsert:{listing:id,actor:visitor,bucket,...locationFor(req.ip)},$min:{[action]:now}};
-    if(repeated.has(action))update.$inc={[action+"Count"]:1};
-    try{await activity.updateOne({_id:key},update,{upsert:true})}
-    catch(e){
-      if(e.code!==11000)throw e;
-      await activity.updateOne({_id:key},update);
-    }
+    const event={key:visitor+":"+bucket+":v2",listing:id,actor:visitor,bucket,at,action,...locationFor(req.ip)};
+    if(!await enqueue(event))await storeActivity(activity,event);
+    if(req.founder&&noteInterest)await noteInterest(req.founder,id,action).catch(e=>console.error("Interest tracking failed",e.name));
   }
   app.post(base+"/activity",wrap(async(req,res)=>{
     const {domain,action}=req.body||{};

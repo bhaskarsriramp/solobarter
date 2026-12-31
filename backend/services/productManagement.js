@@ -1,5 +1,6 @@
 import {isAllowedUrl} from "./netGuard.js";
 import {CATEGORIES} from "./siteReader.js";
+import {forgetProfile} from "./cache.js";
 import {OutreachLead} from "../models/Outreach.js";
 
 const text=(value,max=300)=>typeof value==="string"?value.trim().slice(0,max):"";
@@ -50,6 +51,7 @@ export function manageProducts(app,{db,wrap,fail,transaction,root}){
     }
     const result=await listings.updateOne(filter,{$set:{...changes,categoriesEdited:true,updatedAt:new Date()}});
     if(!result.matchedCount)return fail(res,"Listing changed. Please reload.",409);
+    await forgetProfile(String(req.body.domain));
     res.json({saved:true});
   }));
   app.delete(root+"/product",wrap(async(req,res)=>{
@@ -61,6 +63,7 @@ export function manageProducts(app,{db,wrap,fail,transaction,root}){
       if(!deleted)return false;
       await db.collection("productActivity").deleteMany({listing:deleted._id},{session});
       await db.collection("productAnalyticsAccess").deleteOne({_id:deleted._id},{session});
+      await db.collection("founderInterests").deleteMany({listing:deleted._id},{session});
       for(const name of ["adCampaigns","live_adCampaigns"])await db.collection(name).updateOne({_id:deleted._id},{$set:{active:false,removed:true}},{session});
       await db.collection("founders").updateMany({$or:[{domains:domain},{bookmarks:domain}]},{$pull:{domains:domain,bookmarks:domain}},{session});
       await db.collection("productInvites").updateMany({domain,deletedAt:{$exists:false}},{$set:{deletedAt:now,revokedAt:now}},{session});
@@ -71,6 +74,7 @@ export function manageProducts(app,{db,wrap,fail,transaction,root}){
       return true;
     });
     if(!removed)return fail(res,"Product changed or already removed. Please reload.",409);
+    await forgetProfile(domain);
     res.json({removed:true});
   }));
 }

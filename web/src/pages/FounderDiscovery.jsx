@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from "react";
-import {OverviewAndFacts,visitUrl,trackProduct} from "./ProductDetails";
+import {useLocation,useNavigate,useSearchParams} from "react-router-dom";
+import {Logo,OverviewAndFacts,visitUrl,trackProduct} from "./ProductDetails";
 import ProductAnalytics from "./ProductAnalytics";
 import Promote from "./Promote";
 import {ArrowUpRight,Bookmark,Tag,LoaderCircle,Mail,Search,X} from "lucide-react";
@@ -48,32 +49,39 @@ export function AccountDialog({initial,enabled,close,request,done}){
   </dialog>
 }
 
+// Reopening a product in the same visit is instant.
+const seen=new Map();
 function ProfileDialog({row,request,close,onSave,pending,saveError}){
-  const ref=useRef(null);
-  const [profile,setProfile]=useState(null);
+  const ref=useRef(null),panel=useRef(null);
+  const [profile,setProfile]=useState(()=>seen.get(row.domain)||null);
   const [error,setError]=useState("");
   const [retry,setRetry]=useState(0);
   React.useLayoutEffect(()=>{
     const dialog=ref.current;
     const trigger=document.activeElement;
     dialog.showModal();
+    // Otherwise the browser focuses, and outlines, the close button.
+    panel.current.focus({preventScroll:true});
     return ()=>{dialog.close();trigger?.focus({preventScroll:true})};
   },[]);
   useEffect(()=>{
     let current=true;
     setError("");
     request("GET",undefined,"/api/discovery/profile?domain="+encodeURIComponent(row.domain))
-      .then(p=>{if(current)setProfile(p)})
+      .then(p=>{seen.set(row.domain,p);if(current)setProfile(p)})
       .catch(e=>{if(current)setError(e.message)});
     return ()=>{current=false};
   },[request,row.domain,retry]);
+  const saved=row.saved??profile?.saved;
+  // The list already holds the name, logo and pitch, so show them while the rest loads.
+  const shown=profile||(row.name?row:null);
   return <dialog ref={ref} className="listing-dialog" aria-label={(row.name||row.domain)+" product details"}
     onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===e.currentTarget)close()}}>
-    <div className="listing-panel">
-      <div className="listing-bar"><span>Discovery &nbsp; / &nbsp; {row.domain}</span><button type="button" aria-label="Close product details" onClick={close}><X size={22}/></button></div>
-      {profile?<OverviewAndFacts product={profile} go={row.go} saved={row.saved} pending={pending} error={saveError} onSave={()=>onSave(row)}/>:error?
-        <p role="alert">{error} <button onClick={()=>setRetry(n=>n+1)}>Try again</button></p>:
-        <p role="status">Loading {row.name||row.domain}…</p>}
+    <div className="listing-panel" ref={panel} tabIndex={-1}>
+      <div className="listing-bar"><button type="button" aria-label="Close product details" onClick={close}><X size={22}/></button></div>
+      {shown&&<OverviewAndFacts product={shown} go={row.go} saved={!!saved} pending={pending} error={saveError} onSave={()=>onSave({...row,saved:!!saved})}/>}
+      {!profile&&(error?<p role="alert">{error} <button onClick={()=>setRetry(n=>n+1)}>Try again</button></p>:
+        <p role="status">{shown?"Loading more details…":"Loading "+row.domain+"…"}</p>)}
     </div>
   </dialog>
 }
@@ -103,13 +111,12 @@ function ProductRow({row,tab,onOpen,onSave,pending}){
     document.addEventListener("toggle",schedule,true);
     return ()=>{observer.disconnect();clearTimeout(timer);document.removeEventListener("visibilitychange",schedule);document.removeEventListener("toggle",schedule,true)};
   },[row.domain]);
-  const [broken,setBroken]=useState(false);
   const name=row.name||row.domain;
   const reasons=row[tab] instanceof Array?row[tab]:[];
   const tags=[...new Set([row.category,...(row.tags||[])].filter(Boolean))].slice(0,3);
   return <article className="open-row" ref={element}>
     <button type="button" aria-haspopup="dialog" className="row-profile" onClick={()=>onOpen(row)}>
-      {row.logoUrl&&!broken?<img src={row.logoUrl} alt="" loading="lazy" referrerPolicy="no-referrer" onError={()=>setBroken(true)}/>:<span className="row-letter" aria-hidden="true">{name[0].toUpperCase()}</span>}
+      <Logo product={row} loading="lazy" fallback={<span className="row-letter" aria-hidden="true">{name[0].toUpperCase()}</span>}/>
       <span>
         <strong>{name}</strong>{row.go&&<small className="ad-label">Sponsored</small>}
         <span className="row-pitch">{row.tagline||row.description}</span>
@@ -136,7 +143,19 @@ export function Feed({account,product,request,navigate,tab}){
   const [error,setError]=useState("");
   const [saving,setSaving]=useState("");
   const [saveError,setSaveError]=useState("");
-  const [opened,setOpened]=useState(null);
+  // The open product lives in the address (…&view=dinghy.chat), so it can be shared, tracked and closed with Back.
+  const [params,setParams]=useSearchParams();
+  const location=useLocation(),go=useNavigate();
+  const [picked,pick]=useState(null);
+  const view=params.get("view");
+  function open(row){
+    pick(row);
+    setParams(prev=>{const next=new URLSearchParams(prev);next.delete("view");next.append("view",row.domain);return next},{state:{fromFeed:true}});
+  }
+  function close(){
+    if(location.state?.fromFeed)go(-1);
+    else setParams(prev=>{const next=new URLSearchParams(prev);next.delete("view");return next},{replace:true});
+  }
   useEffect(()=>{
     if(tab==="analytics"||tab==="promote"){setBusy(false);return}
     let current=true;
@@ -151,7 +170,8 @@ export function Feed({account,product,request,navigate,tab}){
     setSaving(row.domain);setSaveError("");
     try{
       const {saved}=await request("POST",{domain:row.domain,saved:!row.saved},"/api/discovery/bookmark");
-      setOpened(current=>current?.domain===row.domain?{...current,saved}:current);
+      if(view===row.domain)pick({...row,saved});
+      if(seen.has(row.domain))seen.set(row.domain,{...seen.get(row.domain),saved});
       setData(prev=>{
         if(tab==="saved"&&saved&&!prev.rows.some(p=>p.domain===row.domain)){
           return {...prev,rows:[{...row,saved},...prev.rows],nextOffset:prev.nextOffset==null?null:prev.nextOffset+1};
@@ -167,22 +187,24 @@ export function Feed({account,product,request,navigate,tab}){
   }
   if(!product)return <section className="reading"><h2>Product unavailable</h2><button className="ds-btn" onClick={()=>window.location.reload()}>Try again</button></section>;
   const rows=data?.rows||[];
+  const exploring=["useful","demand","saved"].includes(tab);
+  const opened=exploring&&view?rows.find(r=>r.domain===view)||(picked?.domain===view?picked:{domain:view}):null;
   return <section className="personal" aria-label="Discovery">
-    <div className="feed-tabs">
+    {exploring&&<div className="feed-tabs">
       {Object.entries({useful:"Tools for you",demand:"Who needs you",saved:"Saved"}).map(([t,label])=>
         <button key={t} disabled={!!saving} aria-pressed={t===tab} onClick={()=>navigate({discover:product.domain,tab:t})}>{label}</button>)}
       <span>Exploring for <a href={"?product="+encodeURIComponent(product.domain)}>{product.name}</a></span>
-    </div>
+    </div>}
     {account.domains.length>1&&<div className="personal-products">{account.domains.map(d=><button key={d} aria-pressed={d===product.domain} onClick={()=>navigate({discover:d,tab})}>{d}</button>)}</div>}
     {tab==="analytics"&&<ProductAnalytics request={request} product={product}/>}
     {tab==="promote"&&<Promote request={request} product={product}/>}
     {saveError&&<p role="alert">{saveError}</p>}
-    {data&&!rows.length&&data.nextOffset==null&&<div className="reading"><Search/><h3>{tab==="saved"?"No saved products yet":"No other products yet"}</h3><p>{tab==="saved"?"Choose Save on a product to find it here.":"Check back as more products join SoloSaaS."}</p></div>}
+    {data&&!rows.length&&data.nextOffset==null&&<div className="reading"><Search/><h3>{tab==="saved"?"No saved products yet":"No other products yet"}</h3><p>{tab==="saved"?"Open a product and choose Save to find it here.":"Check back as more products join SoloSaaS."}</p></div>}
     {rows.map((r,i)=><React.Fragment key={r.domain}>
       {tab!=="saved"&&!r.score&&(i?rows[i-1].score>0:tab==="demand")&&<p className="more-label">{i?"Other products to explore":"No direct matches yet. Explore other products below."}</p>}
-      <ProductRow row={r} onOpen={setOpened} tab={tab} onSave={toggle} pending={!!saving||busy}/>
+      <ProductRow row={r} onOpen={open} tab={tab} onSave={toggle} pending={!!saving||busy}/>
     </React.Fragment>)}
-    {opened&&<ProfileDialog row={opened} request={request} close={()=>setOpened(null)} onSave={toggle} pending={!!saving||busy} saveError={saveError}/>}
+    {opened&&<ProfileDialog key={opened.domain} row={opened} request={request} close={close} onSave={toggle} pending={!!saving||busy} saveError={saveError}/>}
     {error&&<p role="alert">{error} <button onClick={()=>setRetry(n=>n+1)}>Try again</button></p>}
     {busy?<LoaderCircle className="animate-spin"/>:!error&&data?.nextOffset!=null&&<button className="ds-btn" disabled={!!saving} onClick={()=>data.nextOffset===offset?setRetry(n=>n+1):setOffset(data.nextOffset)}>Show more products</button>}
   </section>

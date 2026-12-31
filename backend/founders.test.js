@@ -22,7 +22,7 @@ test("OTP, account persistence and directional recommendations",{skip:!process.e
   const prefix="test_"+randomUUID()+"_";
   const db={getClient:()=>connection.getClient(),collection:name=>connection.db.collection(prefix+name)};
   t.after(async()=>{
-    for(const name of ["listings","limits","founders","founderSessions","founderCodes","productInvites","founderOutreach","productActivity","productAnalyticsAccess","adLedger","adCampaigns","adAccounts","adSettings","landingEvents"])await db.collection(name).drop().catch(e=>{if(e.code!==26)throw e});
+    for(const name of ["listings","limits","founders","founderSessions","founderCodes","productInvites","founderOutreach","productActivity","productAnalyticsAccess","adLedger","adCampaigns","adAccounts","adSettings","landingEvents","founderInterests","founderUsage"])await db.collection(name).drop().catch(e=>{if(e.code!==26)throw e});
     await connection.close();
   });
   let code;
@@ -73,7 +73,12 @@ test("OTP, account persistence and directional recommendations",{skip:!process.e
   await call("auth/login",401,{...creds,password:randomUUID()});
   assert.deepEqual((await call("auth/login",200,creds)).domains,["one.test"]);
   const feed=await call("feed?domain=one.test",200);
+  await call("admin/insights",403);
   await call("analytics?domain=one.test",403);
+  for(const bad of [{page:"other",seconds:5},{page:"tools",seconds:61},{page:"tools",seconds:-1}])await call("usage",400,bad);
+  await call("usage",200,{page:"tools",seconds:30,opened:true,session:true});
+  await call("usage",200,{page:"promote",seconds:12,opened:true});
+  await call("activity",200,{domain:"one.test",action:"view"});
   await call("admin/analytics-access",403,{domain:"one.test",email});
   for(const action of ["impression","impression","view","view","visit","visit"])await call("activity",200,{domain:"four.test",action});
   assert.deepEqual(feed.rows.map(r=>r.domain),["three.test","two.test","four.test"]);
@@ -101,6 +106,15 @@ test("OTP, account persistence and directional recommendations",{skip:!process.e
   assert.equal(report.countries[0].view,4);
   assert.deepEqual(report.cities,[]);
   await call("analytics?domain=four.test&range=bad",400);
+  const summary=(await call("admin/insights",200)).founders[email];
+  assert.equal(summary.seconds,42);
+  assert.equal(summary.sessions,1);
+  assert.deepEqual(summary.interests,["Docs"]);
+  const person=await call("admin/insights?email="+email,200);
+  // Impressions and the founder's own product are not interests.
+  assert.deepEqual(person.products.map(p=>[p.domain,p.view,p.visit,p.save]),[["four.test",2,2,2]]);
+  assert.deepEqual(person.pages,[{page:"tools",opens:1,seconds:30},{page:"promote",opens:1,seconds:12}]);
+  await call("admin/insights?email=nobody@example.org",404);
   for(const [range,length] of [["7d",7],["30d",30],["today",new Date().getUTCHours()+1]]){
     const filtered=await call("analytics?domain=four.test&range="+range,200);
     assert.equal(filtered.series.length,length);
