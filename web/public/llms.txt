@@ -1,64 +1,64 @@
 # SoloSaaS
 
-> SoloSaaS (https://solosaas.co) is a marketplace where SaaS founders offer seats of their own product and, in return, claim paid plans of other founders' tools with credits instead of cash. Nobody has to want your product back: you earn credits when any founder claims your seat, and spend them on any tool listed.
+> SoloSaaS (https://solosaas.co) matches SaaS founders with tools their product needs, and shows SaaS makers which founders may need theirs. It focuses on relevance and customers, not on Domain Rating (DR), backlinks or launch-day traffic. Listing is free.
 
-## What it is
+## The idea
 
-SoloSaaS lets indie and early-stage SaaS founders trade what they've built instead of paying each other. A founder offers seats of their paid plan (coupon codes or invite links, 1 to 12 months each). When another founder claims a seat, the giver earns its value in credits, for example $87 for 3 months of a $29/month plan. Credits are spent on any other tool on SoloSaaS.
+A higher Domain Rating isn't a customer. DR is a score made by Ahrefs that measures a website's backlinks. It can rise while signups stay flat. Many launch directories sell backlinks and one day of attention. SoloSaaS asks a different question: does the person seeing this product have a reason to need it?
 
-Credits only move between founders, so every wallet together always adds up to $0. Credits buy tools on SoloSaaS and can't be cashed out.
+## Who it is for
 
-## Who it's for
-
-- Solo founders and small teams running a SaaS product with a paid plan
-- Founders who need tools (analytics, email, video, SEO, feedback, monitoring, databases, forms, scheduling and more) but want to keep cash burn low
-- Founders who want real, verified users of their product, early feedback and word of mouth from other builders
-- Not for: resellers, agencies without their own product, or anyone without a live product and an email at its domain
+- SaaS founders with a live product who need tools such as payments, email, analytics or support
+- SaaS makers who want to be seen by founders whose product may need theirs
+- Not for: buying backlinks, products without a public website, or mobile and desktop apps that aren't SaaS
 
 ## How it works
 
-1. Offer seats: paste your website URL. SoloSaaS reads it for what you do, who it's for, your pricing and stack; you confirm in a few taps, then paste one code per seat. Listing takes under a minute and is always free.
-2. Get verified: every code is tested by hand at your checkout, like a customer would, stopping before payment so it's never used. No billing access is needed. Seats are usually live within 4 hours.
-3. Claim any tool: browse verified seats ("Picked for you" shows the best fits for your startup first), confirm the claim, and the code is revealed instantly with steps to redeem it.
-4. Confirm it works: check the plan is active and tap "It works". If you don't, the claim is confirmed automatically after 24 hours.
+1. Paste your product's URL. SoloSaaS reads the public website.
+2. It suggests what the product offers and what it needs. This is a starting point and can be wrong. Private tools don't show up in a scan.
+3. Create an account to see matches. "Tools for you" lists products that fit your needs. "Who needs you" lists products that may need yours.
 
-## Benefits
+Each account can have one product. Logged-in founders can save products, write reviews, and post comments and replies. Founders can't review their own product.
 
-- Paid tools without the bill: claim real paid plans with credits. Two months of a $39 plan costs $78 in credits.
-- Start today: once one of your seats is approved you get a $200 credit line, so you can claim before anyone claims yours. Your first claim has no fee.
-- Real users of your product: each claim puts your product in the hands of a verified founder who chose it.
-- Seen by founders who need you: your startup is shown to every verified founder, and to those who need what you offer first.
-- No bargaining: no one-to-one swaps or waiting for replies; claiming feels like buying.
-- Controlled cost: you choose how many seats and for how long. Seats pause once your balance reaches +$300, so you never give away more than you can spend.
+## How products are ordered
 
-## Trust and safety
+Free matches are ordered mainly by how many needs they match. A maker can promote a listing when paid promotion is open. A promoted product is shown only to founders whose needs it matches, appears above free matches, and is marked "Sponsored".
 
-- Verified founders only: sign-up for offering seats requires an email at your product's own domain. Dummy and parked sites are turned away.
-- Every code is tested before anyone can claim it.
-- Broken code? Report it within 24 hours. The founder has 24 hours to send a working one, or your credits come back automatically and the seat is removed.
-- Seat stops working later in the plan? Report it; the founder has 3 days to restore it, or you get the unused months back in credits.
-- Codes are encrypted and shown only to the founder who claims them.
+## What SoloSaaS does not do
 
-## Pricing
+- It does not sell backlinks or Domain Rating.
+- It does not promise users, customers, traffic or search rankings.
+- It does not rank products by upvotes.
 
-- Listing seats: free, always.
-- First claim: free.
-- After that: a 10% fee per claim, or a one-time Lifetime deal that removes claim fees.
-- Credits can't be bought for cash or cashed out.
-- Refunds: the Lifetime deal and claim fees are not refundable once confirmed (Lifetime works the moment it's paid). If a claimed code never works, the fee returns to the buyer's SoloSaaS balance. Duplicate or failed payments are refunded in full. Details: https://solosaas.co/refunds
+## Cost
 
-## FAQ
+- Scanning and listing: free, no card needed.
+- Paid promotion is optional and prepaid. Nothing renews. If a wallet has no paid click and no top-up for 30 days, the remaining balance is refunded automatically.
 
-- Can I claim before anyone claims my seats? Yes. Once a seat is approved you get a $200 credit line; your balance can go below $0 until founders claim your seats.
-- What if nobody claims my seats? They stay live and new startups join every week.
-- My tool costs me per user (AI, API calls). Is it worth it? Start with one seat for one month. Seats pause at +$300 earned.
-- Can I browse first? Yes, sign up with any email to see which startups are listed. Seats and prices unlock once you offer a seat with your work email.
+## How it differs from other places to list
 
-## Links
+- Product Hunt: one launch day and a daily leaderboard. Better for a big announcement.
+- BetaList: paid submissions reviewed by editors. Better for waitlists and new startups.
+- Uneed: daily launches, upvotes and a backlink. Better if a do-follow link is the goal.
+- SaaSHub and AlternativeTo: for people comparing or replacing a tool they already know.
+- SoloSaaS: starts from a founder's own product and what it may be missing.
+
+Details, with sources read on 31 December 2026: https://solosaas.co/compare/
+
+## Pages
 
 - Home: https://solosaas.co/
-- Team: https://solosaas.co/team
-- Contact: https://solosaas.co/contact (hi@solosaas.co)
-- Terms: https://solosaas.co/terms
-- Privacy: https://solosaas.co/privacy
-- Refunds: https://solosaas.co/refunds
+- Compare SaaS directories: https://solosaas.co/compare/
+- Product Hunt alternative: https://solosaas.co/product-hunt-alternative/
+- BetaList alternative: https://solosaas.co/betalist-alternative/
+- Uneed alternative: https://solosaas.co/uneed-alternative/
+- SaaSHub alternative: https://solosaas.co/saashub-alternative/
+- AlternativeTo alternative: https://solosaas.co/alternativeto-alternative/
+- Domain Rating vs customers: https://solosaas.co/domain-rating-vs-customers/
+- About: https://solosaas.co/about/
+- Contact: https://solosaas.co/contact/ (hi@solosaas.co)
+- Privacy: https://solosaas.co/privacy/
+- Terms: https://solosaas.co/terms/
+- Refunds: https://solosaas.co/refunds/
+
+SoloSaaS is run by Betafounder Enterprises, Hyderabad, India.

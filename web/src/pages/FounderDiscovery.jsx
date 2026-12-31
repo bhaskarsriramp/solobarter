@@ -45,6 +45,7 @@ export function AccountDialog({initial,enabled,close,request,done}){
       {error&&<p role="alert">{error}</p>}
       <button className="ds-btn" disabled={busy||(signup&&!enabled)}>{busy?<LoaderCircle className="animate-spin"/>:verify?"Verify email":signup?"Send verification code":"Log in"}</button>
     </form>
+    {signup&&<p style={{fontSize:13}}>By creating an account you agree to our <a href="/terms/" target="_blank" rel="noreferrer" style={{textDecoration:"underline"}}>Terms</a> and <a href="/privacy/" target="_blank" rel="noreferrer" style={{textDecoration:"underline"}}>Privacy Policy</a>.</p>}
     {verify&&<button disabled={busy||wait>0} onClick={()=>send("signup")}>{wait?"Resend in "+wait+"s":"Resend code"}</button>}
     <button disabled={busy} onClick={()=>{setMode(signup?"login":"signup");setError("")}}>{verify?"Change email":signup?"Already registered? Log in":"Create an account"}</button>
   </dialog>

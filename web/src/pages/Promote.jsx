@@ -124,6 +124,7 @@ export default function Promote({product,request,admin=false}){
         <div className="ppc-summary">{[["Wallet balance",usd(d.balance)],["Spent today",usd(d.spent)],["Paid clicks",d.clicks],["Total spend",usd(d.cost)]].map(([label,value])=><div key={label}>{label}<b>{value}</b></div>)}</div>
         <form onSubmit={checkout}><label>Prepaid wallet<select name="amount">{[1000,2500,5000,10000].map(n=><option key={n} value={n}>{usd(n)}</option>)}</select></label>
           <button disabled={!d.checkout}>Top up</button></form>
+        <p>No paid click or top-up for 30 days? Your remaining balance is refunded automatically. <a href="/refunds/" target="_blank" rel="noreferrer" style={{textDecoration:"underline"}}>Refund policy</a></p>
         <form onSubmit={e=>{e.preventDefault();update({domain,price:d.price,active:true})}}>
           {(!d.active||d.changed)&&<button disabled={!d.enabled||d.blocked||d.balance<d.price}>Start campaign</button>}
           {d.active&&<button type="button" onClick={()=>update({domain,active:false})}>Pause</button>}
@@ -131,7 +132,7 @@ export default function Promote({product,request,admin=false}){
       </>}
       <h3>Recent transactions</h3>
       {!d.history.length&&<p>No transactions yet.</p>}
-      {d.history.map((r,i)=><div key={i} className="ppc-line"><div>{r.domain||"Wallet top-up"}<p>{admin&&r.email+" · "}{new Date(r.at).toLocaleString()}</p></div><b>{usd(r.cents)}</b></div>)}
+      {d.history.map((r,i)=><div key={i} className="ppc-line"><div>{r.domain||(r.type==="refund"?"Refund of unused balance":"Wallet top-up")}<p>{admin&&r.email+" · "}{new Date(r.at).toLocaleString()}</p></div><b>{usd(r.cents)}</b></div>)}
     </fieldset>}
   </section>
 }

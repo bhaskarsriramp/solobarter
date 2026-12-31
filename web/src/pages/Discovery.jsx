@@ -6,6 +6,7 @@ import ProductDetails from "./ProductDetails";
 import {LoaderCircle, LogOut, Compass, Menu, X, BarChart3, Megaphone, Shield} from "lucide-react";
 import {useTimeSpent,BackToTop} from "./founderActivity";
 import LandingV2,{landingEvent} from "./LandingV2";
+import {TITLE} from "../../seo/site.mjs";
 import "./discovery.css";
 const key = "solo.preview.listings.v1";
 const live = import.meta.env.MODE === "launch";
@@ -157,7 +158,7 @@ export default function Discovery(){
     window.scrollTo({top:0,behavior:"instant"});show("");warn("");
   },[domain,feed,target]);
   React.useEffect(()=>{
-    document.title=feed ? "Discovery | SoloSaaS" : domain ? (product?.name || domain)+" · SoloSaaS" : "SoloSaaS | Find the tools your SaaS is missing";
+    document.title=feed ? "Discovery | SoloSaaS" : domain ? (product?.name || domain)+" · SoloSaaS" : TITLE;
     if(domain && (!target||connected) && product && !product.scannedAt && !busy && !error)scan(domain);
   },[domain,product,busy,error,feed,target,connected]);
   if(admin || claim)return <div className={admin && account?.admin && !claim?"":"ds"}>{dialog}

@@ -1,6 +1,7 @@
 import {randomUUID,timingSafeEqual} from "node:crypto";
 import config from "../config.js";
 import {isAdmin} from "./discoveryAdmin.js";
+import {startRefunds} from "./adRefunds.js";
 
 import {transaction,gateway,installCheckout,promotionDb,paymentMode} from "./adPayments.js";
 
@@ -26,6 +27,7 @@ export async function installPromotions(app,{db,digest,wrap,fail,permitted,recor
     if(!safeDomain(domain)||!req.founder?.verifiedAt||!req.founder.domains.includes(domain))return null;
     return products.findOne({domain,scannedAt:{$exists:true}},{projection:{_id:1}});
   }
+  if(client)startRefunds(db,client);
   installCheckout(app,{db,wrap,fail,permitted,settings,client,owned});
   app.get(base+"/ads",wrap(async(req,res)=>{
     const domain=req.query.domain,p=await owned(req,domain);
@@ -33,7 +35,7 @@ export async function installPromotions(app,{db,digest,wrap,fail,permitted,recor
     const email=req.founder._id;
     const [c,w,r,history,summary]=await Promise.all([
       campaigns.findOne({_id:p._id,owner:email}),wallets.findOne({_id:email}),policy(),
-      ledger.find({email,$or:[{domain},{type:"topup"}]},{projection}).sort({at:-1}).limit(25).toArray(),
+      ledger.find({email,$or:[{domain},{type:{$in:["topup","refund"]}}]},{projection}).sort({at:-1}).limit(25).toArray(),
       ledger.aggregate([{$match:{email,domain,type:"click"}},{$group:{_id:null,clicks:{$sum:1},cost:{$sum:{$multiply:["$cents",-1]}}}}]).toArray()
     ]);
     res.json({guideSeen:!!req.founder.promoteGuideSeen,mode,price:r.price,enabled:settings.enabled&&!r.paused,checkout:!!client&&settings.enabled,

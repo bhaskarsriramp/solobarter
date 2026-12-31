@@ -1,5 +1,6 @@
 import React,{useRef} from "react";
 import {ArrowRight,ChartNoAxesColumn,Check,CreditCard,Globe2,LifeBuoy,LoaderCircle,Mail,Plus} from "lucide-react";
+import {COMPARE_LINKS,COMPANY_LINKS,ORG} from "../../seo/site.mjs";
 import "./landingV2.css";
 
 const steps=[
@@ -115,6 +116,9 @@ export default function LandingV2({session,dialog,submit,url,type,busy,error}){
       <section className="v2-width v2-end"><div><h2>Find out what your product is missing</h2>
         <button className="v2-btn" onClick={()=>focus("scan_cta")}>Scan my product<ArrowRight size={18}/></button></div></section>
     </main>
-    <footer><div className="v2-width"><span>SoloSaaS</span><a href="#top">Back to top</a></div></footer>
+    <footer><div className="v2-width v2-foot">
+      <div><a href="#top" className="v2-logo"><img src="/logo.svg" alt="" width="30" height="30"/>SoloSaaS</a><p>Customers before Domain Rating.</p></div>
+      {[["Compare",COMPARE_LINKS],["Company",COMPANY_LINKS]].map(([title,links])=><nav key={title} aria-label={title}><b>{title}</b>{links.map(([to,label])=><a key={to} href={to}>{label}</a>)}</nav>)}
+    </div><div className="v2-width v2-base">© 2026 {ORG}</div></footer>
   </div>;
 }
