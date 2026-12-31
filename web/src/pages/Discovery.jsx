@@ -1,13 +1,22 @@
-import {AccountDialog,Feed} from "./FounderDiscovery";
-import Admin,{Claim} from "./DiscoveryAdmin";
 import React, { useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
-import ProductDetails from "./ProductDetails";
 import {LoaderCircle, LogOut, Compass, Menu, X, BarChart3, Megaphone, Shield} from "lucide-react";
 import {useTimeSpent,BackToTop} from "./founderActivity";
 import LandingV2,{landingEvent} from "./LandingV2";
 import {TITLE} from "../../seo/site.mjs";
-import "./discovery.css";
+/** Loaded after the landing page, see launch.jsx. */
+function part(name){
+  const Part=React.lazy(()=>import("./discoveryParts").then(m=>({default:m[name]})));
+  return props=><React.Suspense fallback={null}><Part {...props}/></React.Suspense>;
+}
+const [AccountDialog,Feed,Admin,Claim,ProductDetails]=["AccountDialog","Feed","Admin","Claim","ProductDetails"].map(part);
+/** Only a hint for the next visit's first screen. The server decides who is logged in. */
+function remember(account){
+  try{account?localStorage.setItem("solo.in","1"):localStorage.removeItem("solo.in")}catch{}
+}
+function wasLoggedIn(){
+  try{return !!localStorage.getItem("solo.in")}catch{return false}
+}
 const key = "solo.preview.listings.v1";
 const live = import.meta.env.MODE === "launch";
 const api = "/api/discovery";
@@ -79,6 +88,7 @@ export default function Discovery(){
     let current=true;
     request("GET").then(async data=>{
       if(!current)return;
+      remember(data.account);
       setAccount(data.account);setEnabled(data.signupEnabled);
       setItems(data.items);
       if(domain && !data.items.some(p=>p.domain===domain)){
@@ -122,7 +132,7 @@ export default function Discovery(){
     }
   }
   async function logout(){
-    try{await request("POST",{},api+"/auth/logout");if(claim)window.location.reload();else window.location.assign("/")}
+    try{await request("POST",{},api+"/auth/logout");remember(null);if(claim)window.location.reload();else window.location.assign("/")}
     catch(e){warn(e.message)}
   }
   const dialog=modal&&<AccountDialog initial={modal} enabled={enabled} close={()=>show("")} request={request} done={signedIn}/>;
@@ -168,7 +178,7 @@ export default function Discovery(){
     {error&&<p role="alert">{error}</p>}
   </div>;
   if(!feed&&!domain){
-    if(loading)return <div className="ds reading" role="status">Opening SoloSaaS…</div>;
+    if(loading&&wasLoggedIn())return <div className="ds reading" role="status">Opening SoloSaaS…</div>;
     if(account)return <Navigate replace to={"?"+new URLSearchParams({discover:target||""})}/>;
   }
   if(feed || domain) return <div className={feed?"ds detail open-feed":"ds detail"}>

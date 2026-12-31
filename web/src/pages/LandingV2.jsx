@@ -78,7 +78,7 @@ export default function LandingV2({session,dialog,submit,url,type,busy,error}){
       <section className="v2-soft v2-tint" id="match"><div className="v2-width v2-split">
         <div><h2>Matches with a reason, not a random list</h2><p>You see which need a tool fits, so you can skip what doesn’t apply.</p></div>
         <article className="v2-card">
-          <div className="v2-tool"><img src="https://intentpilotai.com/logo.png" alt="" width="48" height="48" referrerPolicy="no-referrer" onError={e=>{e.currentTarget.hidden=true}}/>
+          <div className="v2-tool"><img src="/intentpilotai.webp" alt="" width="48" height="48" loading="lazy"/>
             <div><h3>IntentPilotAI</h3><p>Get high-intent SaaS users from Reddit</p></div><span>Example</span></div>
           <dl>
             <div><dt>Need</dt><dd><b>Lead generation</b></dd></div>

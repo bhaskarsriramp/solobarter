@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Run once on the Discovery VM: compression, browser caching and HTTP/2 for solosaas.co.
+# Safe to run again. If nginx rejects the result or the site stops answering, the old file comes back.
+set -euo pipefail
+conf=/etc/nginx/sites-available/solo
+snippet=/etc/nginx/snippets/solosaas-speed.conf
+work=$(mktemp -d)
+sudo cp "$conf" "$work/solo"
+[[ ! -f $snippet ]] || sudo cp "$snippet" "$work/snippet"
+restore() {
+  trap - ERR
+  sudo cp "$work/solo" "$conf"
+  if [[ -f $work/snippet ]]; then sudo cp "$work/snippet" "$snippet"; else sudo rm -f "$snippet"; fi
+  sudo nginx -t && sudo systemctl reload nginx
+  echo "Nothing changed: the old settings are back." >&2
+  exit 1
+}
+trap restore ERR
+
+sudo tee "$snippet" >/dev/null <<'CONF'
+# Written by deploy/discovery-nginx-speed.sh
+gzip_vary on;
+gzip_comp_level 6;
+gzip_min_length 512;
+gzip_types text/css text/plain text/xml application/javascript application/json application/xml application/manifest+json image/svg+xml;
+# File names here change with their content, so browsers can keep them for a year.
+location ^~ /assets/ { expires 1y; try_files $uri =404; }
+location ^~ /fonts/ { expires 1y; try_files $uri =404; }
+location ~* ^/[^/]+\.(?:svg|png|webp|jpg|ico|webmanifest)$ { expires 7d; try_files $uri =404; }
+CONF
+if ! sudo grep -q solosaas-speed "$conf"; then
+  sudo sed -i '0,/^  root \/var\/www\/solo;/s||  root /var/www/solo;\n  include snippets/solosaas-speed.conf;|' "$conf"
+fi
+sudo sed -i 's/^\( *listen 443 ssl\);/\1 http2;/' "$conf"
+sudo grep -q "include snippets/solosaas-speed.conf;" "$conf"
+sudo nginx -t
+sudo systemctl reload nginx
+sleep 1
+curl -fsS https://solosaas.co/api/health | grep -q '"ready":true'
+sudo cp "$work/solo" "$HOME/nginx-solo-before-speed.conf"
+echo "Speed settings are on. The old file is in ~/nginx-solo-before-speed.conf"

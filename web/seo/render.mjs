@@ -4,7 +4,7 @@ import {SITE,ORG,EMAIL,TITLE,DESCRIPTION,CARD,CARD_ALT,COMPARE_LINKS,COMPANY_LIN
 import {LEGAL_PAGES,LEGAL_UPDATED} from "./legal.mjs";
 import {COMPARE_PAGES,COMPARE_UPDATED} from "./compare.mjs";
 
-const css=readFileSync(new URL("./pages.css",import.meta.url),"utf8").replace(/\s*\n\s*/g,"");
+const css=(readFileSync(new URL("../src/fonts.css",import.meta.url),"utf8")+readFileSync(new URL("./pages.css",import.meta.url),"utf8")).replace(/\/\*.*?\*\//gs,"").replace(/\s*\n\s*/g,"");
 const attr=s=>s.replace(/&(?!amp;)/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
 const plain=s=>s.replace(/<[^>]+>/g,"");
 const json=data=>`<script type="application/ld+json">${JSON.stringify(data).replace(/</g,"\\u003c")}</script>`;
@@ -23,16 +23,13 @@ export function meta({title,description,path}){
 export const homeHead=()=>meta({title:TITLE,description:DESCRIPTION,path:"/"})+json({"@context":"https://schema.org","@graph":[organization,
   {"@type":"WebSite","@id":SITE+"/#site",name:"SoloSaaS",url:SITE+"/",description:DESCRIPTION,publisher:{"@id":SITE+"/#org"}}]});
 const links=(items,here)=>items.map(([to,label])=>`<a href="${to}"${to===here?' aria-current="page"':""}>${label}</a>`).join("");
-/** What a reader without JavaScript sees on the home page. */
-export const homeFallback=()=>`<noscript><h1>A higher DR isn’t a customer</h1><p>SoloSaaS matches SaaS founders with tools their product needs, and shows makers which founders may need theirs. Paste your product’s URL to start. Listing is free. Please turn on JavaScript to scan your product.</p><nav>${links([...COMPARE_LINKS,...COMPANY_LINKS])}</nav></noscript>`;
-
 function shell(page,body,data){
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${attr(page.title)}</title><link rel="canonical" href="${SITE+page.path}">
 ${meta(page)}
 <meta name="theme-color" content="#ffffff"><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="preload" href="/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>${css}</style>${json({"@context":"https://schema.org","@graph":data})}</head>
 <body><a class="skip" href="#main">Skip to content</a>
 <header><div class="w"><a class="logo" href="/"><img src="/logo.svg" alt="" width="36" height="36">SoloSaaS</a><a class="btn small" href="/">Scan my product</a></div></header>
@@ -62,14 +59,14 @@ ${page.pick?`<div class="pick">${page.pick.map(([t,items])=>`<section><h2>${t}</
 <p class="date">Facts read on ${page.seen} from public pages: ${page.sources.map(([u,l])=>`<a href="${u}" rel="nofollow noopener">${l}</a>`).join(", ")}. Prices and rules change, so check before you decide.${page.guide?"":` ${page.name} is a trademark of its owner and isn’t connected with SoloSaaS.`}</p></div>
 <section class="end"><h2>See which founders may need your SaaS</h2><p>Paste your URL. Listing is free and needs no card.</p><a class="btn" href="/">Scan my product</a></section>
 <nav class="more" aria-label="Related"><h2>Read next</h2>${links(page.related.map(r=>[r,names[r]]))}</nav></article>`;
-  return shell(page,body,[organization,{"@type":"Article",headline:page.h1,description:page.description,url:SITE+page.path,image:CARD,dateModified:COMPARE_UPDATED,datePublished:COMPARE_UPDATED,author:{"@id":SITE+"/#org"},publisher:{"@id":SITE+"/#org"}},
+  return shell(page,body,[organization,{"@type":"Article",headline:page.h1,description:page.description,url:SITE+page.path,image:CARD,dateModified:page.updated,datePublished:page.published||COMPARE_UPDATED,author:{"@id":SITE+"/#org"},publisher:{"@id":SITE+"/#org"}},
     {"@type":"BreadcrumbList",itemListElement:[["SoloSaaS","/"],["Compare","/compare/"],...(page.hub?[]:[[names[page.path],page.path]])].map(([name,p],i)=>({"@type":"ListItem",position:i+1,name,item:SITE+p}))},
     {"@type":"FAQPage",mainEntity:page.faq.map(([q,a])=>({"@type":"Question",name:q,acceptedAnswer:{"@type":"Answer",text:plain(a)}}))}]);
 }
 /** Every file the build adds. It fails on a broken internal link or an over-long title, so mistakes never ship. */
 export function publicFiles(){
   const files=new Map();
-  const pages=[...COMPARE_PAGES.map(p=>[p,compare(p),COMPARE_UPDATED]),...LEGAL_PAGES.map(p=>[p,legal(p),LEGAL_UPDATED])];
+  const pages=[...COMPARE_PAGES.map(p=>[p,compare(p),p.updated]),...LEGAL_PAGES.map(p=>[p,legal(p),LEGAL_UPDATED])];
   const known=new Set(["/",...pages.map(([p])=>p.path)]);
   for(const [p,html] of pages){
     if(p.title.length>60)throw new Error(`Title over 60 characters: ${p.path} (${p.title.length})`);
@@ -78,7 +75,7 @@ export function publicFiles(){
     files.set(p.path.slice(1)+"index.html",html);
   }
   for(const [to] of [...COMPARE_LINKS,...COMPANY_LINKS])if(!known.has(to))throw new Error("Broken footer link: "+to);
-  const latest=[LEGAL_UPDATED,COMPARE_UPDATED].sort().at(-1);
+  const latest=pages.map(([,,d])=>d).sort().at(-1);
   files.set("sitemap.xml",`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[["/",latest],...pages.map(([p,,d])=>[p.path,d])].map(([p,d])=>`  <url><loc>${SITE+p}</loc><lastmod>${d}</lastmod></url>`).join("\n")}\n</urlset>\n`);
   return files;
 }

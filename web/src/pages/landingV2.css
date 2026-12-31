@@ -106,9 +106,10 @@
 .v2-base{border-top:1px solid var(--line);padding-block:18px 26px}
 
 @media(prefers-reduced-motion:no-preference){
- .v2-chart :is(.dr,.customers){stroke-dasharray:1;animation:v2-draw 1.3s cubic-bezier(.3,.1,.2,1) backwards}
+ .v2-chart{position:relative}
+ .v2-chart::after{content:"";position:absolute;inset:0;background:#fff;transform:scaleX(0);transform-origin:right;animation:v2-draw 1s cubic-bezier(.3,.1,.2,1) backwards}
 }
-@keyframes v2-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes v2-draw{from{transform:scaleX(1)}}
 @media(max-width:860px){
  .v2-hero,.v2-split{grid-template-columns:minmax(0,1fr)}
  .v2-chart{max-width:none}

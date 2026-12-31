@@ -1,6 +1,7 @@
 /**
  * Compare pages. Rules (from HeyClipo's writing rules): only what SoloSaaS does today; facts about others come only
  * from their own public pages, with the date read; say when the other one is the better choice; no invented numbers.
+ * A page changed later sets its own `updated:"YYYY-MM-DD"`, and its own `seen:"D Month YYYY"` if its facts were read again.
  */
 export const COMPARE_UPDATED="2026-12-31";
 const SEEN="31 December 2026";
@@ -97,4 +98,4 @@ export const COMPARE_PAGES=[
  faq:[["Should I list on all of them?","You can, but start with one or two that match your buyers. Then check which one brought signups before you spend more time."],["Is this comparison neutral?","We run SoloSaaS, so we have a side. We took the facts from each site’s own public pages and say where another choice is better."]],
  sources:[["https://help.producthunt.com/en/articles/17734306-1-how-product-hunt-works","Product Hunt"],["https://betalist.com/help","BetaList"],["https://uneed.best/how-it-works","Uneed"],["https://www.saashub.com/featured-products","SaaSHub"],["https://alternativeto.net/faq/","AlternativeTo"]],
  related:["/domain-rating-vs-customers/","/product-hunt-alternative/","/saashub-alternative/"]}
-].map(x=>({...x,seen:SEEN}));
+].map(x=>({seen:SEEN,updated:COMPARE_UPDATED,...x}));

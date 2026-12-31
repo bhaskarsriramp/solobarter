@@ -39,8 +39,7 @@ export const LEGAL_PAGES=[
   ["MongoDB Atlas","Stores our database."],
   ["TinyFish","Opens the public product websites we scan."],
   ["Zoho Mail","Sends and receives our email."],
-  ["Razorpay","Processes payments and refunds."],
-  ["Google Fonts","Supplies the typeface. Your browser contacts Google to download it."]
+  ["Razorpay","Processes payments and refunds."]
  ])+"<p>This means your data may be processed outside your country, including in the United States and India. Some logos and screenshots load directly from the product’s own website.</p>"],
  ["Cookies","<p>We use two cookies, and both are needed for the site to work. One keeps you logged in for up to 30 days. The other remembers the products you scanned before logging in, for up to 180 days. Razorpay may set its own cookies when you open its payment window.</p>"],
  ["How long we keep it",list(["<b>Your account, posts and the products you showed interest in:</b> until you ask us to delete them.","<b>Pages used and time spent:</b> about 13 months.","<b>Server logs:</b> about two weeks.","<b>Payment records:</b> as long as tax and accounting law requires."])],

@@ -1,6 +1,12 @@
 /** @type {import('tailwindcss').Config} */
 export default {
-  content: [
+  // The live site doesn't use the old app, so its classes stay out.
+  content: process.env.SOLO_LAUNCH ? [
+    "./src/launch.jsx",
+    "./src/pages/{Discovery,discoveryParts,LandingV2,FounderDiscovery,DiscoveryAdmin,ProductDetails,ProductManager,ProductAnalytics,Promote,Community,FounderInsights,founderActivity}.jsx",
+    "./src/pages/admin/**/*.jsx",
+    "./src/components/{pool,trade,Skeleton}.jsx",
+  ] : [
     "./index.html",
     "./src/**/*.{js,ts,jsx,tsx}",
   ],

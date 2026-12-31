@@ -1,6 +1,6 @@
 # SoloSaaS
 
-> SoloSaaS (https://solosaas.co) matches SaaS founders with tools their product needs, and shows SaaS makers which founders may need theirs. It focuses on relevance and customers, not on Domain Rating (DR), backlinks or launch-day traffic. Listing is free.
+> [SoloSaaS](https://solosaas.co/) matches SaaS founders with tools their product needs, and shows SaaS makers which founders may need theirs. It focuses on relevance and customers, not on Domain Rating (DR), backlinks or launch-day traffic. Listing is free.
 
 ## The idea
 
@@ -43,22 +43,22 @@ Free matches are ordered mainly by how many needs they match. A maker can promot
 - SaaSHub and AlternativeTo: for people comparing or replacing a tool they already know.
 - SoloSaaS: starts from a founder's own product and what it may be missing.
 
-Details, with sources read on 31 December 2026: https://solosaas.co/compare/
+See the [full comparison](https://solosaas.co/compare/), with sources read on 31 December 2026.
 
 ## Pages
 
-- Home: https://solosaas.co/
-- Compare SaaS directories: https://solosaas.co/compare/
-- Product Hunt alternative: https://solosaas.co/product-hunt-alternative/
-- BetaList alternative: https://solosaas.co/betalist-alternative/
-- Uneed alternative: https://solosaas.co/uneed-alternative/
-- SaaSHub alternative: https://solosaas.co/saashub-alternative/
-- AlternativeTo alternative: https://solosaas.co/alternativeto-alternative/
-- Domain Rating vs customers: https://solosaas.co/domain-rating-vs-customers/
-- About: https://solosaas.co/about/
-- Contact: https://solosaas.co/contact/ (hi@solosaas.co)
-- Privacy: https://solosaas.co/privacy/
-- Terms: https://solosaas.co/terms/
-- Refunds: https://solosaas.co/refunds/
+- [Home](https://solosaas.co/)
+- [Compare SaaS directories](https://solosaas.co/compare/)
+- [Product Hunt alternative](https://solosaas.co/product-hunt-alternative/)
+- [BetaList alternative](https://solosaas.co/betalist-alternative/)
+- [Uneed alternative](https://solosaas.co/uneed-alternative/)
+- [SaaSHub alternative](https://solosaas.co/saashub-alternative/)
+- [AlternativeTo alternative](https://solosaas.co/alternativeto-alternative/)
+- [Domain Rating vs customers](https://solosaas.co/domain-rating-vs-customers/)
+- [About](https://solosaas.co/about/)
+- [Contact](https://solosaas.co/contact/): hi@solosaas.co
+- [Privacy](https://solosaas.co/privacy/)
+- [Terms](https://solosaas.co/terms/)
+- [Refunds](https://solosaas.co/refunds/)
 
 SoloSaaS is run by Betafounder Enterprises, Hyderabad, India.
