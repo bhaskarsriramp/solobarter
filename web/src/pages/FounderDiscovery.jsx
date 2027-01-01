@@ -4,7 +4,7 @@ import {Logo,OverviewAndFacts,visitUrl,trackProduct} from "./ProductDetails";
 import {useCommunity,CommunityTabs,CommunityPanel} from "./Community";
 import ProductAnalytics from "./ProductAnalytics";
 import Promote from "./Promote";
-import Messages,{WantsBar,RequestSheet,LeadActions,wantLine} from "./Messages";
+import Messages,{RequestSheet,LeadActions,wantLine} from "./Messages";
 import {ArrowUpRight,BadgeCheck,CircleAlert,Bookmark,Tag,LoaderCircle,Mail,Search,X} from "lucide-react";
 
 /** True for an address on the product's domain, or on the main domain of a product like app.example.com. */
@@ -145,7 +145,7 @@ function ProductRow({row,tab,onOpen,onSave,pending,lead}){
         <Logo product={row} loading="lazy" fallback={<span className="row-letter" aria-hidden="true">{name[0].toUpperCase()}</span>}/>
         <span><strong>{name}</strong><span className="row-pitch">{row.tagline||row.description}</span></span>
       </button>
-      <div className="lead-more"><span className="ms-why">{wantLine(row)}</span>{row.quote&&<p className="ms-quote">“{row.quote}”</p>}</div></div>
+      <div className="lead-more"><span className="ms-why">{wantLine(row)}</span></div></div>
     <LeadActions row={row} onOpen={onOpen} {...lead}/>
   </article>;
   return <article className="open-row" ref={element}>
@@ -249,7 +249,6 @@ export function Feed({account,product,request,navigate,tab,prove}){
         <button key={t} disabled={!!saving} aria-pressed={t===tab} onClick={()=>navigate({discover:product.domain,tab:t})}>{label}</button>)}
       <span>Exploring for <a href={"?product="+encodeURIComponent(product.domain)}>{product.name}</a></span>
     </div>}
-    {["useful","demand"].includes(tab)&&<WantsBar key={product.domain} product={product} request={request} changed={()=>{setData(null);setOffset(0);setRetry(n=>n+1)}}/>}
     {tab==="demand"&&data?.canRequest&&<p className="lead-left">{data.left} of 5 free requests left this month</p>}
     {account.domains.length>1&&tab!=="messages"&&<div className="personal-products">{account.domains.map(d=><button key={d} aria-pressed={d===product.domain} onClick={()=>navigate({discover:d,tab})}>{d}</button>)}</div>}
     {tab==="analytics"&&<PublicPage product={product}/>}

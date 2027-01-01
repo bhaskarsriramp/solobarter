@@ -137,13 +137,7 @@ test("Requests, conversations, limits, privacy, alerts and reports",{skip:!proce
   assert.deepEqual(crowd.map(r=>r.status).sort(),[200,200,200,409]);
   const refused="s"+(crowd.findIndex(r=>r.status===409)+1);
   assert.equal((await call(refused,"messages",200)).left,5);
-  // What a founder is looking for replaces the guess
-  await call("fake@x.test","messages/wants",403);
-  const wants=await call("bill","messages/wants",200);
-  assert.ok(!wants.answered&&!wants.choices.includes("Forms"));
-  await call("bill","messages/wants",400,{needs:["Forms"]});await call("bill","messages/wants",400,{needs:["Nonsense"]});
-  await call("bill","messages/wants",200,{needs:["Email marketing"],note:"About 2,000 users."});
-  const sure=(await(await fetch(root+"/rows",{headers:{actor:"me@mail.test"}})).json()).rows[0];
-  assert.deepEqual([sure.sure,sure.quote],[true,"About 2,000 users."]);
-  await call("bill","messages/wants",200,{needs:[]});await col("conversations").deleteMany({});await ask("mail","bill",403);
+  // Needs come only from reading the website: nobody is asked, and nothing else is shown
+  for(const method of ["GET","POST"])assert.equal((await fetch(root+"/api/discovery/messages/wants",{method,headers:{actor:"me@bill.test"}})).status,404);
+  await col("listings").updateOne({domain:"bill.test"},{$set:{needs:[]}});await col("conversations").deleteMany({});await ask("mail","bill",403);
 });

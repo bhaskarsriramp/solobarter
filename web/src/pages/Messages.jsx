@@ -41,52 +41,13 @@ function useAction(){
 }
 const NameField=({value,set})=><label>Your name, shown to founders you talk to<input value={value} onChange={e=>set(e.target.value)} required minLength={2} maxLength={40} autoComplete="name"/></label>;
 
-/** "What are you looking for now?" */
-function WantsSheet({wants,product,request,close,saved}){
-  const [needs,setNeeds]=useState(wants.needs),[none,setNone]=useState(wants.none),[note,write]=useState(wants.note);
-  const {busy,run,error}=useAction();
-  const first=useRef([...new Set([...wants.needs,...wants.choices])]).current;
-  const toggle=n=>{setNone(false);setNeeds(needs.includes(n)?needs.filter(x=>x!==n):[...needs,n])};
-  return <Sheet title="What are you looking for now?" close={close} busy={busy}>
-    <p>We’ll show {product.name} to founders who make these. Choose up to 6.</p>
-    <form onSubmit={e=>{e.preventDefault();run(async()=>{await request("POST",{domain:product.domain,needs:none?[]:needs,note},root+"/wants");saved()})}}>
-      <div className="ms-chips">
-        {first.map(n=><button type="button" key={n} aria-pressed={!none&&needs.includes(n)} disabled={!needs.includes(n)&&needs.length>=6} onClick={()=>toggle(n)}>{!none&&needs.includes(n)&&<Check size={15}/>}{n}</button>)}
-        <button type="button" aria-pressed={none} onClick={()=>{setNone(!none);setNeeds([])}}>{none&&<Check size={15}/>}Nothing right now</button>
-      </div>
-      {!none&&<label>Anything else founders should know? (optional)<textarea rows={3} maxLength={NOTE} value={note} onChange={e=>write(e.target.value)} placeholder="For example: I need to send reminders to about 2,000 users."/></label>}
-      <p className="ms-small">{none?"Founders can’t send you requests while this is chosen.":"Your email stays hidden unless you share it."}</p>
-      {error}
-      <button className="ds-btn" disabled={busy||(!none&&!needs.length)}>{busy?"Saving…":"Save"}</button>
-    </form>
-  </Sheet>;
-}
-export function WantsBar({product,request,changed}){
-  const [wants,set]=useState(null),[open,show]=useState(false);
-  const {busy,run,error}=useAction();
-  const load=useCallback(()=>request("GET",undefined,root+"/wants?domain="+encodeURIComponent(product.domain)).then(set).catch(()=>set(null)),[request,product.domain]);
-  useEffect(()=>{load()},[load]);
-  if(!wants)return null;
-  const list=wants.needs.join(", "),stale=wants.answered&&!wants.none&&!wants.confirmed;
-  const again=()=>run(async()=>{await request("POST",{domain:product.domain,needs:wants.needs,note:wants.note},root+"/wants");await load()});
-  return <section className={"wants-bar"+(wants.confirmed||wants.none?" is-set":"")}>
-    <div>{wants.none?<strong>You’re not looking for anything right now</strong>:wants.confirmed?<><strong>You’re looking for</strong><p>{list}</p></>:
-      stale?<><strong>Are you still looking for these?</strong><p>{list}</p></>:<><strong>What are you looking for now?</strong><p>Tell founders, so the right ones can write to you.</p></>}</div>
-    {stale&&<button className="ds-btn" disabled={busy} onClick={again}>Yes, still looking</button>}
-    <button className={wants.answered?"":"ds-btn"} onClick={()=>show(true)}>{wants.answered?"Change":"Choose"}</button>
-    {error}
-    {open&&<WantsSheet {...{wants,product,request}} close={()=>show(false)} saved={()=>{show(false);load();changed()}}/>}
-  </section>;
-}
-
-export const wantLine=r=>(r.sure?"Looking for: ":"May need: ")+(r.demand||[]).join(", ");
+export const wantLine=r=>"May need: "+(r.demand||[]).join(", ");
 export function RequestSheet({row,product,left,request,close,done}){
   const [body,write]=useState(""),[name,setName]=useState(null);
   const {busy,run,error}=useAction(),n=length(body);
   useEffect(()=>{request("GET",undefined,root).then(r=>{if(!r.name)setName("")}).catch(()=>{})},[request]);
   return <Sheet title={"Request to "+(row.name||row.domain)} close={close} busy={busy}>
     <div className="ms-why">{wantLine(row)}</div>
-    {row.quote&&<p className="ms-quote">“{row.quote}”</p>}
     <form onSubmit={e=>{e.preventDefault();run(async()=>{done(await request("POST",{domain:row.domain,from:product.domain,body,...(name===null?{}:{name})},root+"/request"))})}}>
       <label>How can you help them?<textarea rows={5} required maxLength={NOTE} value={body} onChange={e=>write(e.target.value)} placeholder={"Say what "+product.name+" can do for them."}/></label>
       <p className="ms-small ms-count">{n<20?"At least 20 characters":n+" of "+NOTE}</p>
@@ -228,7 +189,6 @@ function Chat({id,request,leave,refresh,myName,view}){
     </section>
     <aside className="ms-product"><Face p={p}/><h2>{p.name}</h2><p>{p.tagline}</p>
       <div className="ms-why">{(incoming?"You may need: ":"They need: ")+talk.need.join(", ")}</div>
-      {talk.with.note&&!incoming&&<p className="ms-quote">“{talk.with.note}”</p>}
       {!p.gone&&<button onClick={()=>view(p.domain)}>View product</button>}</aside>
   </>;
 }

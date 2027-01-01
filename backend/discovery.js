@@ -29,7 +29,7 @@ const access = () => db.collection("listings");
 const fail = (res,error,status=400)=>res.status(status).json({error});
 const wrap = fn => (req,res,next)=>Promise.resolve(fn(req,res,next)).catch(next);
 // Contact emails stay on the server: founders reach each other with a request.
-const fullProfile = {_id:0,owner:0,seededBy:0,submittedAt:0,contactEmail:0,wants:0};
+const fullProfile = {_id:0,owner:0,seededBy:0,submittedAt:0,contactEmail:0};
 let active = 0;
 
 app.get("/api/health",(_,res)=>res.status(db.readyState===1?200:503).json({ready:db.readyState===1}));
@@ -64,7 +64,7 @@ app.get("/api/discovery/profile",wrap(async(req,res)=>{
   if(!row)return fail(res,"Product not found.",404);
   // Needs and detected tools can show a product's gaps, so only founders who are logged in see them.
   // A copy cached before contact emails were hidden may still hold one.
-  const {needs,stack,contactEmail,wants,...open}=row;
+  const {needs,stack,contactEmail,...open}=row;
   res.json(req.founder?{...open,needs,stack,saved:!!req.founder.bookmarks?.includes(domain)}:open);
 }));
 async function withinBudget(ip){

@@ -3,7 +3,7 @@ import {BLOCK,NEW_DAYS,arrange} from "./feedSlots.js";
 import {installAnalytics,timesShown} from "./productAnalytics.js";
 import {installCommunity} from "./community.js";
 import {installNotifications} from "./communityNotify.js";
-import {installConversations,FRESH_DAYS} from "./conversations.js";
+import {installConversations} from "./conversations.js";
 import {installMessageAlerts} from "./messageMail.js";
 import {installInsights} from "./founderInsights.js";
 import {installPromotions} from "./promotions.js";
@@ -201,10 +201,10 @@ export async function discoveryFeed(listings,p,domains,tab,offset=0,bookmarks=[]
   const count=field=>({$sum:{$cond:[{$gt:[{$size:field},0]},1,0]}});
   const [page]=await listings.aggregate([
     {$match:{domain:{$nin:domains,...(tab==="saved"?{$in:bookmarks}:{})},scannedAt:{$exists:true}}},
-    {$project:{...row(p),sure:{$gt:["$wants.at",new Date(Date.now()-FRESH_DAYS*86400000)]}}},
+    {$project:row(p)},
     {$facet:{
       counts:[{$group:{_id:null,useful:count("$useful"),demand:count("$demand"),total:{$sum:1}}}],
-      rows:[{$addFields:{score:{$size:first},reverse:{$size:second}}},{$sort:{score:-1,...(tab==="demand"?{sure:-1}:{}),reverse:-1,updatedAt:-1,domain:1}},{$skip:offset},{$limit:size}]
+      rows:[{$addFields:{score:{$size:first},reverse:{$size:second}}},{$sort:{score:-1,reverse:-1,updatedAt:-1,domain:1}},{$skip:offset},{$limit:size}]
     }}
   ]).toArray();
   const {useful=0,demand=0,total=0}=page.counts[0]||{};

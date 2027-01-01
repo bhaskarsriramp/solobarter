@@ -18,7 +18,7 @@ export const LEGAL_PAGES=[
  ["Who we are",`<p>SoloSaaS (solosaas.co) matches SaaS founders with tools their product needs, and shows makers which founders may need theirs. It is run by <b>${ORG}</b>, Hyderabad, India, which is responsible for the data described here. Write to us at ${mail}.</p>`],
  ["What we collect",facts([
   ["Your account","Your email address, and a password that we store only as a one-way hash. We can’t read it. If you post a review or comment, or write to another founder, also the name you choose."],
-  ["Your product","What we read from your website’s public pages: name, description, features, pricing, logo, screenshots, social links, integrations and a contact email at your own domain, if one is shown. From this we suggest what your product offers and needs. If you tell us what you are looking for, we keep that too."],
+  ["Your product","What we read from your website’s public pages: name, description, features, pricing, logo, screenshots, social links, integrations and a contact email at your own domain, if one is shown. From this we suggest what your product offers and needs."],
   ["What you do here","The products you open, visit and save, the SoloSaaS pages you use and for how long, and whether you use a phone or a computer. When you are logged in, this is linked to your account."],
   ["Your rough location","Your country, and city where available, worked out from your IP address on our own server. We never ask for your exact location."],
   ["What you post","Your reviews, ratings, comments, replies, votes and reports."],
@@ -30,7 +30,7 @@ export const LEGAL_PAGES=[
   +note("We don’t sell or rent your data, show third-party ads, or use advertising pixels. We will only send you a product newsletter if you ask for one.")],
  ["Who can see what",facts([
   ["Other people","Your product’s listing, which comes from your public website. It has its own public page, and search engines can show that page once you confirm the product is yours. The page never shows your needs or your contact email."],
-  ["Logged-in founders","Your reviews and comments, with your public name and product, and what you said you are looking for. Never your email address."],
+  ["Logged-in founders","Your reviews and comments, with your public name and product, and what we think your product may need. Never your email address."],
   ["A founder you talk to","Your name, your product, your messages and when you read theirs. They see your email address only if you press Share my email."],
   ["Makers","Totals for their own product, by country. A city is shown only when at least three people viewed from it. They don’t see who you are."],
   ["Websites you visit","When you open a product’s website from here, its address carries a tag that says the visit came from SoloSaaS."],

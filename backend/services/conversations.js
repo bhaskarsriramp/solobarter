@@ -3,14 +3,11 @@ import {isAdmin} from "./discoveryAdmin.js";
 import {ownersOf,isOwner} from "./ownership.js";
 import {transaction} from "./adPayments.js";
 import {cleanName} from "./community.js";
-import {forgetProfile} from "./cache.js";
-import {CATEGORIES} from "./siteReader.js";
 
 const base="/api/discovery/messages",day=86400000;
-export const MONTHLY=5,WEEKLY=3,NOTE=300,LONGEST=2000,ROW=3,FRESH_DAYS=30;
+export const MONTHLY=5,WEEKLY=3,NOTE=300,LONGEST=2000,ROW=3;
 const text=(value,max)=>typeof value==="string"?value.replace(/\r\n?/g,"\n").replace(/\n{3,}/g,"\n\n").trim().slice(0,max+1):"";
 const monthStart=(now=new Date())=>new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),1));
-const confirmed=l=>+l?.wants?.at>Date.now()-FRESH_DAYS*day;
 const both=(a,b)=>(a||[]).filter(x=>b?.includes(x));
 const reasons=["Spam","Rude or threatening","Scam or unsafe link","Something else"];
 class Refused extends Error{constructor(message,status=400){super(message);this.status=status}}
@@ -65,13 +62,12 @@ export async function installConversations(app,{db,wrap,fail,permitted,alert=()=
   async function cast(list){
     const sides=list.flatMap(t=>t.sides);
     const [products,people]=await Promise.all([
-      listings.find({_id:{$in:sides.map(s=>s.listing)}},{projection:{domain:1,name:1,tagline:1,category:1,logoUrl:1,updatedAt:1,wants:1}}).toArray(),
+      listings.find({_id:{$in:sides.map(s=>s.listing)}},{projection:{domain:1,name:1,tagline:1,category:1,logoUrl:1,updatedAt:1}}).toArray(),
       users.find({_id:{$in:sides.map(s=>s.email)}},{projection:{displayName:1}}).toArray()]);
     const byId=new Map(products.map(p=>[String(p._id),p])),names=new Map(people.map(u=>[u._id,u.displayName]));
     return side=>{
       const p=byId.get(String(side.listing));
-      return {name:names.get(side.email)||"",product:p?{domain:p.domain,name:p.name||p.domain,tagline:p.tagline||p.category||"",logoUrl:p.logoUrl,updatedAt:p.updatedAt}:{name:side.product,tagline:"",gone:true},
-        ...(p?.wants?.note&&confirmed(p)?{note:p.wants.note}:{})};
+      return {name:names.get(side.email)||"",product:p?{domain:p.domain,name:p.name||p.domain,tagline:p.tagline||p.category||"",logoUrl:p.logoUrl,updatedAt:p.updatedAt}:{name:side.product,tagline:"",gone:true}};
     };
   }
   /** What one founder may know about a conversation. Being blocked is never announced. */
@@ -215,20 +211,6 @@ export async function installConversations(app,{db,wrap,fail,permitted,alert=()=
     await talks.updateOne({_id:talk._id,"reports.email":{$ne:req.founder._id}},{$push:{reports:{email:req.founder._id,against:talk.sides[1-me].email,reason,at:new Date()}}});
   }));
 
-  /** What a founder is looking for now. Their answer replaces the needs we guessed from the website. */
-  app.get(base+"/wants",route(async req=>{
-    const p=await ownProduct(req,req.query.domain);
-    return {needs:p.needs||[],note:p.wants?.note||"",none:!!p.wants?.none,answered:!!p.wants,confirmed:confirmed(p),choices:CATEGORIES.filter(c=>!p.offers?.includes(c))};
-  }));
-  app.post(base+"/wants",route(async req=>{
-    const p=await ownProduct(req,req.body.domain),{needs}=req.body,note=text(req.body.note,NOTE);
-    if(!Array.isArray(needs)||needs.length>6||needs.some(n=>!CATEGORIES.includes(n)||p.offers?.includes(n)))refuse("Choose up to 6 things you’re looking for.");
-    if([...note].length>NOTE)refuse("Keep your note to "+NOTE+" characters.");
-    const now=new Date();
-    await listings.updateOne({_id:p._id},{$set:{needs:[...new Set(needs)],wants:{at:now,none:!needs.length,...(note&&needs.length?{note}:{})},categoriesEdited:true,updatedAt:now}});
-    await forgetProfile(p.domain);
-  }));
-
   const adminOnly=(req,res,next)=>isAdmin(req.founder)?next():fail(res,"Admin access required.",403);
   const admin="/api/discovery/admin/messages";
   /** Only reported conversations, and only up to the moment of the last report. */
@@ -253,14 +235,13 @@ export async function installConversations(app,{db,wrap,fail,permitted,alert=()=
 
   /** Adds to "Who needs you" why each founder fits, and whether a request can be sent. */
   return async function withRequests(req,p,page){
-    const rows=await listings.find({domain:{$in:page.rows.map(r=>r.domain)}},{projection:{domain:1,wants:1}}).toArray();
+    const rows=await listings.find({domain:{$in:page.rows.map(r=>r.domain)}},{projection:{domain:1}}).toArray();
     const [contacts,sent,owner]=await Promise.all([contactsOf(rows),
       talks.find({pair:{$in:rows.map(r=>[String(p._id),String(r._id)].sort().join("|"))}}).toArray(),isOwner(db,req.founder._id,p.domain)]);
     const found=new Map(rows.map(r=>[r.domain,r]));
     return {...page,left:Math.max(0,MONTHLY-await sentThisMonth(req.founder._id)),canRequest:owner,rows:page.rows.map(r=>{
       const l=found.get(r.domain),talk=l&&sent.find(t=>t.pair.split("|").includes(String(l._id))&&sideOf(t,req.founder._id)>=0);
-      const sure=confirmed(l);
-      return {...r,sure,...(sure&&l.wants.note?{quote:l.wants.note}:{}),joined:!!contacts.get(r.domain),
+      return {...r,joined:!!contacts.get(r.domain),
         ...(talk?{talk:(({id,state,incoming})=>({id,state,incoming}))(view(talk,req.founder._id,()=>({})))}:{})};
     })};
   };
