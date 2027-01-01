@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
-import {LoaderCircle, LogOut, Compass, Menu, X, BarChart3, Megaphone, Shield} from "lucide-react";
-import {useTimeSpent,BackToTop} from "./founderActivity";
+import {LoaderCircle, LogOut, Compass, Menu, MessageSquare, X, BarChart3, Megaphone, Shield} from "lucide-react";
+import {useTimeSpent,useUnread,BackToTop} from "./founderActivity";
 import LandingV2,{landingEvent} from "./LandingV2";
 import {TITLE} from "../../seo/site.mjs";
 /** Loaded after the landing page, see launch.jsx. */
@@ -28,6 +28,7 @@ async function request(method,body,path=api){
 }
 function AccountMenu({account,target,tab,logout}){
   const [open,setOpen]=useState(false);
+  const unread=useUnread(!!target),bubble=unread>0&&<span className="nav-bubble">{unread>99?"99+":unread}<span className="sr-only"> unread</span></span>;
   const root=React.useRef(null),trigger=React.useRef(null);
   React.useEffect(()=>{
     if(!open)return;
@@ -45,12 +46,13 @@ function AccountMenu({account,target,tab,logout}){
     };
   },[open]);
   return <div className="account-menu" ref={root}>
+    {target&&<Link className="nav-messages" aria-label={"Messages"+(unread?", "+unread+" unread":"")} to={"?"+new URLSearchParams({discover:target,tab:"messages"})}><MessageSquare size={22}/>{bubble}</Link>}
     <button className="account-trigger" aria-label="Account menu" aria-expanded={open} aria-controls="account-links"
       ref={trigger} onClick={()=>setOpen(!open)}>{open?<X/>:<Menu/>}</button>
     <div id="account-links" className={open?"is-open":""} onClick={()=>setOpen(false)}>
-      {target&&[["useful","Discover",Compass],["analytics","Analytics",BarChart3],["promote","Promote",Megaphone]].map(([id,label,Icon])=>
+      {target&&[["useful","Discover",Compass],["messages","Messages",MessageSquare],["analytics","Analytics",BarChart3],["promote","Promote",Megaphone]].map(([id,label,Icon])=>
         <Link key={id} to={"?"+new URLSearchParams({discover:target,tab:id})} aria-current={(["demand","saved"].includes(tab)?"useful":tab)===id?"page":undefined}>
-          <Icon size={17}/>{label}
+          <Icon size={17}/>{label}{id==="messages"&&bubble}
         </Link>)}
       {account.admin&&<a href="/?admin"><Shield size={17}/>Admin</a>}
       <button title="Log out" aria-label="Log out" onClick={logout}><LogOut size={19}/><span>Log out</span></button>
@@ -74,7 +76,7 @@ export default function Discovery(){
   const [scanning,setScanning]=useState("");
   const feed=params.has("discover");
   const from=params.get("from");
-  const tab=["saved","demand","analytics","promote"].includes(params.get("tab"))?params.get("tab"):"useful";
+  const tab=["saved","demand","messages","analytics","promote"].includes(params.get("tab"))?params.get("tab"):"useful";
 
   const requested=params.get("discover");
   useTimeSpent(account&&!admin&&!claim&&(feed?{useful:"tools",demand:"needs"}[tab]||tab:domain?"listing":null));
@@ -120,7 +122,7 @@ export default function Discovery(){
     }
     const next=user.domains.includes(requested)?requested:user.domains[0]||"";
     // Keep the product an email link pointed to.
-    const keep=["view","section"].filter(k=>feed&&params.has(k)).map(k=>[k,params.get(k)]);
+    const keep=["view","section","chat"].filter(k=>feed&&params.has(k)).map(k=>[k,params.get(k)]);
     const destination={discover:next,...(feed?{tab}:{}),...Object.fromEntries(keep)};
     try{
       const data=await request("GET");

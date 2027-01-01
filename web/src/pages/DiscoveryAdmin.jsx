@@ -2,14 +2,15 @@ import ProductManager from "./ProductManager";
 import ProductAnalytics from "./ProductAnalytics";
 import Promote from "./Promote";
 import {CommunityAdmin} from "./Community";
+import {MessageReports} from "./Messages";
 import FounderInsights,{useInsights,place,spent} from "./FounderInsights";
 import Outreach from "./admin/Outreach";
 import React,{useEffect,useState} from "react";
-import {Activity,ArrowUpRight,Boxes,Check,Copy,LayoutDashboard,Link2,Mail,MessageSquare,Plus,RefreshCw,Search,Users,X} from "lucide-react";
+import {Activity,ArrowUpRight,Boxes,Check,Copy,Flag,LayoutDashboard,Link2,Mail,MessageSquare,Plus,RefreshCw,Search,Users,X} from "lucide-react";
 import "./adminDiscovery.css";
 
 const root="/api/discovery/admin";
-const sections=[["Overview",LayoutDashboard],["Analytics",Activity],["Products",Boxes],["Submit product",Plus],["Founder links",Link2],["Founders",Users],["Community",MessageSquare],["Outreach",Mail]];
+const sections=[["Overview",LayoutDashboard],["Analytics",Activity],["Products",Boxes],["Submit product",Plus],["Founder links",Link2],["Founders",Users],["Community",MessageSquare],["Message reports",Flag],["Outreach",Mail]];
 sections.splice(2,0,["Promotions",Activity]);
 const slug=name=>name.toLowerCase().replaceAll(" ","-");
 function currentPage(){
@@ -173,6 +174,7 @@ export default function Admin({account,request,login,logout}){
       </div>}
       {controls(Object.keys(label))}<Table headers={["Product","Recipient","Status","Opens","Created","Used","Link"]} rows={links.filter(i=>match(i.domain,i.email,find(i.domain)?.name)&&(filter==="All"||filter===i.status)).map(i=>[i._id,i.domain,i.email,<Status value={i.status}/>,i.opens,stamp(i.createdAt),stamp(i.usedAt),<button onClick={()=>{pick(i._id);window.scrollTo(0,0)}}>View link</button>])}/></>}
     {page==="Community"&&<CommunityAdmin version={data} {...{request,stamp,Table}}/>}
+    {page==="Message reports"&&<MessageReports version={data} {...{request,stamp}}/>}
     {page==="Founders"&&<>
       {founder&&<FounderInsights email={founder} request={request} close={()=>showFounder("")} {...{stamp,Stats,Table}}/>}
       {insights.error&&<p role="alert">{insights.error}</p>}

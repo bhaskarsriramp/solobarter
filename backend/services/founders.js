@@ -3,6 +3,8 @@ import {BLOCK,NEW_DAYS,arrange} from "./feedSlots.js";
 import {installAnalytics,timesShown} from "./productAnalytics.js";
 import {installCommunity} from "./community.js";
 import {installNotifications} from "./communityNotify.js";
+import {installConversations,FRESH_DAYS} from "./conversations.js";
+import {installMessageAlerts} from "./messageMail.js";
 import {installInsights} from "./founderInsights.js";
 import {installPromotions} from "./promotions.js";
 import {provenByLogin} from "./ownership.js";
@@ -20,7 +22,7 @@ const {user,pass,from,host,port}=config.mail;
 const smtp=user && pass && from && /^smtp(pro)?\.zoho\.(com|in|eu|com\.au|jp|ca)$/i.test(host)
   ? nodemailer.createTransport({host,port,secure:port===465,requireTLS:true,auth:{user,pass},connectionTimeout:12000,socketTimeout:20000}) : null;
 
-export async function installFounders(app,{db,digest,wrap,fail,mail=smtp,scan}){
+export async function installFounders(app,{db,digest,wrap,fail,mail=smtp,scan,alerts=installMessageAlerts({db})}){
   const users=db.collection("founders");
   const sessions=db.collection("founderSessions");
   const challenges=db.collection("founderCodes");
@@ -61,6 +63,8 @@ export async function installFounders(app,{db,digest,wrap,fail,mail=smtp,scan}){
   const notifications=await installNotifications({db});
   await installCommunity(app,{db,wrap,fail,permitted,notify:notifications.notify});
   notifications.start();
+  const withRequests=await installConversations(app,{db,wrap,fail,permitted,alert:alerts.alert});
+  alerts.start();
   const record=await installAnalytics(app,{db,digest,wrap,fail,permitted,noteInterest});
   const eligible=await installPromotions(app,{db,digest,wrap,fail,permitted,record});
   app.post(base+"/auth/:action",wrap(async(req,res)=>{
@@ -150,7 +154,10 @@ export async function installFounders(app,{db,digest,wrap,fail,mail=smtp,scan}){
     if(!Number.isSafeInteger(offset)||offset<0)return fail(res,"Invalid feed offset.",400);
     const user=await users.findOne({_id:req.founder._id},{projection:{bookmarks:1}});
     const {domains}=req.founder,tab=req.query.tab??"useful";
-    if(tab!=="useful")return res.json(await discoveryFeed(listings,p,domains,tab,offset,user?.bookmarks));
+    if(tab!=="useful"){
+      const page=await discoveryFeed(listings,p,domains,tab,offset,user?.bookmarks);
+      return res.json(tab==="demand"?await withRequests(req,p,page):page);
+    }
     const wanted=req.query.rows===undefined?undefined:String(req.query.rows).split(",");
     if(wanted&&(wanted.length>BLOCK||wanted.some(d=>!d||d.length>253)))return fail(res,"Invalid feed rows.",400);
     const sponsors=await eligible(req,p).catch(e=>{console.error("Promotion lookup failed",e.name);return new Map()});
@@ -194,10 +201,10 @@ export async function discoveryFeed(listings,p,domains,tab,offset=0,bookmarks=[]
   const count=field=>({$sum:{$cond:[{$gt:[{$size:field},0]},1,0]}});
   const [page]=await listings.aggregate([
     {$match:{domain:{$nin:domains,...(tab==="saved"?{$in:bookmarks}:{})},scannedAt:{$exists:true}}},
-    {$project:row(p)},
+    {$project:{...row(p),sure:{$gt:["$wants.at",new Date(Date.now()-FRESH_DAYS*86400000)]}}},
     {$facet:{
       counts:[{$group:{_id:null,useful:count("$useful"),demand:count("$demand"),total:{$sum:1}}}],
-      rows:[{$addFields:{score:{$size:first},reverse:{$size:second}}},{$sort:{score:-1,reverse:-1,updatedAt:-1,domain:1}},{$skip:offset},{$limit:size}]
+      rows:[{$addFields:{score:{$size:first},reverse:{$size:second}}},{$sort:{score:-1,...(tab==="demand"?{sure:-1}:{}),reverse:-1,updatedAt:-1,domain:1}},{$skip:offset},{$limit:size}]
     }}
   ]).toArray();
   const {useful=0,demand=0,total=0}=page.counts[0]||{};

@@ -1,10 +1,10 @@
 /**
- * Policy pages, written against what the code does (31 December 2026):
- * founders.js (accounts, cookies), productAnalytics.js and founderInsights.js (activity), community.js, promotions.js,
+ * Policy pages, written against what the code does (1 January 2027):
+ * founders.js (accounts, cookies), productAnalytics.js and founderInsights.js (activity), community.js, conversations.js, messageMail.js, promotions.js,
  * adPayments.js, adRefunds.js (the 30-day refund), siteReader.js (scan). Change a page when its code changes.
  */
 import {ADDRESS,EMAIL,ORG} from "./site.mjs";
-export const LEGAL_UPDATED="2026-12-31";
+export const LEGAL_UPDATED="2027-01-01";
 const mail=`<a href="mailto:${EMAIL}">${EMAIL}</a>`;
 const facts=rows=>`<dl class="facts">${rows.map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>`;
 const list=items=>`<ul>${items.map(i=>`<li>${i}</li>`).join("")}</ul>`;
@@ -17,22 +17,24 @@ export const LEGAL_PAGES=[
  sections:[
  ["Who we are",`<p>SoloSaaS (solosaas.co) matches SaaS founders with tools their product needs, and shows makers which founders may need theirs. It is run by <b>${ORG}</b>, Hyderabad, India, which is responsible for the data described here. Write to us at ${mail}.</p>`],
  ["What we collect",facts([
-  ["Your account","Your email address, and a password that we store only as a one-way hash. We can’t read it. If you post a review or comment, also the public name you choose."],
-  ["Your product","What we read from your website’s public pages: name, description, features, pricing, logo, screenshots, social links, integrations and a contact email at your own domain, if one is shown. From this we suggest what your product offers and needs."],
+  ["Your account","Your email address, and a password that we store only as a one-way hash. We can’t read it. If you post a review or comment, or write to another founder, also the name you choose."],
+  ["Your product","What we read from your website’s public pages: name, description, features, pricing, logo, screenshots, social links, integrations and a contact email at your own domain, if one is shown. From this we suggest what your product offers and needs. If you tell us what you are looking for, we keep that too."],
   ["What you do here","The products you open, visit and save, the SoloSaaS pages you use and for how long, and whether you use a phone or a computer. When you are logged in, this is linked to your account."],
   ["Your rough location","Your country, and city where available, worked out from your IP address on our own server. We never ask for your exact location."],
   ["What you post","Your reviews, ratings, comments, replies, votes and reports."],
+  ["Your messages","The requests and messages you exchange with other founders, when they were sent and read, and whether you starred, muted, archived, blocked or reported a conversation."],
   ["Payments","If you add money to your wallet: the amount, date, payment ID, clicks charged and refunds. Your card or bank details go to Razorpay and never reach us."],
   ["Server logs","The IP address and time of each request, kept for about two weeks to keep the site secure."]
  ])],
- ["Why we use it",list(["To run your account and keep it secure.","To match products by what they offer and need.","To show makers how often their product was seen, opened, saved and visited.","To understand which kinds of products interest you, so we can improve SoloSaaS and suggest better matches.","To take payments, charge valid clicks and send refunds.","To send emails you need, such as verification codes, and notices about comments and reviews on your product. You can turn those notices off from any of them."])
+ ["Why we use it",list(["To run your account and keep it secure.","To match products by what they offer and need.","To show makers how often their product was seen, opened, saved and visited.","To understand which kinds of products interest you, so we can improve SoloSaaS and suggest better matches.","To take payments, charge valid clicks and send refunds.","To send emails you need, such as verification codes, and notices about comments, reviews, requests and messages. You can turn those notices off from any of them.","To pass requests and messages between founders, and to stop spam and abuse."])
   +note("We don’t sell or rent your data, show third-party ads, or use advertising pixels. We will only send you a product newsletter if you ask for one.")],
  ["Who can see what",facts([
-  ["Other people","Your product’s listing, which comes from your public website. It has its own public page, and search engines can show that page once you confirm the product is yours. The page never shows the needs we suggest for you."],
-  ["Logged-in founders","Your reviews and comments, with your public name and product. Never your email address."],
+  ["Other people","Your product’s listing, which comes from your public website. It has its own public page, and search engines can show that page once you confirm the product is yours. The page never shows your needs or your contact email."],
+  ["Logged-in founders","Your reviews and comments, with your public name and product, and what you said you are looking for. Never your email address."],
+  ["A founder you talk to","Your name, your product, your messages and when you read theirs. They see your email address only if you press Share my email."],
   ["Makers","Totals for their own product, by country. A city is shown only when at least three people viewed from it. They don’t see who you are."],
   ["Websites you visit","When you open a product’s website from here, its address carries a tag that says the visit came from SoloSaaS."],
-  ["Our team","Account details, activity and payments, to run the service, help you and stop abuse."]
+  ["Our team","Account details, activity and payments, to run the service, help you and stop abuse. We don’t read your conversations. If one of you reports a conversation, we can read it up to the time of the report."]
  ])],
  ["Services we rely on",facts([
   ["Google Cloud","Hosts SoloSaaS in the United States. Google’s Gemini AI reads the text of public product websites to write listings. We don’t send it your password or payment details."],
@@ -42,7 +44,7 @@ export const LEGAL_PAGES=[
   ["Razorpay","Processes payments and refunds."]
  ])+"<p>This means your data may be processed outside your country, including in the United States and India. Some logos and screenshots load directly from the product’s own website.</p>"],
  ["Cookies","<p>We use two cookies, and both are needed for the site to work. One keeps you logged in for up to 30 days. The other remembers the products you scanned before logging in, for up to 180 days. Razorpay may set its own cookies when you open its payment window.</p>"],
- ["How long we keep it",list(["<b>Your account, posts and the products you showed interest in:</b> until you ask us to delete them.","<b>Pages used and time spent:</b> about 13 months.","<b>Server logs:</b> about two weeks.","<b>Payment records:</b> as long as tax and accounting law requires."])],
+ ["How long we keep it",list(["<b>Your account, posts, messages and the products you showed interest in:</b> until you ask us to delete them.","<b>Pages used and time spent:</b> about 13 months.","<b>Server logs:</b> about two weeks.","<b>Payment records:</b> as long as tax and accounting law requires."])],
  ["If we contacted you first",`<p>We sometimes invite founders to SoloSaaS using a business email address published on their website. Every such email says how to opt out. Reply to it or write to ${mail}, and we will stop and delete your address, except for a note not to contact you again.</p>`],
  ["Your choices",`<p>You can ask for a copy of your data, correct it, delete it, or object to how we use it. You can also ask us to remove your product’s listing. Email ${mail} from the address on your account. We reply within seven working days. If you are unhappy with our answer, you can complain to the data protection authority where you live.</p>`],
  ["Children","<p>SoloSaaS is for people aged 18 or over who run or work on a product.</p>"],
@@ -53,11 +55,12 @@ export const LEGAL_PAGES=[
  lede:`The agreement between you and ${ORG} when you use SoloSaaS, in plain words.`,
  sections:[
  ["The agreement","<p>By using SoloSaaS at solosaas.co you agree to these terms and our <a href=\"/privacy/\">Privacy Policy</a>. You must be 18 or older and able to enter into a contract. If you don’t agree, please don’t use the service.</p>"],
- ["What SoloSaaS does",list(["It reads your product’s public website and suggests what your product offers and needs.","It shows you tools that fit those needs, and founders whose products may need yours.","It lets founders review and comment on products.","It lets makers promote a listing, when paid promotion is open."])
+ ["What SoloSaaS does",list(["It reads your product’s public website and suggests what your product offers and needs.","It shows you tools that fit those needs, and founders whose products may need yours.","It lets founders review and comment on products.","It lets founders send each other requests and talk privately.","It lets makers promote a listing, when paid promotion is open."])
   +note("Matches are suggestions made partly by AI, and they can be wrong. We don’t promise users, customers, sales, traffic or search rankings.")],
  ["Your account",list(["Use your own email address and keep your password private.","Each account can have one product.","Only add a product that you run or are allowed to represent.","To add a product, you sign up with an email address on its domain, which we verify with a code."])],
  ["Listings",`<p>Listing is free. Your listing is built from public information, and it may be incomplete or out of date. Tell us at ${mail} and we will correct or remove it. We may decline, edit or remove a listing that is misleading, unsafe, unlawful or not a real product.</p><p>You keep all rights in your product, name, logo and content. You allow us to show them on SoloSaaS and when we promote SoloSaaS listings.</p>`],
  ["Reviews and comments",list(["Post only what is honest and based on your own experience.","You can’t review your own product, or pay for or trade reviews.","Be respectful. Don’t post spam, private information or anything unlawful.","We may hide or remove posts that break these rules. A bad review of your product is not a reason to remove it."])],
+ ["Requests and messages",list(["Write a personal note about how you can help. Don’t send bulk or misleading messages.","You can send 5 free requests a month, and a founder receives at most 3 a week. We may change these limits.","You can write again only if the founder is interested. After 3 messages without a reply, you wait for one.","Use an email address shared with you only for that conversation. Don’t add it to a mailing list.","You can block or report anyone. We can read a reported conversation, close it, and stop an account from sending messages."])],
  ["Paid promotion",facts([
   ["How it works","You add money to a prepaid wallet and start a campaign. Your product can then take turns with other promoted products in the top spots of “Tools for you”, up to 3 in every 15, for founders whose needs it matches. Promoted products don’t carry a separate tag in the list. We don’t promise a number of views or clicks."],
   ["What you pay for","Only valid clicks on Visit website. The price per click, in US dollars, is shown before you start. Views and saves are free."],

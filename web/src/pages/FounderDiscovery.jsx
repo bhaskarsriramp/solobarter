@@ -4,6 +4,7 @@ import {Logo,OverviewAndFacts,visitUrl,trackProduct} from "./ProductDetails";
 import {useCommunity,CommunityTabs,CommunityPanel} from "./Community";
 import ProductAnalytics from "./ProductAnalytics";
 import Promote from "./Promote";
+import Messages,{WantsBar,RequestSheet,LeadActions,wantLine} from "./Messages";
 import {ArrowUpRight,BadgeCheck,CircleAlert,Bookmark,Tag,LoaderCircle,Mail,Search,X} from "lucide-react";
 
 /** True for an address on the product's domain, or on the main domain of a product like app.example.com. */
@@ -111,7 +112,7 @@ function ProfileDialog({row,start,request,close,onSave,pending,saveError}){
   </dialog>
 }
 
-function ProductRow({row,tab,onOpen,onSave,pending}){
+function ProductRow({row,tab,onOpen,onSave,pending,lead}){
   const element=useRef(null);
   useEffect(()=>{
     if(!window.IntersectionObserver)return;
@@ -139,6 +140,14 @@ function ProductRow({row,tab,onOpen,onSave,pending}){
   const name=row.name||row.domain;
   const reasons=row[tab] instanceof Array?row[tab]:[];
   const tags=[...new Set([row.category,...(row.tags||[])].filter(Boolean))].slice(0,3);
+  if(lead)return <article className="lead" ref={element}>
+    <div className="open-row"><button type="button" aria-haspopup="dialog" className="row-profile" onClick={()=>onOpen(row)}>
+        <Logo product={row} loading="lazy" fallback={<span className="row-letter" aria-hidden="true">{name[0].toUpperCase()}</span>}/>
+        <span><strong>{name}</strong><span className="row-pitch">{row.tagline||row.description}</span></span>
+      </button>
+      <div className="lead-more"><span className="ms-why">{wantLine(row)}</span>{row.quote&&<p className="ms-quote">“{row.quote}”</p>}</div></div>
+    <LeadActions row={row} onOpen={onOpen} {...lead}/>
+  </article>;
   return <article className="open-row" ref={element}>
     <button type="button" aria-haspopup="dialog" className="row-profile" onClick={()=>onOpen(row)}>
       <Logo product={row} loading="lazy" fallback={<span className="row-letter" aria-hidden="true">{name[0].toUpperCase()}</span>}/>
@@ -186,6 +195,7 @@ export function Feed({account,product,request,navigate,tab,prove}){
   const location=useLocation(),go=useNavigate();
   const [picked,pick]=useState(null);
   const view=params.get("view");
+  const [asking,ask]=useState(null);
   function open(row){
     pick(row);
     setParams(prev=>{const next=new URLSearchParams(prev);next.delete("view");next.delete("section");next.append("view",row.domain);return next},{state:{fromFeed:true}});
@@ -195,7 +205,7 @@ export function Feed({account,product,request,navigate,tab,prove}){
     else setParams(prev=>{const next=new URLSearchParams(prev);next.delete("view");next.delete("section");return next},{replace:true});
   }
   useEffect(()=>{
-    if(tab==="analytics"||tab==="promote"){setBusy(false);return}
+    if(["analytics","promote","messages"].includes(tab)){setBusy(false);return}
     let current=true;
     setBusy(true);setError("");
     // The first answer for "Tools for you" fixes the order, so nothing moves while scrolling. A new visit brings a new order.
@@ -239,16 +249,22 @@ export function Feed({account,product,request,navigate,tab,prove}){
         <button key={t} disabled={!!saving} aria-pressed={t===tab} onClick={()=>navigate({discover:product.domain,tab:t})}>{label}</button>)}
       <span>Exploring for <a href={"?product="+encodeURIComponent(product.domain)}>{product.name}</a></span>
     </div>}
-    {account.domains.length>1&&<div className="personal-products">{account.domains.map(d=><button key={d} aria-pressed={d===product.domain} onClick={()=>navigate({discover:d,tab})}>{d}</button>)}</div>}
+    {["useful","demand"].includes(tab)&&<WantsBar key={product.domain} product={product} request={request} changed={()=>{setData(null);setOffset(0);setRetry(n=>n+1)}}/>}
+    {tab==="demand"&&data?.canRequest&&<p className="lead-left">{data.left} of 5 free requests left this month</p>}
+    {account.domains.length>1&&tab!=="messages"&&<div className="personal-products">{account.domains.map(d=><button key={d} aria-pressed={d===product.domain} onClick={()=>navigate({discover:d,tab})}>{d}</button>)}</div>}
     {tab==="analytics"&&<PublicPage product={product}/>}
     {tab==="analytics"&&<ProductAnalytics request={request} product={product}/>}
+    {tab==="messages"&&<Messages request={request} product={product}/>}
     {tab==="promote"&&<Promote request={request} product={product}/>}
     {saveError&&<p role="alert">{saveError}</p>}
     {data&&!rows.length&&data.nextOffset==null&&<div className="reading"><Search/><h3>{tab==="saved"?"No saved products yet":"No other products yet"}</h3><p>{tab==="saved"?"Open a product and choose Save to find it here.":"Check back as more products join SoloSaaS."}</p></div>}
     {rows.map((r,i)=><React.Fragment key={r.domain}>
       {tab!=="saved"&&!r.score&&(i?rows[i-1].score>0:tab==="demand")&&<p className="more-label">{i?"Other products to explore":"No direct matches yet. Explore other products below."}</p>}
-      <ProductRow row={r} onOpen={open} tab={tab} onSave={toggle} pending={!!saving||busy}/>
+      <ProductRow row={r} onOpen={open} tab={tab} onSave={toggle} pending={!!saving||busy}
+        lead={tab==="demand"&&r.score>0&&{left:data.left,canRequest:data.canRequest,onRequest:ask,chat:id=>navigate({discover:product.domain,tab:"messages",chat:id})}}/>
     </React.Fragment>)}
+    {asking&&<RequestSheet row={asking} product={product} left={data.left} request={request} close={()=>ask(null)} done={({id,left})=>{
+      ask(null);setData(prev=>({...prev,left,rows:prev.rows.map(r=>r.domain===asking.domain?{...r,talk:{id,state:"waiting",incoming:false}}:r)}))}}/>}
     {opened&&<ProfileDialog key={opened.domain} row={opened} start={params.get("section")} request={request} close={close} onSave={toggle} pending={!!saving||busy} saveError={saveError}/>}
     {error&&<p role="alert">{error} <button onClick={()=>setRetry(n=>n+1)}>Try again</button></p>}
     {busy?<LoaderCircle className="animate-spin"/>:!error&&data?.nextOffset!=null&&<button className="ds-btn" disabled={!!saving} onClick={()=>data.nextOffset===offset?setRetry(n=>n+1):setOffset(data.nextOffset)}>Show more products</button>}

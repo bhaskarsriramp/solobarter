@@ -2,7 +2,7 @@ import React,{useEffect,useState} from "react";
 import {X} from "lucide-react";
 
 const root="/api/discovery/admin/insights";
-const pageNames={tools:"Discover · Tools for you",needs:"Discover · Who needs you",saved:"Discover · Saved",analytics:"Analytics",promote:"Promote",listing:"Product page"};
+const pageNames={tools:"Discover · Tools for you",needs:"Discover · Who needs you",saved:"Discover · Saved",analytics:"Analytics",promote:"Promote",listing:"Product page",messages:"Messages"};
 const regions=new Intl.DisplayNames(["en"],{type:"region"});
 export const place=t=>[t?.city,/^[A-Z]{2}$/.test(t?.country)?regions.of(t.country):""].filter(Boolean).join(", ")||"—";
 export function spent(seconds){

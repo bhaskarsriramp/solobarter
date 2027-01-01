@@ -19,7 +19,7 @@ app.disable("x-powered-by");
 app.set("trust proxy", "loopback");
 installAdWebhook(app,mongoose.connection);
 app.use("/api/discovery/admin",express.json({limit:"160kb"}));
-app.use("/api/discovery/community",express.json({limit:"16kb"}));
+app.use(["/api/discovery/community","/api/discovery/messages"],express.json({limit:"16kb"}));
 app.use(express.json({limit:"4kb"}), cookieParser());
 const origin = "https://solosaas.co";
 const digest = value => createHmac("sha256",process.env.JWT_SECRET).update(value).digest("hex");
@@ -28,14 +28,15 @@ const db = mongoose.connection;
 const access = () => db.collection("listings");
 const fail = (res,error,status=400)=>res.status(status).json({error});
 const wrap = fn => (req,res,next)=>Promise.resolve(fn(req,res,next)).catch(next);
-const fullProfile = {_id:0,owner:0,seededBy:0,submittedAt:0};
+// Contact emails stay on the server: founders reach each other with a request.
+const fullProfile = {_id:0,owner:0,seededBy:0,submittedAt:0,contactEmail:0,wants:0};
 let active = 0;
 
 app.get("/api/health",(_,res)=>res.status(db.readyState===1?200:503).json({ready:db.readyState===1}));
 connectCache(config.redisUrl);
 installLogos(app,{listings:access,wrap});
 installPublicPages(app,{db,wrap});
-installPreferences(app,{users:()=>db.collection("founders"),wrap});
+installPreferences(app,{users:()=>db.collection("founders"),talks:()=>db.collection("conversations"),wrap});
 app.use("/api/discovery",(req,res,next)=>{
   res.set("Cache-Control","no-store");
   if(req.method!=="GET" && (req.get("origin")!==origin || !req.is("application/json")))
@@ -62,8 +63,9 @@ app.get("/api/discovery/profile",wrap(async(req,res)=>{
   const row=await cachedProfile(domain,()=>access().findOne({domain,scannedAt:{$exists:true}},{projection:fullProfile}));
   if(!row)return fail(res,"Product not found.",404);
   // Needs and detected tools can show a product's gaps, so only founders who are logged in see them.
-  const {needs,stack,...open}=row;
-  res.json(req.founder?{...row,saved:!!req.founder.bookmarks?.includes(domain)}:open);
+  // A copy cached before contact emails were hidden may still hold one.
+  const {needs,stack,contactEmail,wants,...open}=row;
+  res.json(req.founder?{...open,needs,stack,saved:!!req.founder.bookmarks?.includes(domain)}:open);
 }));
 async function withinBudget(ip){
   const hour=Math.floor(Date.now()/3600000);
@@ -81,7 +83,7 @@ app.post("/api/discovery",wrap(async(req,res)=>{
   if(!isAllowedUrl(url)) return fail(res,"Enter a public website, like yourproduct.com.");
   const domain=new URL(url).hostname.replace(/^www\./,"");
   const existing=await access().findOne({domain});
-  if(existing?.scannedAt)return res.json({...existing,owner:undefined,_id:undefined,seededBy:undefined,submittedAt:undefined});
+  if(existing?.scannedAt)return res.json({...existing,...Object.fromEntries(Object.keys(fullProfile).map(k=>[k,undefined]))});
   if(req.founder?.domains.length&&!req.founder.domains.includes(domain))
     return fail(res,"Each account can have only one product.",409);
   if(existing && existing.owner!==req.owner) return fail(res,"This website has already been listed from another browser.",409);
@@ -92,6 +94,7 @@ app.post("/api/discovery",wrap(async(req,res)=>{
   try {p=await scan(domain)} catch {return fail(res,"We couldn't read this website. Check the URL or try later.",422)}
   finally {active--}
   const {categories,...profile}=p;
+  delete p.contactEmail;
   if(existing){
     if(existing.categoriesEdited || (!existing.scannedAt && existing.createdAt?.getTime()!==existing.updatedAt?.getTime())){
       delete profile.offers;

@@ -59,9 +59,8 @@ export function OverviewAndFacts({product:p,saved,onSave,pending,error,go,tabs,p
         {(p.audience||p.icp?.length>0)&&<div><small>Built for</small>{p.audience||p.icp.join(", ")}</div>}
         {integrations&&<div><small>Works with</small>{integrations}</div>}
         {!!p.needs?.length&&<div><small>Suggested needs</small>{p.needs.join(", ")}</div>}
-        {(socials.length>0||p.contactEmail)&&<div><small>Links & contact</small>
+        {socials.length>0&&<div><small>Links</small>
           {socials.map(([name,url])=><Link key={name} url={url}>{networks[name]||name}</Link>)}
-          {p.contactEmail&&<a href={"mailto:"+p.contactEmail}>{p.contactEmail}</a>}
         </div>}
       </aside>
     </div>
@@ -90,11 +89,10 @@ export default function ProductDetails({product:p}){
         </section>
       </div>
       <aside>
-        <section><h3><Link2/>Links & contact</h3>
+        <section><h3><Link2/>Links</h3>
           <Link url={visitUrl(p.domain)} visit={p.domain}>{p.domain}</Link>
           {socials.map(([name,url])=><Link key={name} url={url}>{networks[name] || name[0].toUpperCase()+name.slice(1)}</Link>)}
           {!socials.length && <p>No social profiles found.</p>}
-          {p.contactEmail && <a href={"mailto:"+p.contactEmail}>{p.contactEmail}</a>}
         </section>
         <section><h3><Users/>Audience & fit</h3><p>{p.audience}</p>
           <Tags label="Ideal customers" values={p.icp}/>

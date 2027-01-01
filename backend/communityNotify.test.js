@@ -67,7 +67,7 @@ test("Queue, grouping, deletion, retries and unsubscribe",{skip:!process.env.TES
   await n.sendDue(start+300*min);
   assert.deepEqual(sent.slice(2).map(m=>m.to).sort(),["maker@x.test","other@x.test"]);
 
-  const app=express();installPreferences(app,{users:()=>col("founders"),wrap:f=>(q,r,x)=>f(q,r,x).catch(x)});
+  const app=express();installPreferences(app,{users:()=>col("founders"),talks:()=>col("conversations"),wrap:f=>(q,r,x)=>f(q,r,x).catch(x)});
   const server=app.listen(0,"127.0.0.1");await new Promise(r=>server.once("listening",r));t.after(()=>server.close());
   const link=new URL(sent[0].headers["List-Unsubscribe"].slice(1,-1)),url="http://127.0.0.1:"+server.address().port+link.pathname+link.search;
   const pref=async()=>(await col("founders").findOne({_id:"maker@x.test"})).communityEmails;

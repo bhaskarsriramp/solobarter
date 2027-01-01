@@ -37,6 +37,22 @@ export function useTimeSpent(page){
   },[page]);
 }
 
+/** Unread messages and requests, for the red bubble. */
+export const refreshUnread=()=>window.dispatchEvent(new Event("solo:unread"));
+export function useUnread(on){
+  const [count,set]=useState(0);
+  useEffect(()=>{
+    if(!live||!on)return;
+    const load=()=>{if(!document.hidden)fetch("/api/discovery/messages/unread").then(r=>r.ok?r.json():null).then(r=>r&&set(r.count)).catch(()=>{})};
+    load();
+    const timer=setInterval(load,60000);
+    window.addEventListener("solo:unread",load);
+    document.addEventListener("visibilitychange",load);
+    return ()=>{clearInterval(timer);window.removeEventListener("solo:unread",load);document.removeEventListener("visibilitychange",load)};
+  },[on]);
+  return on?count:0;
+}
+
 export function BackToTop(){
   const [shown,show]=useState(false);
   useEffect(()=>{

@@ -3,7 +3,7 @@ import {locationFor} from "./productAnalytics.js";
 
 const base="/api/discovery";
 const day=86400000;
-export const pages=["tools","needs","saved","analytics","promote","listing"];
+export const pages=["tools","needs","saved","analytics","promote","listing","messages"];
 const weights={view:1,visit:3,save:4};
 
 /** Rank what a founder opens, visits and saves by kind of product. */
