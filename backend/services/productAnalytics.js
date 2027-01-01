@@ -19,18 +19,16 @@ export function locationFor(ip){
 }
 
 export function summarize(rows){
-  const totals=zero(),countries=new Map(),cities=[];
-  for(const {_id:{country,city},...counts} of rows){
+  const totals=zero(),countries=new Map();
+  for(const {_id:{country},...counts} of rows){
     if(!countries.has(country))countries.set(country,{country,...zero()});
     for(const field of reportFields){
       totals[field]+=counts[field]||0;
       countries.get(country)[field]+=counts[field]||0;
     }
-    // Avoid surfacing small groups of identifiable visitors.
-    if(city&&counts.viewers>=3)cities.push({country,city,...counts});
   }
   const rank=(a,b)=>b.view-a.view||b.visit-a.visit||b.save-a.save;
-  return {totals,countries:[...countries.values()].sort(rank),cities:cities.sort(rank)};
+  return {totals,countries:[...countries.values()].sort(rank)};
 }
 
 const hour=3600000,day=24*hour;

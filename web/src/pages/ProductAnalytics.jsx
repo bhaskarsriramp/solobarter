@@ -63,14 +63,14 @@ function ActivityChart({series,hourly}){
     {!max&&<p>No activity for the selected metrics in this period.</p>}
   </section>
 }
-function Locations({rows,cities}){
+function Locations({rows}){
   return <div className="pa-table"><table><thead><tr>
-    <th>{cities?"City":"Country"}</th><th>Impressions</th><th>Page views</th><th>Unique visitors</th><th>Saves</th><th>Visit clicks</th>
-  </tr></thead><tbody>{rows.map(r=><tr key={r.country+"-"+r.city}>
-    <td>{cities?r.city+", ":""}{country(r.country)}</td>
-    <td>{r.impression}</td><td>{r.view}</td><td>{r.viewers}</td><td>{r.save}</td><td>{r.visit}</td>
+    <th>Country</th><th>Impressions</th><th>Page views</th><th>Visit clicks</th>
+  </tr></thead><tbody>{rows.map(r=><tr key={r.country}>
+    <td>{country(r.country)}</td>
+    <td>{r.impression}</td><td>{r.view}</td><td>{r.visit}</td>
   </tr>)}</tbody></table>
-    {!rows.length&&<p>{cities?"No city data available.":"No activity recorded yet."}</p>}
+    {!rows.length&&<p>No activity recorded yet.</p>}
   </div>
 }
 
@@ -80,7 +80,6 @@ export default function ProductAnalytics({request,product,products,founders=[]})
   const [version,refresh]=useState(0);
   const [data,setData]=useState(null);
   const [error,warn]=useState("");
-  const [cities,showCities]=useState(false);
   const [busy,setBusy]=useState(false);
   const current=product||products.find(p=>p.domain===selected)||products[0];
   const domain=current?.domain;
@@ -125,10 +124,8 @@ export default function ProductAnalytics({request,product,products,founders=[]})
           <div key={label}><span><Icon size={17}/>{label}</span><strong>{n.toLocaleString()}</strong><small>{note}</small></div>)}
       </div>
       {data.series?.length>0&&<ActivityChart series={data.series} hourly={range==="today"}/>}
-      <div className="pa-row"><h3><MapPin size={18}/>Visitor locations</h3>
-        <div>{["Countries","Cities"].map((name,i)=><button key={name} aria-pressed={cities===!!i} onClick={()=>showCities(!!i)}>{name}</button>)}</div>
-      </div>
-      <Locations rows={cities?data.cities:data.countries} cities={cities}/>
+      <div className="pa-row"><h3><MapPin size={18}/>Visitor locations</h3></div>
+      <Locations rows={data.countries}/>
       {products&&<div className="pa-access"><h3>Founder access</h3>
         {current.seededAt||data.claimed?<p>{data.owner||"Available once the founder claims their invitation."}</p>:
           <form key={domain+data.owner} onSubmit={grant}>

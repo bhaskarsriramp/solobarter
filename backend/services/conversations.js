@@ -4,6 +4,7 @@ import {ownersOf,isOwner} from "./ownership.js";
 import {transaction} from "./adPayments.js";
 import {cleanName} from "./community.js";
 import {createLive} from "./live.js";
+import {installMessageImages,IMAGES} from "./messageImages.js";
 
 const base="/api/discovery/messages",day=86400000;
 export const MONTHLY=5,WEEKLY=3,NOTE=300,LONGEST=2000,ROW=3;
@@ -16,9 +17,9 @@ class Refused extends Error{constructor(message,status=400){super(message);this.
 /**
  * Requests and private conversations. One conversation per pair of products: `sides[0]` sent the request, `sides[1]` received it.
  * state: waiting → open or declined. `blocked` and `closed` can follow any of them.
- * Emails never leave the server, except in a message where a founder chose to share their own.
+ * Emails never leave the server. Founders can write their own in a message.
  */
-export async function installConversations(app,{db,wrap,fail,permitted,alert=()=>{},live=createLive()}){
+export async function installConversations(app,{db,wrap,fail,permitted,alert=()=>{},live=createLive(),store=null}){
   const users=db.collection("founders"),listings=db.collection("listings");
   const talks=db.collection("conversations"),messages=db.collection("messages");
   await talks.createIndex({pair:1},{unique:true});
@@ -26,8 +27,10 @@ export async function installConversations(app,{db,wrap,fail,permitted,alert=()=
   await talks.createIndex({"sides.mailDue":1},{sparse:true});
   await messages.createIndex({talk:1,at:1});
   const refuse=(message,status)=>{throw new Refused(message,status)};
+  const pictures=store&&await installMessageImages({db,store,refuse});
+  if(pictures)setInterval(()=>pictures.tidy().catch(e=>console.error("Unsent images not removed",e.message)),3600000).unref();
   const route=fn=>wrap(async(req,res)=>{
-    try{res.json(await fn(req)||{ok:true})}
+    try{const answer=await fn(req,res);if(!res.headersSent&&!res.destroyed)res.json(answer||{ok:true})}
     catch(e){if(!(e instanceof Refused))throw e;fail(res,e.message,e.status)}
   });
   const sideOf=(talk,email)=>talk.sides.findIndex(s=>s.email===email);
@@ -78,21 +81,24 @@ export async function installConversations(app,{db,wrap,fail,permitted,alert=()=
     const run=talk.run?.side===me?talk.run.count:0;
     return {id:talk._id,state,incoming:me===1,need:talk.need,at:talk.lastAt,with:them,unread:side.unread||0,
       star:!!side.star,muted:!!side.muted,archived:!!side.archived,reported:!!talk.reports?.some(r=>r.email===email),
-      last:{mine:talk.last?.email===email,kind:talk.last?.kind,body:talk.last?.body||"",read:!!talk.last?.read},
+      last:{mine:talk.last?.email===email,kind:talk.last?.kind,body:talk.last?.body||"",images:talk.last?.images||0,read:!!talk.last?.read},
       locked:state==="open"&&run>=ROW};
   }
   const clip=s=>[...s].slice(0,120).join("");
   /** Adds one message, always later than the one before it. `guard` decides, in the same step, whether the conversation still allows it. */
-  async function add(talk,me,{kind,body},{guard={},set={},row=true}={}){
-    const other=1-me,email=talk.sides[me].email;
+  async function add(talk,me,{kind,body,images=[]},{guard={},set={},row=true}={}){
+    const other=1-me,email=talk.sides[me].email,id=randomUUID();
     const saved=await transaction(db,async session=>{
       const fresh=await talks.findOneAndUpdate({_id:talk._id,...guard},[{$set:{
-        ...set,lastAt:{$max:["$$NOW",{$add:["$lastAt",1]}]},last:{$literal:{email,kind,body:clip(body)}},
+        ...set,lastAt:{$max:["$$NOW",{$add:["$lastAt",1]}]},last:{$literal:{email,kind,body:clip(body),images:images.length}},
         run:row?{side:me,count:{$cond:[{$eq:["$run.side",me]},{$add:["$run.count",1]},1]}}:null,
         sides:{$map:{input:{$range:[0,2]},as:"i",in:{$let:{vars:{s:{$arrayElemAt:["$sides","$$i"]}},in:{$mergeObjects:["$$s",
           {$cond:[{$eq:["$$i",other]},{unread:{$add:[{$ifNull:["$$s.unread",0]},1]},archived:false},{archived:false}]}]}}}}}
       }}],{session,returnDocument:"after",includeResultMetadata:false});
-      if(fresh)await messages.insertOne({_id:randomUUID(),talk:talk._id,email,kind,body,at:fresh.lastAt},{session});
+      if(fresh){
+        const shown=images.length?await pictures.attach(images,{talk:talk._id,email,message:id,at:fresh.lastAt},session):null;
+        await messages.insertOne({_id:id,talk:talk._id,email,kind,body,at:fresh.lastAt,...(shown?{images:shown}:{})},{session});
+      }
       return fresh;
     });
     if(saved)await tell(saved,other);
@@ -118,8 +124,8 @@ export async function installConversations(app,{db,wrap,fail,permitted,alert=()=
       text:["waiting","open"].includes(talk.state)&&talk.last.kind==="text"?talk.last.body:""});
   }
   const posts=async(talk,email)=>(await messages.find({talk:talk._id}).sort({at:-1}).limit(300).toArray()).reverse()
-    .map(m=>({id:m._id,mine:m.email===email,kind:m.kind,body:m.body,at:m.at,...(m.email===email&&m.readAt?{readAt:m.readAt}:{})}));
-  const whole=async(talk,email)=>({...view(talk,email,await cast([talk])),messages:await posts(talk,email)});
+    .map(m=>({id:m._id,mine:m.email===email,kind:m.kind,body:m.body,at:m.at,...(m.images?{images:m.images}:{}),...(m.email===email&&m.readAt?{readAt:m.readAt}:{})}));
+  const whole=async(talk,email)=>({...view(talk,email,await cast([talk])),pictures:!!pictures,messages:await posts(talk,email)});
 
   app.use(base,(req,res,next)=>req.founder?.verifiedAt?next():fail(res,"Please log in.",401));
   const list=email=>talks.find({"sides.email":email}).sort({lastAt:-1}).limit(200).toArray();
@@ -204,32 +210,40 @@ export async function installConversations(app,{db,wrap,fail,permitted,alert=()=
     if(!await add(talk,1,{kind:"yes",body:""},{guard:{state:{$in:["waiting","declined"]}},set:{state:"open"},row:false}))refuse("You already answered this request.",409);
   }));
   app.post(base+"/send",route(async req=>{
-    const {talk,me}=await mine(req),kind=req.body.kind??"text";
-    let body;
-    if(kind==="text"){
-      body=text(req.body.body,LONGEST);
-      if(!body)refuse("Write a message first.");
-      if([...body].length>LONGEST)refuse("Keep your message to "+LONGEST+" characters.");
-    }else if(kind==="email")body=req.founder._id;
-    else if(kind==="call"){
-      let url;try{url=new URL(text(req.body.body,500))}catch{}
-      if(url?.protocol!=="https:"||!url.hostname.includes(".")||url.username||url.password)refuse("Paste a full link that starts with https://");
-      body=url.href;
-    }else refuse("Invalid message.");
+    const {talk,me}=await mine(req),body=text(req.body.body,LONGEST),images=req.body.images??[];
+    if(!Array.isArray(images)||images.some(i=>typeof i!=="string")||new Set(images).size!==images.length||(images.length&&!pictures))refuse("Invalid images.");
+    if(images.length>IMAGES)refuse("You can send up to "+IMAGES+" images with a message.");
+    if(!body)refuse(images.length?"Write a message to go with your images.":"Write a message first.");
+    if([...body].length>LONGEST)refuse("Keep your message to "+LONGEST+" characters.");
     if(!await permitted("message:"+req.founder._id,120,3600000))refuse("You’re sending too quickly. Try again later.",429);
     await canWrite(req);
     const guard={state:"open",$or:[{run:null},{"run.side":{$ne:me}},{"run.count":{$lt:ROW}}]};
-    const saved=await add(talk,me,{kind,body},{guard});
+    const saved=await add(talk,me,{kind:"text",body,images},{guard});
     if(!saved){
       const now=await talks.findOne({_id:talk._id},{projection:{state:1}});
       refuse(now?.state==="open"?"You’ve sent "+ROW+" messages. You can write again when they reply.":"You can’t write in this conversation.",409);
     }
     return whole(saved,req.founder._id);
   }));
+  app.post(base+"/image",route(async(req,res)=>{
+    const {talk,me}=await mine(req,req.query.id);
+    if(!pictures)refuse("Images can’t be sent right now.",503);
+    if(talk.state!=="open"||(talk.run?.side===me&&talk.run.count>=ROW))refuse("You can’t write in this conversation.",409);
+    await canWrite(req);
+    if(!await permitted("message-image:"+req.founder._id,150,3600000))refuse("You’re sending too many images. Try again later.",429);
+    return pictures.upload(req,res,talk);
+  }));
+  /** Only the two founders can open a picture. Admin can, if it was sent before a report. */
+  app.get(base+"/image",route(async(req,res)=>{
+    const image=await pictures?.find(req.query.id),talk=image&&await talks.findOne({_id:image.talk});
+    const reported=()=>isAdmin(req.founder)&&talk.reports?.some(r=>r.at>=image.sentAt);
+    if(!talk||(sideOf(talk,req.founder._id)<0&&!reported()))refuse("This image is no longer available.",404);
+    await pictures.show(image,res);
+  }));
   app.post(base+"/set",route(async req=>{
     const {talk,me}=await mine(req),{field,on}=req.body;
-    if(typeof on!=="boolean"||!["star","muted","archived","unread"].includes(field))refuse("Invalid change.");
-    await talks.updateOne({_id:talk._id},{$set:{["sides."+me+"."+field]:field==="unread"?(on?Math.max(1,talk.sides[me].unread||0):0):on}});
+    if(typeof on!=="boolean"||!["star","muted","archived"].includes(field))refuse("Invalid change.");
+    await talks.updateOne({_id:talk._id},{$set:{["sides."+me+"."+field]:on}});
     await push(req.founder._id,{type:"count"});
   }));
   app.post(base+"/block",route(async req=>{
@@ -256,7 +270,7 @@ export async function installConversations(app,{db,wrap,fail,permitted,alert=()=
       const until=new Date(Math.max(...t.reports.map(r=>+r.at)));
       const found=await messages.find({talk:t._id,at:{$lte:until}}).sort({at:-1}).limit(100).toArray();
       return {id:t._id,state:t.state,at:until,reports:t.reports,people:t.sides.map(s=>({email:s.email,product:s.product,off:off.has(s.email)})),
-        messages:found.reverse().map(m=>({id:m._id,email:m.email,kind:m.kind,body:m.body,at:m.at}))};
+        messages:found.reverse().map(m=>({id:m._id,email:m.email,kind:m.kind,body:m.body,at:m.at,images:m.images}))};
     }))};
   }));
   app.post(admin,adminOnly,route(async req=>{
@@ -268,16 +282,16 @@ export async function installConversations(app,{db,wrap,fail,permitted,alert=()=
     else refuse("Invalid action.");
   }));
 
-  /** Adds to "Who needs you" why each founder fits, and whether a request can be sent. */
+  /** What the founder can do with one product: nothing, send a request, or open the conversation. */
+  app.get(base+"/with",route(async req=>{
+    const from=await ownProduct(req,req.query.from),to=await listings.findOne({domain:String(req.query.domain),scannedAt:{$exists:true}});
+    if(!to||to.domain===from.domain||req.founder.domains.includes(to.domain))return {need:[]};
+    const [contacts,talk,sent]=await Promise.all([contactsOf([to]),talks.findOne({pair:[String(from._id),String(to._id)].sort().join("|"),"sides.email":req.founder._id}),sentThisMonth(req.founder._id)]);
+    return {need:both(to.needs,from.offers),joined:!!contacts.get(to.domain),left:Math.max(0,MONTHLY-sent),
+      ...(talk?{talk:(({id,state,incoming})=>({id,state,incoming}))(view(talk,req.founder._id,()=>({})))}:{})};
+  }));
+  /** Adds to "Who needs you" how many requests are left. */
   return async function withRequests(req,p,page){
-    const rows=await listings.find({domain:{$in:page.rows.map(r=>r.domain)}},{projection:{domain:1}}).toArray();
-    const [contacts,sent,owner]=await Promise.all([contactsOf(rows),
-      talks.find({pair:{$in:rows.map(r=>[String(p._id),String(r._id)].sort().join("|"))}}).toArray(),isOwner(db,req.founder._id,p.domain)]);
-    const found=new Map(rows.map(r=>[r.domain,r]));
-    return {...page,left:Math.max(0,MONTHLY-await sentThisMonth(req.founder._id)),canRequest:owner,rows:page.rows.map(r=>{
-      const l=found.get(r.domain),talk=l&&sent.find(t=>t.pair.split("|").includes(String(l._id))&&sideOf(t,req.founder._id)>=0);
-      return {...r,joined:!!contacts.get(r.domain),
-        ...(talk?{talk:(({id,state,incoming})=>({id,state,incoming}))(view(talk,req.founder._id,()=>({})))}:{})};
-    })};
+    return {...page,left:Math.max(0,MONTHLY-await sentThisMonth(req.founder._id)),canRequest:await isOwner(db,req.founder._id,p.domain)};
   };
 }

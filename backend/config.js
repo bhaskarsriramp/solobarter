@@ -100,6 +100,9 @@ const config = {
   },
 
   // Tells makers about new comments and reviews. Off until both are set (deploy/set-community-mail.sh).
+  // Private Google Cloud Storage bucket for pictures in conversations. Empty turns them off.
+  imageBucket: optional("MESSAGE_IMAGE_BUCKET", isProd ? "solosaas-message-images" : ""),
+
   communityMail: {
     user: optional("COMMUNITY_MAIL_USER"),
     pass: optional("COMMUNITY_MAIL_PASS"),

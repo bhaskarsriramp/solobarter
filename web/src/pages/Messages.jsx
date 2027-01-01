@@ -1,8 +1,9 @@
 import React,{useCallback,useEffect,useLayoutEffect,useRef,useState} from "react";
 import {useNavigate,useSearchParams} from "react-router-dom";
-import {Archive,ArrowUp,Ban,Bell,BellOff,Check,CheckCheck,ChevronLeft,Flag,LoaderCircle,Mail,MessageSquare,MoreHorizontal,Star,Video,X} from "lucide-react";
+import {Archive,ArrowUp,Ban,Bell,BellOff,Check,CheckCheck,ChevronLeft,Flag,Image,ImagePlus,LoaderCircle,Mail,MessageSquare,MoreHorizontal,Star,Video,X} from "lucide-react";
 import {Logo} from "./ProductDetails";
 import {isLive,refreshUnread,useLive} from "./founderActivity";
+import {ACCEPT,MAX_IMAGES,Pictures,Shots,prepareImages,uploadImages} from "./messageImages";
 import "./messages.css";
 
 const root="/api/discovery/messages";
@@ -59,18 +60,26 @@ export function RequestSheet({row,product,left,request,close,done}){
     </form>
   </Sheet>;
 }
-/** What a founder can do with one match in "Who needs you". */
-export function LeadActions({row,left,canRequest,onOpen,onRequest,chat}){
-  const {talk}=row;
-  const status=!talk?null:talk.state==="open"?<button className="ds-btn" onClick={()=>chat(talk.id)}>Open conversation</button>:
-    talk.state==="waiting"&&talk.incoming?<button className="ds-btn" onClick={()=>chat(talk.id)}>Answer their request</button>:
-    <button onClick={()=>chat(talk.id)} className={"ms-tag"+(talk.state==="waiting"?" is-waiting":"")}>{talk.state==="waiting"?"Request sent, waiting":talk.state==="declined"?"Not now":"Closed"}</button>;
-  return <div className="lead-actions">
-    <button onClick={()=>onOpen(row)}>View product</button>
-    {status||(row.joined?canRequest&&<button className="ds-btn" disabled={!left} onClick={()=>onRequest(row)}>Send request</button>:<span>Founder hasn’t joined yet</span>)}
-  </div>;
+/** "Send Request" in the product details, for a founder who may need what you make. */
+export function Reach({domain,name,product,request,chat,sent}){
+  const [now,set]=useState(null),[asking,ask]=useState(false);
+  const load=useCallback(()=>request("GET",undefined,root+"/with?"+new URLSearchParams({from:product.domain,domain})).then(set).catch(()=>{}),[request,product.domain,domain]);
+  useEffect(()=>{load()},[load]);
+  // An answer, or their own request, changes the button at once.
+  useLive(e=>{if(e.type==="state"||e.type==="news")load()});
+  if(!now)return null;
+  const {talk}=now;
+  if(talk){
+    const label=talk.state==="open"?"Open Chat":talk.state!=="waiting"?"View Chat":talk.incoming?"Answer Request":"Request Sent";
+    return <button className={talk.state==="open"||(talk.state==="waiting"&&talk.incoming)?"is-main":""} onClick={()=>chat(talk.id)}><MessageSquare size={17}/>{label}</button>;
+  }
+  if(!now.need.length)return null;
+  const why=!now.joined?"Founder hasn’t joined yet":!now.left?"No free requests left this month":"";
+  return <><button className="is-main" disabled={!!why} aria-describedby={why?"reach-why":undefined} onClick={()=>ask(true)}><MessageSquare size={17}/>Send Request</button>
+    {why&&<small id="reach-why">{why}</small>}
+    {asking&&<RequestSheet row={{domain,name,demand:now.need}} product={product} left={now.left} request={request} close={()=>ask(false)}
+      done={({id,left})=>{ask(false);sent(left);set({...now,left,talk:{id,state:"waiting",incoming:false}})}}/>}</>;
 }
-
 const Face=({p})=><Logo product={p} fallback={<span className="row-letter" aria-hidden="true">{p.name[0].toUpperCase()}</span>}/>;
 function Linked({text}){
   return text.split(/(https?:\/\/[^\s<>"]*[^\s<>".,;:!?)\]])/g).map((s,i)=>i%2?<a key={i} href={s} target="_blank" rel="noopener noreferrer nofollow">{s}</a>:s);
@@ -81,11 +90,11 @@ function Message({m,who}){
   return <div className={"ms-message"+(m.mine?" is-mine":"")}>
     {card?<div className="ms-card">{m.kind==="email"?<Mail size={21}/>:<Video size={21}/>}<span><b>{m.kind==="email"?(m.mine?"You shared your email":who+" shared their email"):(m.mine?"You added a call link":who+" added a call link")}</b>
       <a href={m.kind==="email"?"mailto:"+m.body:m.body} target="_blank" rel="noopener noreferrer nofollow">{m.body}</a></span></div>:
-      <div className="ms-bubble"><Linked text={m.body}/></div>}
+      <>{!!m.images?.length&&<Pictures images={m.images}/>}<div className="ms-bubble"><Linked text={m.body}/></div></>}
     <small className={m.readAt?"is-read":""}>{m.mine&&!m.sending&&(m.readAt?<CheckCheck size={16}/>:<Check size={15}/>)}{m.mine?m.readAt?"Read "+(sameDay(m.at,m.readAt)?"":dayName(m.readAt)+" ")+clock(m.readAt):m.sending?"Sending…":"Sent "+clock(m.at):clock(m.at)}</small>
   </div>;
 }
-function Menu({talk,change,leave,ask,unread}){
+function Menu({talk,change,leave,ask}){
   const [open,show]=useState(false),box=useRef(null);
   useEffect(()=>{
     if(!open)return;
@@ -97,7 +106,6 @@ function Menu({talk,change,leave,ask,unread}){
   return <div className="ms-menu" ref={box}>
     <button aria-label="More options" aria-expanded={open} onClick={()=>show(!open)}><MoreHorizontal size={21}/></button>
     {open&&<div>
-      {item(MessageSquare,"Mark as unread",unread)}
       {item(talk.muted?Bell:BellOff,talk.muted?"Turn on email alerts":"Mute email alerts",()=>change("set",{field:"muted",on:!talk.muted}))}
       {item(Archive,talk.archived?"Move out of Archive":"Archive",async()=>{if(await change("set",{field:"archived",on:!talk.archived})&&!talk.archived)leave()})}
       <hr/>
@@ -111,8 +119,6 @@ function Asking({kind,who,close,act}){
   const {busy,run,error}=useAction();
   const view={
     block:["Block "+who+"?",<p>They can’t write to you again. We don’t tell them.</p>,"Block",()=>act("block",{on:true})],
-    email:["Share your email?",<p>{who} will see the email address you log in with. You can’t take it back later.</p>,"Share my email",()=>act("send",{kind:"email"})],
-    call:["Add a call link",<label>Link to your calendar or call<input type="url" required placeholder="https://" value={value} onChange={e=>set(e.target.value)}/></label>,"Add link",()=>act("send",{kind:"call",body:value})],
     report:["Report this conversation",<><p>Our team will read this conversation to check it. {who} isn’t told.</p><div className="ms-reasons">{["Spam","Rude or threatening","Scam or unsafe link","Something else"].map(r=>
       <label key={r}><input type="radio" name="reason" required checked={value===r} onChange={()=>set(r)}/>{r}</label>)}</div></>,"Send report",()=>act("report",{reason:value})]
   }[kind];
@@ -133,7 +139,7 @@ function useTyping(){
 function Chat({id,request,leave,refresh,myName,view,typing}){
   const [talk,set]=useState(null),[lost,lose]=useState(""),[body,write]=useState(""),[asking,ask]=useState(""),[name,setName]=useState(""),[sending,hold]=useState(false);
   const {busy,run,error}=useAction(),post=useAction(),scroll=useRef(null),count=useRef(0),left=useRef(false),input=useRef(null),told=useRef(0),turn=useRef(0);
-  const [pending,hang]=useState(null);
+  const [pending,hang]=useState(null),[shots,setShots]=useState([]),[picking,pickingNow]=useState(false),[over,setOver]=useState(false),[trouble,say]=useState(""),files=useRef(null);
   const load=useCallback(async()=>{
     const mine=++turn.current;
     const t=document.hidden?await request("GET",undefined,root+"/talk?id="+encodeURIComponent(id)):await request("POST",{id},root+"/read");
@@ -173,21 +179,31 @@ function Chat({id,request,leave,refresh,myName,view,typing}){
     refresh();
   };
   const change=(path,data)=>run(()=>act(path,data));
-  // Leaves without reloading, because an open conversation counts as read.
-  const unread=()=>run(async()=>{left.current=true;
-    try{await request("POST",{id,field:"unread",on:true},root+"/set")}catch(e){left.current=false;throw e}
-    await refresh();leave()});
   const answer=yes=>change("answer",{yes,...(yes&&!myName?{name}:{})});
   async function submit(e){
     e.preventDefault();
-    if(!body.trim()||sending)return;
+    if(!body.trim()||sending||picking)return;
     // Shown at once. If it can't be sent, the text goes back into the box.
-    const text=body;
-    hold(true);hang({id:"pending",mine:true,kind:"text",body:text.trim(),at:new Date(),sending:true});write("");told.current=0;
+    const text=body,pics=shots;
+    hold(true);say("");hang({id:"pending",mine:true,kind:"text",body:text.trim(),images:pics,at:new Date(),sending:true});write("");setShots([]);told.current=0;
     input.current?.focus();
-    if(!await post.run(()=>act("send",{body:text})))write(now=>now?text+"\n"+now:text);
+    if(!await post.run(async()=>act("send",{body:text,...(pics.length?{images:await uploadImages(pics,id)}:{})}))){
+      write(now=>now?text+"\n"+now:text);setShots(now=>[...pics,...now].slice(0,MAX_IMAGES));
+    }
     hang(null);hold(false);input.current?.focus();
   }
+  async function add(list){
+    const chosen=[...list];
+    if(!chosen.length||picking)return;
+    say("");pickingNow(true);
+    const {shots:good,problem}=await prepareImages(chosen,MAX_IMAGES-shots.length);
+    setShots(now=>[...now,...good].slice(0,MAX_IMAGES));say(problem);pickingNow(false);
+    input.current?.focus();
+  }
+  const attach=talk.pictures&&talk.state==="open"&&!talk.locked;
+  const drop=attach?{onDragOver:e=>{if(e.dataTransfer.types.includes("Files")){e.preventDefault();setOver(true)}},onDragLeave:e=>{if(!e.currentTarget.contains(e.relatedTarget))setOver(false)},
+    onDrop:e=>{if(e.dataTransfer.files.length){e.preventDefault();setOver(false);add(e.dataTransfer.files)}}}:{};
+  const paste=e=>{const list=[...e.clipboardData.files];if(attach&&list.length){e.preventDefault();add(list)}};
   function type(value){
     write(value);
     if(!value.trim()||Date.now()-told.current<3000)return;
@@ -205,22 +221,25 @@ function Chat({id,request,leave,refresh,myName,view,typing}){
     state==="closed"?lock("This conversation is closed","You can still read it."):
     talk.locked?lock("3 messages sent","You can write again when "+who+" replies."):
     <form className="ms-write" onSubmit={submit}>
-      <div><button type="button" onClick={()=>ask("email")}>Share my email</button><button type="button" onClick={()=>ask("call")}>Add call link</button></div>
-      <label><textarea ref={input} rows={1} aria-label={"Message to "+who} placeholder="Write a message" maxLength={2000} value={body} onChange={e=>type(e.target.value)} onKeyDown={keys}/>
-        <button aria-label="Send message" disabled={sending||!body.trim()}><ArrowUp size={20}/></button></label>
+      <Shots shots={shots} remove={s=>setShots(now=>now.filter(x=>x!==s))}/>
+      {!!shots.length&&!body.trim()&&<p className="ms-hint">Write a message to go with {shots.length>1?"these images":"this image"}.</p>}
+      <label>{attach&&<><input ref={files} type="file" accept={ACCEPT} multiple hidden onChange={e=>{const list=[...e.target.files];e.target.value="";add(list)}}/>
+        <button type="button" className="ms-attach" aria-label="Add images" title={"Add images, up to "+MAX_IMAGES} disabled={picking||shots.length>=MAX_IMAGES} onClick={()=>files.current.click()}>{picking?<LoaderCircle size={20} className="animate-spin"/>:<ImagePlus size={21}/>}</button></>}
+        <textarea ref={input} rows={1} aria-label={"Message to "+who} placeholder="Write a message" maxLength={2000} value={body} onChange={e=>type(e.target.value)} onKeyDown={keys} onPaste={paste}/>
+        <button aria-label="Send message" disabled={sending||picking||!body.trim()}><ArrowUp size={20}/></button></label>
     </form>;
   return <>
-    <section className="ms-chat" aria-label={"Conversation with "+titleOf(talk)}>
+    <section className={"ms-chat"+(over?" is-over":"")} {...drop} aria-label={"Conversation with "+titleOf(talk)}>
       <header><button className="ms-back" aria-label="Back to all messages" onClick={leave}><ChevronLeft size={24}/></button>
         <button className="ms-who" disabled={p.gone} onClick={()=>view(p.domain)}><Face p={p}/><span><strong>{titleOf(talk)}</strong><small>{typing?<b>typing…</b>:p.gone?"This product was removed":p.tagline}</small></span></button>
         <button className={"ms-star"+(talk.star?" is-on":"")} aria-label={talk.star?"Remove star":"Star this conversation"} aria-pressed={talk.star} onClick={()=>change("set",{field:"star",on:!talk.star})}><Star size={21}/></button>
-        <Menu {...{talk,change,leave,ask,unread}}/></header>
+        <Menu {...{talk,change,leave,ask}}/></header>
       <div className="ms-log" ref={scroll} role="log" tabIndex={0} aria-label="Messages">
         <p className="ms-why">{(incoming?"You may need: ":"They need: ")+talk.need.join(", ")}</p>
         {(pending?[...talk.messages,pending]:talk.messages).map((m,i)=><React.Fragment key={m.id}>{(!i||!sameDay(talk.messages[i-1].at,m.at))&&<p className="ms-day">{dayName(m.at)}</p>}<Message m={m} who={who}/></React.Fragment>)}
         {typing&&<p className="ms-typing" aria-label={who+" is typing"}><i/><i/><i/></p>}
       </div>
-      <div className="ms-foot">{error||post.error}{foot}</div>
+      <div className="ms-foot">{error||post.error||(trouble&&<p role="alert">{trouble}</p>)}{foot}</div>
       {asking&&<Asking kind={asking} who={who} close={()=>ask("")} act={act}/>}
     </section>
     <aside className="ms-product"><Face p={p}/><h2>{p.name}</h2><p>{p.tagline}</p>
@@ -234,7 +253,7 @@ const previewOf=t=>{
   if(t.state==="blocked")return "Blocked";
   return {yes:t.last.mine?"You’re interested":"Interested. You can now talk",email:t.last.mine?"You shared your email":"Shared their email",call:t.last.mine?"You added a call link":"Added a call link"}[t.last.kind]||t.last.body;
 };
-export default function Messages({request,product}){
+export default function Messages({request,product,view}){
   const [data,set]=useState(null),[error,warn]=useState(""),[filter,choose]=useState("all");
   const [params,setParams]=useSearchParams(),go=useNavigate(),id=params.get("chat");
   const refresh=useCallback(()=>{if(!isLive())refreshUnread();return request("GET",undefined,root).then(r=>{warn("");set(r)}).catch(e=>warn(e.message))},[request]);
@@ -253,7 +272,6 @@ export default function Messages({request,product}){
   useEffect(()=>{if(!id)return;document.documentElement.classList.add("ms-open");return ()=>document.documentElement.classList.remove("ms-open")},[id]);
   const open=chat=>setParams({discover:product.domain,tab:"messages",chat},{replace:!!id});
   const leave=()=>setParams({discover:product.domain,tab:"messages"},{replace:true});
-  const view=domain=>go("?"+new URLSearchParams({discover:product.domain,tab:"demand",view:domain}));
   if(!data)return error?<p role="alert">{error}</p>:<LoaderCircle className="animate-spin"/>;
   const asks=t=>t.state==="waiting"&&t.incoming,unread=data.rows.filter(t=>t.unread&&!t.archived);
   const sets={all:data.rows.filter(t=>!t.archived),unread,starred:data.rows.filter(t=>t.star),archived:data.rows.filter(t=>t.archived)};
@@ -266,7 +284,7 @@ export default function Messages({request,product}){
       <div className="ms-pills">{pills.map(([k,label])=><button key={k} aria-pressed={k===now} onClick={()=>choose(k)}>{label}{k==="unread"&&n>0&&<i>{n}</i>}</button>)}</div>
       {rows.map(t=><button key={t.id} className={"ms-row"+(t.unread?" is-new":"")} aria-current={t.id===id||undefined} onClick={()=>open(t.id)}>
         <Face p={t.with.product}/><span><span><strong>{titleOf(t)}</strong>{t.star&&<Star size={15} aria-label="Starred"/>}<time>{dayName(t.at,true)}</time></span>
-          <span>{t.last.mine&&!typing[t.id]&&(t.last.read?<CheckCheck size={17} className="is-read" aria-label="Read"/>:<Check size={16} aria-label="Sent"/>)}{typing[t.id]?<em className="is-typing">typing…</em>:<>{asks(t)&&<b className="ms-new">Request</b>}<em>{previewOf(t)}</em></>}{t.unread>0&&<i aria-label={t.unread+" unread"}>{t.unread}</i>}</span></span></button>)}
+          <span>{t.last.mine&&!typing[t.id]&&(t.last.read?<CheckCheck size={17} className="is-read" aria-label="Read"/>:<Check size={16} aria-label="Sent"/>)}{typing[t.id]?<em className="is-typing">typing…</em>:<>{asks(t)&&<b className="ms-new">Request</b>}{t.last.images>0&&["open","closed"].includes(t.state)&&<Image size={16} aria-label={t.last.images>1?t.last.images+" images":"Image"}/>}<em>{previewOf(t)}</em></>}{t.unread>0&&<i aria-label={t.unread+" unread"}>{t.unread}</i>}</span></span></button>)}
       {!rows.length&&<div className="ms-none"><p>{{all:data.rows.length?"Nothing here right now.":"No conversations yet. Find founders who need what you make, and send a request.",unread:"You’ve read everything.",starred:"Star a conversation to find it here."}[now]}</p>
         {!data.rows.length&&<button className="ds-btn" onClick={()=>go("?"+new URLSearchParams({discover:product.domain,tab:"demand"}))}>See who needs you</button>}</div>}
     </section>
@@ -284,7 +302,7 @@ export function MessageReports({request,stamp,version}){
     {rows&&!rows.length&&<p className="oa-empty">No open reports.</p>}
     {rows?.map(r=><section className="oa-card" key={r.id}><div className="oa-line"><h2>{r.people.map(p=>p.product).join(" and ")}</h2><span>{r.state==="closed"?"Closed":"Reported "+stamp(r.at)}</span></div>
       {r.reports.map(x=><p key={x.email}><b>{x.reason}</b> · reported by {x.email}</p>)}
-      <div className="ms-report">{r.messages.map(m=><p key={m.id}><b>{m.email}</b> <small>{stamp(m.at)}</small><br/>{{yes:"Accepted the request",email:"Shared their email: "+m.body,call:"Call link: "+m.body}[m.kind]||m.body}</p>)}</div>
+      <div className="ms-report">{r.messages.map(m=><p key={m.id}><b>{m.email}</b> <small>{stamp(m.at)}</small><br/>{{yes:"Accepted the request",email:"Shared their email: "+m.body,call:"Call link: "+m.body}[m.kind]||m.body}{m.images&&<span className="ms-proof">{m.images.map(i=><a key={i.id} href={root+"/image?id="+i.id} target="_blank" rel="noopener"><img loading="lazy" src={root+"/image?id="+i.id} alt="Sent image"/></a>)}</span>}</p>)}</div>
       <div className="oa-controls">{r.state!=="closed"&&<button disabled={busy} onClick={()=>window.confirm("Close this conversation for both founders?")&&act(r,{action:"close"})}>Close conversation</button>}
         {r.people.map(p=><button key={p.email} disabled={busy} onClick={()=>act(r,{action:"messaging",email:p.email,on:p.off})}>{p.off?"Allow ":"Stop "}{p.email}{p.off?" to message again":" from messaging"}</button>)}
         <button disabled={busy} onClick={()=>act(r,{action:"dismiss"})}>Mark as done</button></div></section>)}

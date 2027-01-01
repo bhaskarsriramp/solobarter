@@ -22,7 +22,7 @@ const {user,pass,from,host,port}=config.mail;
 const smtp=user && pass && from && /^smtp(pro)?\.zoho\.(com|in|eu|com\.au|jp|ca)$/i.test(host)
   ? nodemailer.createTransport({host,port,secure:port===465,requireTLS:true,auth:{user,pass},connectionTimeout:12000,socketTimeout:20000}) : null;
 
-export async function installFounders(app,{db,digest,wrap,fail,mail=smtp,scan,alerts=installMessageAlerts({db})}){
+export async function installFounders(app,{db,digest,wrap,fail,mail=smtp,scan,alerts=installMessageAlerts({db}),store=null}){
   const users=db.collection("founders");
   const sessions=db.collection("founderSessions");
   const challenges=db.collection("founderCodes");
@@ -63,7 +63,7 @@ export async function installFounders(app,{db,digest,wrap,fail,mail=smtp,scan,al
   const notifications=await installNotifications({db});
   await installCommunity(app,{db,wrap,fail,permitted,notify:notifications.notify});
   notifications.start();
-  const withRequests=await installConversations(app,{db,wrap,fail,permitted,alert:alerts.alert});
+  const withRequests=await installConversations(app,{db,wrap,fail,permitted,alert:alerts.alert,store});
   alerts.start();
   const record=await installAnalytics(app,{db,digest,wrap,fail,permitted,noteInterest});
   const eligible=await installPromotions(app,{db,digest,wrap,fail,permitted,record});

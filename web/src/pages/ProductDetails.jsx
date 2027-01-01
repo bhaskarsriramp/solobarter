@@ -32,7 +32,7 @@ function Tags({label,values}){
   return <div className="facts"><strong>{label}</strong><div>{values.map(v=><span key={v}>{v}</span>)}</div></div>;
 }
 const networks={twitter:"X",linkedin:"LinkedIn",github:"GitHub",product_hunt:"Product Hunt",youtube:"YouTube",tiktok:"TikTok"};
-export function OverviewAndFacts({product:p,saved,onSave,pending,error,go,tabs,panel}){
+export function OverviewAndFacts({product:p,saved,onSave,pending,error,go,tabs,panel,reach}){
   useProductView(p.domain);
   const tags=[...new Set([p.category,...(p.offers||[])].filter(Boolean))];
   const integrations=p.integrations?.join(", ");
@@ -43,7 +43,8 @@ export function OverviewAndFacts({product:p,saved,onSave,pending,error,go,tabs,p
       <div><h1>{p.name||p.domain}</h1><p>{p.tagline||p.category}</p></div>
       <div className="profile-actions">
         <button disabled={pending} aria-pressed={saved} onClick={onSave}><Bookmark size={17} fill={saved?"currentColor":"none"}/>{saved?"Saved":"Save"}</button>
-        {go?<a href={go} target="_blank" rel="sponsored noopener">Visit website <ArrowUpRight size={15}/></a>:<Link url={visitUrl(p.domain)} visit={p.domain}>Visit website</Link>}
+        {reach}
+        {go?<a href={go} target="_blank" rel="sponsored noopener">Visit <ArrowUpRight size={15}/></a>:<Link url={visitUrl(p.domain)} visit={p.domain}>Visit</Link>}
       </div>
     </section>
     {error&&<p role="alert">{error}</p>}
@@ -77,7 +78,7 @@ export default function ProductDetails({product:p}){
       <Logo product={p}/>
       <div><small>{p.category || p.domain}</small><h1>{p.name}</h1>
       {p.tagline && <p>{p.tagline}</p>}</div>
-      <Link url={visitUrl(p.domain)} visit={p.domain}>Visit website</Link>
+      <Link url={visitUrl(p.domain)} visit={p.domain}>Visit</Link>
     </section>
     <div className="profile-layout">
       <div>

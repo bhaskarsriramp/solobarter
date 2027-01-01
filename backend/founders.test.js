@@ -8,13 +8,13 @@ import config from "./config.js";
 import {installFounders} from "./services/founders.js";
 import {locationFor,summarize,activityReport} from "./services/productAnalytics.js";
 
-test("Location reporting aggregates countries and suppresses small cities",()=>{
+test("Location reporting adds cities up into countries and never shows a city",()=>{
   assert.equal(locationFor("::ffff:8.8.8.8").country,"US");
   assert.equal(locationFor("127.0.0.1").country,"");
   const result=summarize([3,2].map(view=>({_id:{country:"US",city:"City"+view},viewers:view,view,visit:1,save:0})));
   assert.equal(result.countries[0].view,5);
   assert.equal(result.totals.visit,2);
-  assert.deepEqual(result.cities.map(c=>c.city),["City3"]);
+  assert.ok(!JSON.stringify(result).includes("City"));
 });
 
 test("OTP, account persistence and directional recommendations",{skip:!process.env.TEST_MONGO_URI},async t=>{
@@ -112,7 +112,7 @@ test("OTP, account persistence and directional recommendations",{skip:!process.e
   assert.deepEqual(report.totals,{impression:2,view:4,viewers:2,visit:1,save:1});
   assert.equal(report.current,0);
   assert.equal(report.countries[0].view,4);
-  assert.deepEqual(report.cities,[]);
+  assert.equal(report.cities,undefined);
   await call("analytics?domain=four.test&range=bad",400);
   const summary=(await call("admin/insights",200)).founders[email];
   assert.equal(summary.seconds,42);

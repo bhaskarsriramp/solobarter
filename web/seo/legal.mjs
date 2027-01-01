@@ -22,7 +22,7 @@ export const LEGAL_PAGES=[
   ["What you do here","The products you open, visit and save, the SoloSaaS pages you use and for how long, and whether you use a phone or a computer. When you are logged in, this is linked to your account."],
   ["Your rough location","Your country, and city where available, worked out from your IP address on our own server. We never ask for your exact location."],
   ["What you post","Your reviews, ratings, comments, replies, votes and reports."],
-  ["Your messages","The requests and messages you exchange with other founders, when they were sent and read, and whether you starred, muted, archived, blocked or reported a conversation."],
+  ["Your messages","The requests, messages and images you exchange with other founders, when they were sent and read, and whether you starred, muted, archived, blocked or reported a conversation."],
   ["Payments","If you add money to your wallet: the amount, date, payment ID, clicks charged and refunds. Your card or bank details go to Razorpay and never reach us."],
   ["Server logs","The IP address and time of each request, kept for about two weeks to keep the site secure."]
  ])],
@@ -31,13 +31,13 @@ export const LEGAL_PAGES=[
  ["Who can see what",facts([
   ["Other people","Your product’s listing, which comes from your public website. It has its own public page, and search engines can show that page once you confirm the product is yours. The page never shows your needs or your contact email."],
   ["Logged-in founders","Your reviews and comments, with your public name and product, and what we think your product may need. Never your email address."],
-  ["A founder you talk to","Your name, your product, your messages, when you read theirs and when you are typing to them. They see your email address only if you press Share my email."],
-  ["Makers","Totals for their own product, by country. A city is shown only when at least three people viewed from it. They don’t see who you are."],
+  ["A founder you talk to","Your name, your product, your messages, when you read theirs and when you are typing to them. They see your email address only if you write it in a message."],
+  ["Makers","Totals for their own product, by country. They don’t see who you are."],
   ["Websites you visit","When you open a product’s website from here, its address carries a tag that says the visit came from SoloSaaS."],
   ["Our team","Account details, activity and payments, to run the service, help you and stop abuse. We don’t read your conversations. If one of you reports a conversation, we can read it up to the time of the report."]
  ])],
  ["Services we rely on",facts([
-  ["Google Cloud","Hosts SoloSaaS in the United States. Google’s Gemini AI reads the text of public product websites to write listings. We don’t send it your password or payment details."],
+  ["Google Cloud","Hosts SoloSaaS in the United States and stores the images you send in messages. Google’s Gemini AI reads the text of public product websites to write listings. We don’t send it your password or payment details."],
   ["MongoDB Atlas","Stores our database."],
   ["TinyFish","Opens the public product websites we scan."],
   ["Zoho Mail","Sends and receives our email."],
@@ -60,10 +60,10 @@ export const LEGAL_PAGES=[
  ["Your account",list(["Use your own email address and keep your password private.","Each account can have one product.","Only add a product that you run or are allowed to represent.","To add a product, you sign up with an email address on its domain, which we verify with a code."])],
  ["Listings",`<p>Listing is free. Your listing is built from public information, and it may be incomplete or out of date. Tell us at ${mail} and we will correct or remove it. We may decline, edit or remove a listing that is misleading, unsafe, unlawful or not a real product.</p><p>You keep all rights in your product, name, logo and content. You allow us to show them on SoloSaaS and when we promote SoloSaaS listings.</p>`],
  ["Reviews and comments",list(["Post only what is honest and based on your own experience.","You can’t review your own product, or pay for or trade reviews.","Be respectful. Don’t post spam, private information or anything unlawful.","We may hide or remove posts that break these rules. A bad review of your product is not a reason to remove it."])],
- ["Requests and messages",list(["Write a personal note about how you can help. Don’t send bulk or misleading messages.","You can send 5 free requests a month, and a founder receives at most 3 a week. We may change these limits.","You can write again only if the founder is interested. After 3 messages without a reply, you wait for one.","Use an email address shared with you only for that conversation. Don’t add it to a mailing list.","You can block or report anyone. We can read a reported conversation, close it, and stop an account from sending messages."])],
+ ["Requests and messages",list(["Write a personal note about how you can help. Don’t send bulk or misleading messages, or images you have no right to share.","You can send 5 free requests a month, and a founder receives at most 3 a week. We may change these limits.","You can write again only if the founder is interested. After 3 messages without a reply, you wait for one.","Use an email address shared with you only for that conversation. Don’t add it to a mailing list.","You can block or report anyone. We can read a reported conversation, close it, and stop an account from sending messages."])],
  ["Paid promotion",facts([
   ["How it works","You add money to a prepaid wallet and start a campaign. Your product can then take turns with other promoted products in the top spots of “Tools for you”, up to 3 in every 15, for founders whose needs it matches. Promoted products don’t carry a separate tag in the list. We don’t promise a number of views or clicks."],
-  ["What you pay for","Only valid clicks on Visit website. The price per click, in US dollars, is shown before you start. Views and saves are free."],
+  ["What you pay for","Only valid clicks on Visit. The price per click, in US dollars, is shown before you start. Views and saves are free."],
   ["Repeat clicks","You pay at most once a day (UTC) for the same account clicking on your product. We also filter clicks that look automated."],
   ["Your control","You can pause at any time. A campaign stops when the wallet runs out. Nothing renews and we never charge you automatically."],
   ["Price changes","If the click price changes, your campaign stops until you accept the new price."],

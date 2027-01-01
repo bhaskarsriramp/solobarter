@@ -13,6 +13,7 @@ import {connectCache,cachedProfile,forgetProfile} from "./services/cache.js";
 import {installPreferences} from "./services/communityNotify.js";
 import {installPublicPages} from "./services/publicPages.js";
 import {installLogos} from "./services/logos.js";
+import {bucketStore} from "./services/imageStore.js";
 
 const app = express();
 app.disable("x-powered-by");
@@ -39,7 +40,7 @@ installPublicPages(app,{db,wrap});
 installPreferences(app,{users:()=>db.collection("founders"),talks:()=>db.collection("conversations"),wrap});
 app.use("/api/discovery",(req,res,next)=>{
   res.set("Cache-Control","no-store");
-  if(req.method!=="GET" && (req.get("origin")!==origin || !req.is("application/json")))
+  if(req.method!=="GET" && (req.get("origin")!==origin || !req.is(req.path==="/messages/image"?["image/jpeg","image/png","image/webp"]:"application/json")))
     return fail(res,"Please submit from SoloSaaS.",403);
   const token = req.cookies[cookie];
   const id = /^[a-f\d]{64}$/.test(token||"")?token:randomBytes(32).toString("hex");
@@ -49,7 +50,7 @@ app.use("/api/discovery",(req,res,next)=>{
 });
 try{
   await mongoose.connect(config.mongoUri,{dbName:"SolosaasDiscovery",autoIndex:false,autoCreate:false,maxPoolSize:10,serverSelectionTimeoutMS:12000});
-  await installFounders(app,{db,digest,wrap,fail,scan});
+  await installFounders(app,{db,digest,wrap,fail,scan,store:config.imageBucket?bucketStore(config.imageBucket):null});
   await installOutreach(app);
 }catch(e){console.error("Connection failed",e.name,e.code);process.exit(1)}
 app.get("/api/discovery",wrap(async(req,res)=>{

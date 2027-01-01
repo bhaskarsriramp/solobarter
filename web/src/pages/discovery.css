@@ -210,7 +210,8 @@ html:has(.listing-dialog[open]){overflow:hidden}
 .listing-bar{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:flex-end;background:white;padding:8px 0}
 .listing-bar button{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#14213b;background:#f3f5fa}
 .listing-bar button:hover{background:#e8ebf6}
-.listing-dialog .identity{background:white;border:0;border-radius:0;border-bottom:1px solid var(--line);padding:4px 0 24px;gap:16px}
+.listing-dialog .identity{background:white;border:0;border-radius:0;padding:4px 0 10px;gap:16px}
+.detail .listing-dialog .profile-actions a:hover{text-decoration:none}
 .listing-dialog .identity img{width:64px;height:64px;padding:0}
 .detail .listing-dialog .identity h1{font-size:30px;margin:3px 0}
 .listing-dialog .profile-layout section{padding:16px;border-radius:14px}
@@ -231,6 +232,8 @@ html:has(.listing-dialog[open]){overflow:hidden}
 .profile-actions,.profile-actions button,.overview-tags{display:flex;align-items:center;gap:9px}
 .profile-actions{margin-left:auto;grid-column:1/-1}
 .detail .listing-dialog .profile-actions a,.profile-actions button{margin:0;padding:10px 14px;white-space:nowrap;font-weight:600;font-size:14px;border:1px solid var(--line);border-radius:10px;min-height:44px}
+.detail .listing-dialog .profile-actions>.is-main{background:#eff1ff;border-color:var(--blue);color:var(--blue)}.profile-actions>.is-main:disabled{opacity:.45;cursor:not-allowed}
+.profile-actions{flex-wrap:wrap}.profile-actions>small{order:9;flex-basis:100%;text-align:right;color:#59657a;font-size:13px}
 .profile-actions button[aria-pressed=true]{color:var(--blue);background:#eff1ff}
 .overview-grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:32px;margin:24px 0}
 .ds .overview-grid h2{font-size:19px;letter-spacing:-.03em;margin-bottom:10px}
@@ -245,7 +248,7 @@ html:has(.listing-dialog[open]){overflow:hidden}
 @media(max-width:760px){
  .overview-grid{grid-template-columns:1fr;gap:20px}
  .profile-actions{width:100%}
- .detail .listing-dialog .profile-actions a{flex:1}
+ .detail .listing-dialog .profile-actions a,.profile-actions>button{flex:1;justify-content:center;padding:10px}.profile-actions>small{text-align:left}
 }
 .discovery-add form{display:flex;flex-wrap:wrap;gap:10px;margin:24px auto 0;max-width:560px}
 .discovery-add input{flex:1 1 210px;min-width:0;padding:12px 16px;border:1px solid #ccd2e4;border-radius:12px;font-size:16px}

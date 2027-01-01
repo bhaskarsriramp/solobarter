@@ -13,7 +13,7 @@ export function messageEmail({name,product,kind,posts,link,mute,stop}){
   const title=kind==="request"?first+" sent you a request":kind==="yes"&&posts.length<2?first+" is interested. You can now talk":
     first+" sent you "+(posts.length>1?posts.length+" messages":"a message");
   const intro=kind==="request"?"They make "+line(product)+", which may fit what you need. They can’t write again unless you’re interested.":"About your conversation with "+line(product)+" on SoloSaaS.";
-  const words=posts.slice(-5).map(p=>p.kind==="yes"?"I’m interested.":p.kind==="email"?"Shared their email address with you.":p.kind==="call"?"Sent you a call link.":excerpt(p.body));
+  const words=posts.slice(-5).map(p=>p.kind==="yes"?"I’m interested.":p.kind==="email"?"Shared their email address with you.":p.kind==="call"?"Sent you a call link.":excerpt(p.body)+(p.images?.length?" ("+p.images.length+(p.images.length>1?" images)":" image)"):""));
   const action=kind==="request"?"Read and answer":"Open conversation";
   const why="You get this email because "+(kind==="request"?"founders can send requests to products on SoloSaaS, at most 3 a week.":"you’re in this conversation on SoloSaaS.");
   const text=[title,"",intro,"",...words.flatMap(w=>[w,""]),action+": "+link,"",why,"Mute this conversation: "+mute,"Stop emails about messages: "+stop].join("\n");

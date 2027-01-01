@@ -29,8 +29,7 @@ test("Requests, conversations, limits, privacy, alerts and reports",{skip:!proce
   const app=express(),wrap=f=>(q,r,n)=>f(q,r,n).catch(n);
   installPreferences(app,{users:()=>col("founders"),talks:()=>col("conversations"),wrap});
   app.use(express.json(),(q,r,n)=>{col("founders").findOne({_id:q.get("actor")||""}).then(u=>{q.founder=u;n()},n)});
-  const withRequests=await installConversations(app,{db,permitted:async()=>true,wrap,fail:(r,error,s=400)=>r.status(s).json({error}),alert:alerts.alert});
-  app.get("/rows",wrap(async(q,r)=>r.json(await withRequests(q,await col("listings").findOne({domain:"mail.test"}),{rows:["bill.test","alone.test"].map(domain=>({domain}))}))));
+  await installConversations(app,{db,permitted:async()=>true,wrap,fail:(r,error,s=400)=>r.status(s).json({error}),alert:alerts.alert});
   const server=app.listen(0,"127.0.0.1");await new Promise(r=>server.once("listening",r));t.after(()=>server.close());
   const root="http://127.0.0.1:"+server.address().port,all=[];
   const raw=async(who,path,body)=>{
@@ -48,8 +47,11 @@ test("Requests, conversations, limits, privacy, alerts and reports",{skip:!proce
   const {id,left}=await ask("mail","bill");
   assert.equal(left,4);
   await ask("mail","bill",409);
-  const rows=await(await fetch(root+"/rows",{headers:{actor:"me@mail.test"}})).json();
-  assert.deepEqual(rows.rows.map(r=>[r.joined,r.talk?.state]),[[true,"waiting"],[false,undefined]]);
+  const near=(who,domain,status=200)=>call(who,"messages/with?from="+who+".test&domain="+domain+".test",status);
+  const sentOne=await near("mail","bill");assert.deepEqual([sentOne.talk.state,sentOne.talk.incoming,sentOne.left,sentOne.joined],["waiting",false,4,true]);
+  assert.ok((await near("bill","mail")).talk.incoming);
+  assert.equal((await near("mail","alone")).joined,false);assert.deepEqual((await near("mail","nomatch")).need,[]);
+  assert.deepEqual(await near("mail","mail"),{need:[]});await call("cafe","messages/with?from=mail.test&domain=bill.test",403);
   // Before a yes: one note only, and no stranger gets in
   const send=(who,status=200,text="Hello",kind)=>call(who,"messages/send",status,{id,body:text,kind});
   await send("mail",409);await send("bill",409);await send("cafe",404);
@@ -90,18 +92,15 @@ test("Requests, conversations, limits, privacy, alerts and reports",{skip:!proce
   // A reply unlocks. Emails leave only when shared
   await send("bill",200,"Yes please");await send("mail");
   assert.ok(!all.some(s=>/me@|hi@/.test(s)),"an email leaked");
-  await send("bill",200,undefined,"email");
-  assert.equal((await call("mail","messages/talk?id="+id,200)).messages.at(-1).body,"me@bill.test");
-  for(const bad of ["javascript:alert(1)","http://cal.example","https://a:b@cal.example","nope"])await send("bill",400,bad,"call");
-  await send("bill",200,"https://cal.example/sara","call");
+  await send("bill",200,"Two");await send("bill",200,"Three");
   for(const bad of [""," ","x".repeat(2001)])await send("bill",400,bad);
-  await send("bill",400,"x","yes");
+  await call("bill","messages/send",400,{id,body:"x",images:["a"]});
   // Personal settings stay personal
-  for(const field of ["star","muted","archived","unread"])await call("mail","messages/set",200,{id,field,on:true});
+  for(const field of ["star","muted","archived"])await call("mail","messages/set",200,{id,field,on:true});
   const own1=(await call("mail","messages",200)).rows[0],own2=(await call("bill","messages",200)).rows[0];
   assert.deepEqual([own1.star,own1.muted,own1.archived,own2.star,own2.muted,own2.archived],[true,true,true,false,false,false]);
   assert.equal((await call("mail","messages/unread",200)).count,0);
-  await call("mail","messages/set",400,{id,field:"email",on:true});
+  await call("mail","messages/set",400,{id,field:"email",on:true});await call("mail","messages/set",400,{id,field:"unread",on:true});
   // Muting stops emails. The email links work and belong to one person
   const before=sent.length;await alerts.sendDue(start+200*min);
   assert.ok(!sent.slice(before).some(m=>m.to==="me@mail.test"));

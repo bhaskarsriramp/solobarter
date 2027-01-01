@@ -27,6 +27,17 @@ gzip_types text/css text/plain text/xml application/javascript application/json 
 location ^~ /assets/ { expires 1y; try_files $uri =404; }
 location ^~ /fonts/ { expires 1y; try_files $uri =404; }
 location ~* ^/[^/]+\.(?:svg|png|webp|jpg|ico|webmanifest)$ { expires 7d; try_files $uri =404; }
+# Pictures in conversations. The app allows 10 MB each, so this must be a little more.
+location = /api/discovery/messages/image {
+  limit_req zone=logos burst=80 nodelay;
+  limit_req_status 429;
+  client_max_body_size 11m;
+  client_body_timeout 60s;
+  proxy_set_header X-Forwarded-For $remote_addr;
+  proxy_set_header Host $host;
+  proxy_read_timeout 60s;
+  proxy_pass http://127.0.0.1:5017;
+}
 # Public product pages and their sitemap come from the backend.
 location ~ ^/(?:products/|sitemap-products\.xml$) {
   limit_req zone=discovery burst=20 nodelay;

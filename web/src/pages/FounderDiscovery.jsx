@@ -4,8 +4,7 @@ import {Logo,OverviewAndFacts,visitUrl,trackProduct} from "./ProductDetails";
 import {useCommunity,CommunityTabs,CommunityPanel} from "./Community";
 import ProductAnalytics from "./ProductAnalytics";
 import Promote from "./Promote";
-import Messages,{RequestSheet,LeadActions,wantLine} from "./Messages";
-import {useLive} from "./founderActivity";
+import Messages,{Reach} from "./Messages";
 import {ArrowUpRight,BadgeCheck,CircleAlert,Bookmark,Tag,LoaderCircle,Mail,Search,X} from "lucide-react";
 
 /** True for an address on the product's domain, or on the main domain of a product like app.example.com. */
@@ -74,7 +73,7 @@ export function AccountDialog({initial,enabled,product,close,request,done}){
 
 // Reopening a product in the same visit is instant.
 const seen=new Map();
-function ProfileDialog({row,start,request,close,onSave,pending,saveError}){
+function ProfileDialog({row,start,request,close,onSave,pending,saveError,product,chat,sent}){
   const ref=useRef(null),panel=useRef(null);
   const [profile,setProfile]=useState(()=>seen.get(row.domain)||null);
   const [error,setError]=useState("");
@@ -104,7 +103,7 @@ function ProfileDialog({row,start,request,close,onSave,pending,saveError}){
     onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===e.currentTarget)close()}}>
     <div className="listing-panel" ref={panel} tabIndex={-1}>
       <div className="listing-bar"><button type="button" aria-label="Close product details" onClick={close}><X size={22}/></button></div>
-      {shown&&<OverviewAndFacts product={shown} go={row.go} saved={!!saved} pending={pending} error={saveError} onSave={()=>onSave({...row,saved:!!saved})}
+      {shown&&<OverviewAndFacts product={shown} go={row.go} saved={!!saved} pending={pending} error={saveError} reach={<Reach domain={row.domain} name={shown.name} {...{product,request,chat,sent}}/>} onSave={()=>onSave({...row,saved:!!saved})}
         tabs={<CommunityTabs tab={section} select={setSection} data={community.data}/>}
         panel={section!=="overview"&&<CommunityPanel tab={section} community={community} name={shown.name||row.domain}/>}/>}
       {!profile&&section==="overview"&&(error?<p role="alert">{error} <button onClick={()=>setRetry(n=>n+1)}>Try again</button></p>:
@@ -113,7 +112,7 @@ function ProfileDialog({row,start,request,close,onSave,pending,saveError}){
   </dialog>
 }
 
-function ProductRow({row,tab,onOpen,onSave,pending,lead}){
+function ProductRow({row,tab,onOpen,onSave,pending}){
   const element=useRef(null);
   useEffect(()=>{
     if(!window.IntersectionObserver)return;
@@ -141,14 +140,6 @@ function ProductRow({row,tab,onOpen,onSave,pending,lead}){
   const name=row.name||row.domain;
   const reasons=row[tab] instanceof Array?row[tab]:[];
   const tags=[...new Set([row.category,...(row.tags||[])].filter(Boolean))].slice(0,3);
-  if(lead)return <article className="lead" ref={element}>
-    <div className="open-row"><button type="button" aria-haspopup="dialog" className="row-profile" onClick={()=>onOpen(row)}>
-        <Logo product={row} loading="lazy" fallback={<span className="row-letter" aria-hidden="true">{name[0].toUpperCase()}</span>}/>
-        <span><strong>{name}</strong><span className="row-pitch">{row.tagline||row.description}</span></span>
-      </button>
-      <div className="lead-more"><span className="ms-why">{wantLine(row)}</span></div></div>
-    <LeadActions row={row} onOpen={onOpen} {...lead}/>
-  </article>;
   return <article className="open-row" ref={element}>
     <button type="button" aria-haspopup="dialog" className="row-profile" onClick={()=>onOpen(row)}>
       <Logo product={row} loading="lazy" fallback={<span className="row-letter" aria-hidden="true">{name[0].toUpperCase()}</span>}/>
@@ -156,7 +147,7 @@ function ProductRow({row,tab,onOpen,onSave,pending,lead}){
         <strong>{name}</strong>
         <span className="row-pitch">{row.tagline||row.description}</span>
         <span className="row-tags"><Tag size={14} aria-hidden="true"/>
-          {!!reasons.length&&<span className="row-match">{tab==="useful"?"Matches":"Needs"} {reasons.join(", ")}</span>}
+          {!!reasons.length&&<span className="row-match">{tab==="useful"?"Matches":"May need"} {reasons.join(", ")}</span>}
           {(tags.length?tags:[row.domain]).filter(t=>!reasons.includes(t)).map(t=><span key={t}>{t}</span>)}
         </span>
       </span>
@@ -196,9 +187,6 @@ export function Feed({account,product,request,navigate,tab,prove}){
   const location=useLocation(),go=useNavigate();
   const [picked,pick]=useState(null);
   const view=params.get("view");
-  const [asking,ask]=useState(null);
-  // An answer changes the button beside that founder at once.
-  useLive(e=>{if(e.state)setData(prev=>prev?.rows.some(r=>r.talk?.id===e.id)?{...prev,rows:prev.rows.map(r=>r.talk?.id===e.id?{...r,talk:{...r.talk,state:e.state}}:r)}:prev)});
   function open(row){
     pick(row);
     setParams(prev=>{const next=new URLSearchParams(prev);next.delete("view");next.delete("section");next.append("view",row.domain);return next},{state:{fromFeed:true}});
@@ -230,6 +218,7 @@ export function Feed({account,product,request,navigate,tab,prove}){
       if(view===row.domain)pick({...row,saved});
       if(seen.has(row.domain))seen.set(row.domain,{...seen.get(row.domain),saved});
       setData(prev=>{
+        if(!prev)return prev;
         if(tab==="saved"&&saved&&!prev.rows.some(p=>p.domain===row.domain)){
           return {...prev,rows:[{...row,saved},...prev.rows],nextOffset:prev.nextOffset==null?null:prev.nextOffset+1};
         }
@@ -245,7 +234,8 @@ export function Feed({account,product,request,navigate,tab,prove}){
   if(!product)return <section className="reading"><h2>Product unavailable</h2><button className="ds-btn" onClick={()=>window.location.reload()}>Try again</button></section>;
   const rows=data?.rows||[];
   const exploring=["useful","demand","saved"].includes(tab);
-  const opened=exploring&&view?rows.find(r=>r.domain===view)||(picked?.domain===view?picked:{domain:view}):null;
+  // It also opens on top of a conversation, so closing it returns to the chat.
+  const opened=(exploring||tab==="messages")&&view?rows.find(r=>r.domain===view)||(picked?.domain===view?picked:{domain:view}):null;
   return <section className="personal" aria-label="Discovery">
     {exploring&&<div className="feed-tabs">
       {Object.entries({useful:"Tools for you",demand:"Who needs you",saved:"Saved"}).map(([t,label])=>
@@ -256,18 +246,15 @@ export function Feed({account,product,request,navigate,tab,prove}){
     {account.domains.length>1&&tab!=="messages"&&<div className="personal-products">{account.domains.map(d=><button key={d} aria-pressed={d===product.domain} onClick={()=>navigate({discover:d,tab})}>{d}</button>)}</div>}
     {tab==="analytics"&&<PublicPage product={product}/>}
     {tab==="analytics"&&<ProductAnalytics request={request} product={product}/>}
-    {tab==="messages"&&<Messages request={request} product={product}/>}
+    {tab==="messages"&&<Messages request={request} product={product} view={domain=>open({domain})}/>}
     {tab==="promote"&&<Promote request={request} product={product}/>}
     {saveError&&<p role="alert">{saveError}</p>}
     {data&&!rows.length&&data.nextOffset==null&&<div className="reading"><Search/><h3>{tab==="saved"?"No saved products yet":"No other products yet"}</h3><p>{tab==="saved"?"Open a product and choose Save to find it here.":"Check back as more products join SoloSaaS."}</p></div>}
     {rows.map((r,i)=><React.Fragment key={r.domain}>
       {tab!=="saved"&&!r.score&&(i?rows[i-1].score>0:tab==="demand")&&<p className="more-label">{i?"Other products to explore":"No direct matches yet. Explore other products below."}</p>}
-      <ProductRow row={r} onOpen={open} tab={tab} onSave={toggle} pending={!!saving||busy}
-        lead={tab==="demand"&&r.score>0&&{left:data.left,canRequest:data.canRequest,onRequest:ask,chat:id=>navigate({discover:product.domain,tab:"messages",chat:id})}}/>
+      <ProductRow row={r} onOpen={open} tab={tab} onSave={toggle} pending={!!saving||busy}/>
     </React.Fragment>)}
-    {asking&&<RequestSheet row={asking} product={product} left={data.left} request={request} close={()=>ask(null)} done={({id,left})=>{
-      ask(null);setData(prev=>({...prev,left,rows:prev.rows.map(r=>r.domain===asking.domain?{...r,talk:{id,state:"waiting",incoming:false}}:r)}))}}/>}
-    {opened&&<ProfileDialog key={opened.domain} row={opened} start={params.get("section")} request={request} close={close} onSave={toggle} pending={!!saving||busy} saveError={saveError}/>}
+    {opened&&<ProfileDialog key={opened.domain} row={opened} start={params.get("section")} request={request} close={close} onSave={toggle} pending={!!saving||busy} saveError={saveError} product={product} chat={id=>params.get("chat")===id?close():navigate({discover:product.domain,tab:"messages",chat:id})} sent={left=>setData(prev=>prev&&{...prev,left})}/>}
     {error&&<p role="alert">{error} <button onClick={()=>setRetry(n=>n+1)}>Try again</button></p>}
     {busy?<LoaderCircle className="animate-spin"/>:!error&&data?.nextOffset!=null&&<button className="ds-btn" disabled={!!saving} onClick={()=>data.nextOffset===offset?setRetry(n=>n+1):setOffset(data.nextOffset)}>Show more products</button>}
   </section>
