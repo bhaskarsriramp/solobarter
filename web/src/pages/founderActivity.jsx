@@ -1,5 +1,6 @@
-import React,{useEffect,useState} from "react";
-import {ChevronUp} from "lucide-react";
+import React,{useEffect,useRef,useState} from "react";
+import {Link} from "react-router-dom";
+import {ChevronUp,X} from "lucide-react";
 
 const live=import.meta.env.MODE==="launch";
 const idleAfter=60000,sessionGap=30*60000;
@@ -37,10 +38,44 @@ export function useTimeSpent(page){
   },[page]);
 }
 
+/** One open connection to the server. Every part of the page hears its news with useLive. */
+let source=null,retry=0,tries=0;
+export const isLive=()=>source?.readyState===1;
+function connect(){
+  if(!live||source||!window.EventSource)return;
+  source=new EventSource("/api/discovery/messages/live");
+  source.onmessage=e=>{tries=0;window.dispatchEvent(new CustomEvent("solo:live",{detail:JSON.parse(e.data)}))};
+  source.onerror=()=>{
+    // The browser connects again by itself, except after an error answer, for example while SoloSaaS restarts.
+    if(source?.readyState!==2)return;
+    source=null;clearTimeout(retry);
+    retry=setTimeout(connect,Math.min(60000,2000*2**tries++)*(0.7+Math.random()*0.6));
+  };
+}
+function disconnect(){clearTimeout(retry);source?.close();source=null;tries=0}
+export function useLive(hear){
+  const latest=useRef(hear);
+  useEffect(()=>{latest.current=hear});
+  useEffect(()=>{
+    const on=e=>latest.current(e.detail);
+    window.addEventListener("solo:live",on);
+    return ()=>window.removeEventListener("solo:live",on);
+  },[]);
+}
+
 /** Unread messages and requests, for the red bubble. */
 export const refreshUnread=()=>window.dispatchEvent(new Event("solo:unread"));
 export function useUnread(on){
   const [count,set]=useState(0);
+  useLive(e=>{if(e.unread!==undefined)set(e.unread)});
+  useEffect(()=>{
+    if(!on)return;
+    connect();
+    // Browsers keep a page you left for the Back button. It must not hold a connection meanwhile.
+    const back=e=>{if(e.persisted)connect()};
+    window.addEventListener("pagehide",disconnect);window.addEventListener("pageshow",back);
+    return ()=>{window.removeEventListener("pagehide",disconnect);window.removeEventListener("pageshow",back);disconnect()};
+  },[on]);
   useEffect(()=>{
     if(!live||!on)return;
     const load=()=>{if(!document.hidden)fetch("/api/discovery/messages/unread").then(r=>r.ok?r.json():null).then(r=>r&&set(r.count)).catch(()=>{})};
@@ -51,6 +86,22 @@ export function useUnread(on){
     return ()=>{clearInterval(timer);window.removeEventListener("solo:unread",load);document.removeEventListener("visibilitychange",load)};
   },[on]);
   return on?count:0;
+}
+
+/** A short notice for news that arrives while the founder is on another page. */
+export function LiveNotice({target,tab}){
+  const [news,set]=useState(null);
+  useLive(e=>{if(e.type==="news"&&tab!=="messages")set(e)});
+  useEffect(()=>{
+    if(!news)return;
+    const timer=setTimeout(()=>set(null),8000);
+    return ()=>clearTimeout(timer);
+  },[news]);
+  if(!news||tab==="messages")return null;
+  const text={request:"New request",yes:"Is interested. You can now talk.",email:"Shared their email",call:"Added a call link"}[news.kind]||news.text;
+  return <div className="live-notice" role="status"><Link to={"?"+new URLSearchParams({discover:target,tab:"messages",chat:news.id})} onClick={()=>set(null)}>
+    <strong>{news.from}</strong><span>{news.kind==="request"&&news.text?"New request: "+news.text:text}</span></Link>
+    <button aria-label="Dismiss" onClick={()=>set(null)}><X size={18}/></button></div>;
 }
 
 export function BackToTop(){

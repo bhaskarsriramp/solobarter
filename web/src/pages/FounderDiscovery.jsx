@@ -5,6 +5,7 @@ import {useCommunity,CommunityTabs,CommunityPanel} from "./Community";
 import ProductAnalytics from "./ProductAnalytics";
 import Promote from "./Promote";
 import Messages,{RequestSheet,LeadActions,wantLine} from "./Messages";
+import {useLive} from "./founderActivity";
 import {ArrowUpRight,BadgeCheck,CircleAlert,Bookmark,Tag,LoaderCircle,Mail,Search,X} from "lucide-react";
 
 /** True for an address on the product's domain, or on the main domain of a product like app.example.com. */
@@ -196,6 +197,8 @@ export function Feed({account,product,request,navigate,tab,prove}){
   const [picked,pick]=useState(null);
   const view=params.get("view");
   const [asking,ask]=useState(null);
+  // An answer changes the button beside that founder at once.
+  useLive(e=>{if(e.state)setData(prev=>prev?.rows.some(r=>r.talk?.id===e.id)?{...prev,rows:prev.rows.map(r=>r.talk?.id===e.id?{...r,talk:{...r.talk,state:e.state}}:r)}:prev)});
   function open(row){
     pick(row);
     setParams(prev=>{const next=new URLSearchParams(prev);next.delete("view");next.delete("section");next.append("view",row.domain);return next},{state:{fromFeed:true}});

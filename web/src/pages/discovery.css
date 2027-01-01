@@ -258,7 +258,9 @@ html:has(.listing-dialog[open]){overflow:hidden}
 #account-links,#account-links a,#account-links button{display:flex}
 #account-links a,#account-links button,.ds .account-trigger{padding:0 12px;min-height:44px;border-radius:10px;font-size:14px;font-weight:500}
 #account-links a:hover,#account-links a[aria-current],#account-links button:hover,.ds .account-trigger:hover{color:var(--blue);background:#f4f5ff}
-@media(max-width:760px){
+.ds-logo,.account-menu a,.account-menu button{white-space:nowrap}.account-menu svg,.ds-logo img{flex:none}
+/* The full menu needs about 900px, so smaller windows use the menu button. */
+@media(max-width:1000px){
  .ds .account-trigger{display:flex;justify-content:center;width:44px;padding:0}
  #account-links{display:none;position:absolute;top:calc(100% + 6px);right:0;width:205px;border-radius:15px;padding:7px;background:white;border:1px solid var(--line);box-shadow:0 12px 35px #1323481a}
  #account-links.is-open{display:grid;gap:2px}
@@ -266,6 +268,11 @@ html:has(.listing-dialog[open]){overflow:hidden}
  #account-links button:not(:first-child){border-top:1px solid var(--line);border-radius:0 0 9px 9px}
 }
 
+.live-notice{position:fixed;z-index:25;top:90px;right:max(24px,env(safe-area-inset-right));width:min(360px,calc(100vw - 32px));display:flex;align-items:flex-start;background:white;border:1px solid #d7daea;border-radius:14px;box-shadow:0 14px 40px #20264a2e}
+.ds .live-notice a{flex:1;min-width:0;display:block;margin:0;padding:13px 0 13px 16px;color:#101116;font-size:15px}
+.live-notice strong,.live-notice span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.live-notice strong{font-weight:600}.live-notice span{color:#59607a;font-size:14px;margin-top:2px}
+.live-notice button{width:44px;height:44px;display:grid;place-items:center;flex:none;color:#59607a}
+@media(max-width:760px){.live-notice{top:76px;right:16px}}
 .to-top{position:fixed;z-index:20;right:max(24px,env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom));width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:#59657a;color:white;box-shadow:0 6px 20px #1323482e}
 .to-top:hover{background:#3d485c}
 @media(max-width:760px){

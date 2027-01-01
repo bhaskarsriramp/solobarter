@@ -31,7 +31,7 @@ export const LEGAL_PAGES=[
  ["Who can see what",facts([
   ["Other people","Your product’s listing, which comes from your public website. It has its own public page, and search engines can show that page once you confirm the product is yours. The page never shows your needs or your contact email."],
   ["Logged-in founders","Your reviews and comments, with your public name and product, and what we think your product may need. Never your email address."],
-  ["A founder you talk to","Your name, your product, your messages and when you read theirs. They see your email address only if you press Share my email."],
+  ["A founder you talk to","Your name, your product, your messages, when you read theirs and when you are typing to them. They see your email address only if you press Share my email."],
   ["Makers","Totals for their own product, by country. A city is shown only when at least three people viewed from it. They don’t see who you are."],
   ["Websites you visit","When you open a product’s website from here, its address carries a tag that says the visit came from SoloSaaS."],
   ["Our team","Account details, activity and payments, to run the service, help you and stop abuse. We don’t read your conversations. If one of you reports a conversation, we can read it up to the time of the report."]

@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import {LoaderCircle, LogOut, Compass, Menu, MessageSquare, X, BarChart3, Megaphone, Shield} from "lucide-react";
-import {useTimeSpent,useUnread,BackToTop} from "./founderActivity";
+import {useTimeSpent,useUnread,BackToTop,LiveNotice} from "./founderActivity";
 import LandingV2,{landingEvent} from "./LandingV2";
 import {TITLE} from "../../seo/site.mjs";
 /** Loaded after the landing page, see launch.jsx. */
@@ -26,9 +26,9 @@ async function request(method,body,path=api){
   if(!response.ok) throw new Error(data.error);
   return data;
 }
-function AccountMenu({account,target,tab,logout}){
+function AccountMenu({account,target,tab,logout,unread}){
   const [open,setOpen]=useState(false);
-  const unread=useUnread(!!target),bubble=unread>0&&<span className="nav-bubble">{unread>99?"99+":unread}<span className="sr-only"> unread</span></span>;
+  const bubble=unread>0&&<span className="nav-bubble">{unread>99?"99+":unread}<span className="sr-only"> unread</span></span>;
   const root=React.useRef(null),trigger=React.useRef(null);
   React.useEffect(()=>{
     if(!open)return;
@@ -81,6 +81,7 @@ export default function Discovery(){
   const requested=params.get("discover");
   useTimeSpent(account&&!admin&&!claim&&(feed?{useful:"tools",demand:"needs"}[tab]||tab:domain?"listing":null));
   const target=account?.domains.includes(requested)?requested:account?.domains[0];
+  const unread=useUnread(!!target);
   const adding=feed&&account&&!target;
   const connected=account?.domains.includes(domain);
   const back=from&&account?.domains.includes(from)?"?"+new URLSearchParams({discover:from,tab}):
@@ -170,7 +171,9 @@ export default function Discovery(){
     window.scrollTo({top:0,behavior:"instant"});show("");warn("");
   },[domain,feed,target]);
   React.useEffect(()=>{
-    document.title=feed ? "Discovery | SoloSaaS" : domain ? (product?.name || domain)+" · SoloSaaS" : TITLE;
+    document.title=(unread?"("+unread+") ":"")+(feed ? "Discovery | SoloSaaS" : domain ? (product?.name || domain)+" · SoloSaaS" : TITLE);
+  },[domain,product,feed,unread]);
+  React.useEffect(()=>{
     if(domain && (!target||connected) && product && !product.scannedAt && !busy && !error)scan(domain);
   },[domain,product,busy,error,feed,target,connected]);
   if(admin || claim)return <div className={admin && account?.admin && !claim?"":"ds"}>{dialog}
@@ -189,7 +192,7 @@ export default function Discovery(){
       {session}
       {!feed&&(back?<a className="ds-library" href={back}>Discovery</a>:
        product?.scannedAt?<button className="ds-btn" disabled={submitting||busy} onClick={()=>connect(account)}>{connected?"Go to Discovery":"Submit Product"}</button>:<button onClick={()=>navigate({})}>Back home</button>)}
-      {account&&<AccountMenu account={account} target={target} tab={feed?tab:null} logout={logout}/>}
+      {account&&<AccountMenu unread={unread} account={account} target={target} tab={feed?tab:null} logout={logout}/>}
     </nav></header>
     <main className="ds-width">
       {feed&&!loading&&(adding?<section className="reading discovery-add">
@@ -207,6 +210,6 @@ export default function Discovery(){
         <p>{connected?"Explore your personalized recommendations.":"Submit it to save it to your account and personalize Discovery."}</p></div>
         <button className="ds-btn" disabled={busy||submitting||!product.scannedAt} onClick={()=>connect(account)}>{connected?"Go to Discovery":"Submit Product"}</button></section>}
       </>}
-    </main>{feed&&<BackToTop/>}</div>;
+    </main>{feed&&<BackToTop/>}{target&&<LiveNotice target={target} tab={feed?tab:""}/>}</div>;
   return <LandingV2 {...{session,dialog,submit,url,type,busy,error}}/>;
 }

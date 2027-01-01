@@ -2,7 +2,7 @@ import React,{useCallback,useEffect,useLayoutEffect,useRef,useState} from "react
 import {useNavigate,useSearchParams} from "react-router-dom";
 import {Archive,ArrowUp,Ban,Bell,BellOff,Check,CheckCheck,ChevronLeft,Flag,LoaderCircle,Mail,MessageSquare,MoreHorizontal,Star,Video,X} from "lucide-react";
 import {Logo} from "./ProductDetails";
-import {refreshUnread} from "./founderActivity";
+import {isLive,refreshUnread,useLive} from "./founderActivity";
 import "./messages.css";
 
 const root="/api/discovery/messages";
@@ -82,7 +82,7 @@ function Message({m,who}){
     {card?<div className="ms-card">{m.kind==="email"?<Mail size={21}/>:<Video size={21}/>}<span><b>{m.kind==="email"?(m.mine?"You shared your email":who+" shared their email"):(m.mine?"You added a call link":who+" added a call link")}</b>
       <a href={m.kind==="email"?"mailto:"+m.body:m.body} target="_blank" rel="noopener noreferrer nofollow">{m.body}</a></span></div>:
       <div className="ms-bubble"><Linked text={m.body}/></div>}
-    <small className={m.readAt?"is-read":""}>{m.mine&&(m.readAt?<CheckCheck size={16}/>:<Check size={15}/>)}{m.mine?m.readAt?"Read "+(sameDay(m.at,m.readAt)?"":dayName(m.readAt)+" ")+clock(m.readAt):"Sent "+clock(m.at):clock(m.at)}</small>
+    <small className={m.readAt?"is-read":""}>{m.mine&&!m.sending&&(m.readAt?<CheckCheck size={16}/>:<Check size={15}/>)}{m.mine?m.readAt?"Read "+(sameDay(m.at,m.readAt)?"":dayName(m.readAt)+" ")+clock(m.readAt):m.sending?"Sending…":"Sent "+clock(m.at):clock(m.at)}</small>
   </div>;
 }
 function Menu({talk,change,leave,ask,unread}){
@@ -118,34 +118,60 @@ function Asking({kind,who,close,act}){
   }[kind];
   return <Sheet title={view[0]} close={close} busy={busy}><form onSubmit={e=>{e.preventDefault();run(async()=>{await view[3]();close()})}}>{view[1]}{error}<button className="ds-btn" disabled={busy}>{view[2]}</button></form></Sheet>;
 }
-function Chat({id,request,leave,refresh,myName,view}){
+/** Who is typing now. Each sign lasts five seconds, and a new message ends it. */
+function useTyping(){
+  const [who,set]=useState({}),timers=useRef({});
+  useLive(e=>{
+    if(e.type!=="typing"&&e.type!=="news")return;
+    clearTimeout(timers.current[e.id]);
+    set(now=>({...now,[e.id]:e.type==="typing"}));
+    if(e.type==="typing")timers.current[e.id]=setTimeout(()=>set(now=>({...now,[e.id]:false})),5000);
+  });
+  useEffect(()=>()=>Object.values(timers.current).forEach(clearTimeout),[]);
+  return who;
+}
+function Chat({id,request,leave,refresh,myName,view,typing}){
   const [talk,set]=useState(null),[lost,lose]=useState(""),[body,write]=useState(""),[asking,ask]=useState(""),[name,setName]=useState(""),[sending,hold]=useState(false);
-  const {busy,run,error}=useAction(),scroll=useRef(null),count=useRef(0),left=useRef(false),input=useRef(null);
+  const {busy,run,error}=useAction(),post=useAction(),scroll=useRef(null),count=useRef(0),left=useRef(false),input=useRef(null),told=useRef(0),turn=useRef(0);
+  const [pending,hang]=useState(null);
   const load=useCallback(async()=>{
-    const t=await request("GET",undefined,root+"/talk?id="+encodeURIComponent(id));
+    const mine=++turn.current;
+    const t=document.hidden?await request("GET",undefined,root+"/talk?id="+encodeURIComponent(id)):await request("POST",{id},root+"/read");
     if(left.current)return;
-    lose("");set(t);
-    if(t.unread&&!document.hidden){await request("POST",{id},root+"/read");refresh()}
+    if(t.seen)refresh();
+    // A newer answer may already be on screen.
+    if(mine===turn.current){lose("");set(t)}
   },[id,request,refresh]);
   useEffect(()=>{
     left.current=false;
     const pull=()=>{if(!document.hidden)load().catch(e=>{if(!count.current)lose(e.message)})};
     pull();
-    const timer=setInterval(pull,8000);
+    let tick=0;
+    const timer=setInterval(()=>{if(!isLive()||++tick%8===0)pull()},8000);
     document.addEventListener("visibilitychange",pull);
     return ()=>{left.current=true;clearInterval(timer);document.removeEventListener("visibilitychange",pull)};
   },[load]);
+  useLive(e=>{
+    if(e.type==="ready")load().catch(()=>{});
+    if(e.id!==id)return;
+    if(e.type==="read")set(t=>t&&{...t,messages:t.messages.map(m=>m.mine&&!m.readAt&&new Date(m.at)<=new Date(e.at)?{...m,readAt:e.at}:m)});
+    else if(e.type==="news"||e.type==="state")load().catch(()=>setTimeout(()=>{if(!left.current)load().catch(()=>{})},1500));
+  });
   // Follow new messages, unless the reader scrolled up.
   useLayoutEffect(()=>{
-    const box=scroll.current,n=talk?.messages.length||0;
+    const box=scroll.current,n=(talk?.messages.length||0)+(pending?1:0)+(typing?0.5:0);
     if(!box||n===count.current)return;
-    if(!count.current||talk.messages.at(-1).mine||box.scrollHeight-box.scrollTop-box.clientHeight<260)box.scrollTop=box.scrollHeight;
+    if(!count.current||pending||(n>count.current&&!typing&&talk.messages.at(-1).mine)||box.scrollHeight-box.scrollTop-box.clientHeight<260)box.scrollTop=box.scrollHeight;
     count.current=n;
-  },[talk]);
+  },[talk,pending,typing]);
   useLayoutEffect(()=>{const t=input.current;if(t){t.style.height="auto";t.style.height=Math.min(t.scrollHeight,140)+"px"}},[body]);
   if(!talk)return <section className="ms-chat"><div className="ms-empty">{lost?<><p role="alert">{lost}</p><button className="ds-btn" onClick={leave}>Back to Messages</button></>:<LoaderCircle className="animate-spin"/>}</div></section>;
   const who=personOf(talk),p=talk.with.product;
-  const act=async(path,data)=>{await request("POST",{id,...data},root+"/"+path);await load();refresh()};
+  const act=async(path,data)=>{
+    const r=await request("POST",{id,...data},root+"/"+path);
+    if(r.messages){turn.current++;set(r)}else await load();
+    refresh();
+  };
   const change=(path,data)=>run(()=>act(path,data));
   // Leaves without reloading, because an open conversation counts as read.
   const unread=()=>run(async()=>{left.current=true;
@@ -155,9 +181,18 @@ function Chat({id,request,leave,refresh,myName,view}){
   async function submit(e){
     e.preventDefault();
     if(!body.trim()||sending)return;
-    hold(true);
-    if(await change("send",{body}))write("");
-    hold(false);input.current?.focus();
+    // Shown at once. If it can't be sent, the text goes back into the box.
+    const text=body;
+    hold(true);hang({id:"pending",mine:true,kind:"text",body:text.trim(),at:new Date(),sending:true});write("");told.current=0;
+    input.current?.focus();
+    if(!await post.run(()=>act("send",{body:text})))write(now=>now?text+"\n"+now:text);
+    hang(null);hold(false);input.current?.focus();
+  }
+  function type(value){
+    write(value);
+    if(!value.trim()||Date.now()-told.current<3000)return;
+    told.current=Date.now();
+    request("POST",{id},root+"/typing").catch(()=>{});
   }
   const keys=e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing&&!window.matchMedia("(pointer: coarse)").matches)submit(e)};
   const lock=(title,text,more)=><div className="ms-lock"><b>{title}</b><p>{text}</p>{more}</div>;
@@ -171,20 +206,21 @@ function Chat({id,request,leave,refresh,myName,view}){
     talk.locked?lock("3 messages sent","You can write again when "+who+" replies."):
     <form className="ms-write" onSubmit={submit}>
       <div><button type="button" onClick={()=>ask("email")}>Share my email</button><button type="button" onClick={()=>ask("call")}>Add call link</button></div>
-      <label><textarea ref={input} rows={1} aria-label={"Message to "+who} placeholder="Write a message" maxLength={2000} value={body} onChange={e=>write(e.target.value)} onKeyDown={keys}/>
+      <label><textarea ref={input} rows={1} aria-label={"Message to "+who} placeholder="Write a message" maxLength={2000} value={body} onChange={e=>type(e.target.value)} onKeyDown={keys}/>
         <button aria-label="Send message" disabled={sending||!body.trim()}><ArrowUp size={20}/></button></label>
     </form>;
   return <>
     <section className="ms-chat" aria-label={"Conversation with "+titleOf(talk)}>
       <header><button className="ms-back" aria-label="Back to all messages" onClick={leave}><ChevronLeft size={24}/></button>
-        <button className="ms-who" disabled={p.gone} onClick={()=>view(p.domain)}><Face p={p}/><span><strong>{titleOf(talk)}</strong><small>{p.gone?"This product was removed":p.tagline}</small></span></button>
+        <button className="ms-who" disabled={p.gone} onClick={()=>view(p.domain)}><Face p={p}/><span><strong>{titleOf(talk)}</strong><small>{typing?<b>typing…</b>:p.gone?"This product was removed":p.tagline}</small></span></button>
         <button className={"ms-star"+(talk.star?" is-on":"")} aria-label={talk.star?"Remove star":"Star this conversation"} aria-pressed={talk.star} onClick={()=>change("set",{field:"star",on:!talk.star})}><Star size={21}/></button>
         <Menu {...{talk,change,leave,ask,unread}}/></header>
       <div className="ms-log" ref={scroll} role="log" tabIndex={0} aria-label="Messages">
         <p className="ms-why">{(incoming?"You may need: ":"They need: ")+talk.need.join(", ")}</p>
-        {talk.messages.map((m,i)=><React.Fragment key={m.id}>{(!i||!sameDay(talk.messages[i-1].at,m.at))&&<p className="ms-day">{dayName(m.at)}</p>}<Message m={m} who={who}/></React.Fragment>)}
+        {(pending?[...talk.messages,pending]:talk.messages).map((m,i)=><React.Fragment key={m.id}>{(!i||!sameDay(talk.messages[i-1].at,m.at))&&<p className="ms-day">{dayName(m.at)}</p>}<Message m={m} who={who}/></React.Fragment>)}
+        {typing&&<p className="ms-typing" aria-label={who+" is typing"}><i/><i/><i/></p>}
       </div>
-      <div className="ms-foot">{error}{foot}</div>
+      <div className="ms-foot">{error||post.error}{foot}</div>
       {asking&&<Asking kind={asking} who={who} close={()=>ask("")} act={act}/>}
     </section>
     <aside className="ms-product"><Face p={p}/><h2>{p.name}</h2><p>{p.tagline}</p>
@@ -201,10 +237,17 @@ const previewOf=t=>{
 export default function Messages({request,product}){
   const [data,set]=useState(null),[error,warn]=useState(""),[filter,choose]=useState("all");
   const [params,setParams]=useSearchParams(),go=useNavigate(),id=params.get("chat");
-  const refresh=useCallback(()=>{refreshUnread();return request("GET",undefined,root).then(r=>{warn("");set(r)}).catch(e=>warn(e.message))},[request]);
+  const refresh=useCallback(()=>{if(!isLive())refreshUnread();return request("GET",undefined,root).then(r=>{warn("");set(r)}).catch(e=>warn(e.message))},[request]);
+  const typing=useTyping();
+  useLive(e=>{
+    if(e.type==="read")set(d=>d&&{...d,rows:d.rows.map(t=>t.id===e.id&&t.last.mine?{...t,last:{...t.last,read:true}}:t)});
+    // The open conversation refreshes the list itself, once it is marked as read.
+    else if(e.type==="ready"||e.type==="state"||(e.type==="news"&&(e.id!==id||document.hidden)))refresh();
+  });
   useEffect(()=>{
     refresh();
-    const timer=setInterval(()=>{if(!document.hidden)refresh()},20000);
+    let tick=0;
+    const timer=setInterval(()=>{if(!document.hidden&&(!isLive()||++tick%3===0))refresh()},20000);
     return ()=>clearInterval(timer);
   },[refresh]);
   useEffect(()=>{if(!id)return;document.documentElement.classList.add("ms-open");return ()=>document.documentElement.classList.remove("ms-open")},[id]);
@@ -212,23 +255,22 @@ export default function Messages({request,product}){
   const leave=()=>setParams({discover:product.domain,tab:"messages"},{replace:true});
   const view=domain=>go("?"+new URLSearchParams({discover:product.domain,tab:"demand",view:domain}));
   if(!data)return error?<p role="alert">{error}</p>:<LoaderCircle className="animate-spin"/>;
-  const asks=data.rows.filter(t=>t.state==="waiting"&&t.incoming&&!t.archived),unread=data.rows.filter(t=>t.unread&&!t.archived&&!asks.includes(t));
-  const sets={all:data.rows.filter(t=>!t.archived&&!asks.includes(t)),unread,starred:data.rows.filter(t=>t.star),requests:asks,archived:data.rows.filter(t=>t.archived)};
-  const pills=[["all","All"],["unread","Unread"],["starred","Starred"],...(asks.length>1?[["requests","Requests"]]:[]),...(sets.archived.length?[["archived","Archived"]]:[])];
+  const asks=t=>t.state==="waiting"&&t.incoming,unread=data.rows.filter(t=>t.unread&&!t.archived);
+  const sets={all:data.rows.filter(t=>!t.archived),unread,starred:data.rows.filter(t=>t.star),archived:data.rows.filter(t=>t.archived)};
+  const pills=[["all","All"],["unread","Unread"],["starred","Starred"],...(sets.archived.length?[["archived","Archived"]]:[])];
   const now=pills.some(([k])=>k===filter)?filter:"all",rows=sets[now],n=unread.reduce((s,t)=>s+t.unread,0);
   return <div className={"ms"+(id?" has-chat":"")}>
     <section className="ms-list" aria-label="Conversations">
       <h1>Messages</h1>
       {error&&<p role="alert">{error}</p>}
-      {!!asks.length&&<button className="ms-ask" onClick={()=>asks.length>1?choose("requests"):open(asks[0].id)}><span>{asks.length>1?asks.length+" requests to answer":"1 new request from "+titleOf(asks[0])}</span><b>View</b></button>}
       <div className="ms-pills">{pills.map(([k,label])=><button key={k} aria-pressed={k===now} onClick={()=>choose(k)}>{label}{k==="unread"&&n>0&&<i>{n}</i>}</button>)}</div>
       {rows.map(t=><button key={t.id} className={"ms-row"+(t.unread?" is-new":"")} aria-current={t.id===id||undefined} onClick={()=>open(t.id)}>
         <Face p={t.with.product}/><span><span><strong>{titleOf(t)}</strong>{t.star&&<Star size={15} aria-label="Starred"/>}<time>{dayName(t.at,true)}</time></span>
-          <span>{t.last.mine&&(t.last.read?<CheckCheck size={17} className="is-read" aria-label="Read"/>:<Check size={16} aria-label="Sent"/>)}<em>{previewOf(t)}</em>{t.unread>0&&<i aria-label={t.unread+" unread"}>{t.unread}</i>}</span></span></button>)}
-      {!rows.length&&<div className="ms-none"><p>{{all:data.rows.length?"Nothing else here yet.":"No conversations yet. Find founders who need what you make, and send a request.",unread:"You’ve read everything.",starred:"Star a conversation to find it here."}[now]}</p>
+          <span>{t.last.mine&&!typing[t.id]&&(t.last.read?<CheckCheck size={17} className="is-read" aria-label="Read"/>:<Check size={16} aria-label="Sent"/>)}{typing[t.id]?<em className="is-typing">typing…</em>:<>{asks(t)&&<b className="ms-new">Request</b>}<em>{previewOf(t)}</em></>}{t.unread>0&&<i aria-label={t.unread+" unread"}>{t.unread}</i>}</span></span></button>)}
+      {!rows.length&&<div className="ms-none"><p>{{all:data.rows.length?"Nothing here right now.":"No conversations yet. Find founders who need what you make, and send a request.",unread:"You’ve read everything.",starred:"Star a conversation to find it here."}[now]}</p>
         {!data.rows.length&&<button className="ds-btn" onClick={()=>go("?"+new URLSearchParams({discover:product.domain,tab:"demand"}))}>See who needs you</button>}</div>}
     </section>
-    {id?<Chat key={id} {...{id,request,leave,refresh,view}} myName={data.name}/>:<section className="ms-chat ms-blank"><div className="ms-empty"><MessageSquare size={30}/><p>Choose a conversation to read it here.</p></div></section>}
+    {id?<Chat key={id} typing={!!typing[id]} {...{id,request,leave,refresh,view}} myName={data.name}/>:<section className="ms-chat ms-blank"><div className="ms-empty"><MessageSquare size={30}/><p>Choose a conversation to read it here.</p></div></section>}
   </div>;
 }
 

@@ -3,6 +3,7 @@ import {isAdmin} from "./discoveryAdmin.js";
 import {ownersOf,isOwner} from "./ownership.js";
 import {transaction} from "./adPayments.js";
 import {cleanName} from "./community.js";
+import {createLive} from "./live.js";
 
 const base="/api/discovery/messages",day=86400000;
 export const MONTHLY=5,WEEKLY=3,NOTE=300,LONGEST=2000,ROW=3;
@@ -17,7 +18,7 @@ class Refused extends Error{constructor(message,status=400){super(message);this.
  * state: waiting → open or declined. `blocked` and `closed` can follow any of them.
  * Emails never leave the server, except in a message where a founder chose to share their own.
  */
-export async function installConversations(app,{db,wrap,fail,permitted,alert=()=>{}}){
+export async function installConversations(app,{db,wrap,fail,permitted,alert=()=>{},live=createLive()}){
   const users=db.collection("founders"),listings=db.collection("listings");
   const talks=db.collection("conversations"),messages=db.collection("messages");
   await talks.createIndex({pair:1},{unique:true});
@@ -97,10 +98,28 @@ export async function installConversations(app,{db,wrap,fail,permitted,alert=()=
     if(saved)await tell(saved,other);
     return saved;
   }
-  /** A failed alert must never fail the message itself. */
-  async function tell(talk,side){
-    try{await alert(talk,side)}catch(e){console.error("Message alert not queued",e.name)}
+  async function unreadOf(email){
+    const [n]=await talks.aggregate([{$match:{"sides.email":email,state:{$nin:["blocked","closed"]}}},{$unwind:"$sides"},
+      {$match:{"sides.email":email,"sides.archived":{$ne:true}}},{$group:{_id:null,count:{$sum:{$ifNull:["$sides.unread",0]}}}}]).toArray();
+    return n?.count||0;
   }
+  /** Tells every open page of this founder, with their new unread count. Never fails the change itself. */
+  async function push(email,event){
+    if(!live.here(email))return;
+    try{live.send(email,{...event,unread:await unreadOf(email)})}catch(e){console.error("Live update not sent",e.name)}
+  }
+  /** Shows a new request or message to the other side now, and plans the email in case they are away. */
+  async function tell(talk,side){
+    const {email}=talk.sides[side],them=talk.sides[1-side];
+    try{await alert(talk,side)}catch(e){console.error("Message alert not queued",e.name)}
+    if(!live.here(email))return;
+    const from=await users.findOne({_id:them.email},{projection:{displayName:1}}).catch(()=>null);
+    await push(email,{type:"news",id:talk._id,state:talk.state,kind:talk.state==="waiting"?"request":talk.last.kind,from:[from?.displayName,them.product].filter(Boolean).join(" · "),
+      text:["waiting","open"].includes(talk.state)&&talk.last.kind==="text"?talk.last.body:""});
+  }
+  const posts=async(talk,email)=>(await messages.find({talk:talk._id}).sort({at:-1}).limit(300).toArray()).reverse()
+    .map(m=>({id:m._id,mine:m.email===email,kind:m.kind,body:m.body,at:m.at,...(m.email===email&&m.readAt?{readAt:m.readAt}:{})}));
+  const whole=async(talk,email)=>({...view(talk,email,await cast([talk])),messages:await posts(talk,email)});
 
   app.use(base,(req,res,next)=>req.founder?.verifiedAt?next():fail(res,"Please log in.",401));
   const list=email=>talks.find({"sides.email":email}).sort({lastAt:-1}).limit(200).toArray();
@@ -110,20 +129,31 @@ export async function installConversations(app,{db,wrap,fail,permitted,alert=()=
     return {rows:all.map(t=>view(t,req.founder._id,who)),name:me?.displayName||"",left:Math.max(0,MONTHLY-await sentThisMonth(req.founder._id))};
   }));
   app.get(base+"/unread",route(async req=>{
-    const [n]=await talks.aggregate([{$match:{"sides.email":req.founder._id,state:{$nin:["blocked","closed"]}}},{$unwind:"$sides"},
-      {$match:{"sides.email":req.founder._id,"sides.archived":{$ne:true}}},{$group:{_id:null,count:{$sum:{$ifNull:["$sides.unread",0]}}}}]).toArray();
-    return {count:n?.count||0};
+    return {count:await unreadOf(req.founder._id)};
+  }));
+  app.get(base+"/live",wrap(async(req,res)=>{
+    const unread=await unreadOf(req.founder._id);
+    if(!res.destroyed&&!live.open(req.founder._id,res,{type:"ready",unread}))fail(res,"Too many open pages.",429);
+  }));
+  /** Nothing is stored. It reaches the other founder only while you may write to them. */
+  app.post(base+"/typing",route(async req=>{
+    const {talk,me,other}=await mine(req);
+    if(talk.state==="open"&&!(talk.run?.side===me&&talk.run.count>=ROW))live.send(talk.sides[other].email,{type:"typing",id:talk._id});
   }));
   app.get(base+"/talk",route(async req=>{
-    const {talk}=await mine(req,req.query.id),me=req.founder._id,who=await cast([talk]);
-    const rows=(await messages.find({talk:talk._id}).sort({at:-1}).limit(300).toArray()).reverse();
-    return {...view(talk,me,who),messages:rows.map(m=>({id:m._id,mine:m.email===me,kind:m.kind,body:m.body,at:m.at,...(m.email===me&&m.readAt?{readAt:m.readAt}:{})}))};
+    const {talk}=await mine(req,req.query.id);
+    return whole(talk,req.founder._id);
   }));
+  /** Marks everything as read and returns the conversation. `seen` says whether anything was new. */
   app.post(base+"/read",route(async req=>{
-    const {talk,me}=await mine(req),now=new Date();
+    const {talk,me,other}=await mine(req),now=new Date(),seen=talk.sides[me].unread>0;
+    if(!seen)return whole(talk,req.founder._id);
     await messages.updateMany({talk:talk._id,email:{$ne:req.founder._id},readAt:{$exists:false},at:{$lte:talk.lastAt}},{$set:{readAt:now}});
     // A message that arrived meanwhile stays unread.
     await talks.updateOne({_id:talk._id,lastAt:talk.lastAt},{$set:{["sides."+me+".unread"]:0,...(talk.last?.email!==req.founder._id?{"last.read":true}:{})}});
+    if(talk.state!=="blocked")live.send(talk.sides[other].email,{type:"read",id:talk._id,at:now});
+    await push(req.founder._id,{type:"count"});
+    return {...await whole(await talks.findOne({_id:talk._id}),req.founder._id),seen};
   }));
 
   app.post(base+"/request",route(async req=>{
@@ -166,6 +196,7 @@ export async function installConversations(app,{db,wrap,fail,permitted,alert=()=
     if(!yes){
       const r=await talks.updateOne({_id:talk._id,state:"waiting"},{$set:{state:"declined","sides.1.unread":0}});
       if(!r.matchedCount)refuse("You already answered this request.",409);
+      await push(talk.sides[0].email,{type:"state",id:talk._id,state:"declined"});
       return;
     }
     await saveName(req);
@@ -188,21 +219,25 @@ export async function installConversations(app,{db,wrap,fail,permitted,alert=()=
     if(!await permitted("message:"+req.founder._id,120,3600000))refuse("You’re sending too quickly. Try again later.",429);
     await canWrite(req);
     const guard={state:"open",$or:[{run:null},{"run.side":{$ne:me}},{"run.count":{$lt:ROW}}]};
-    if(!await add(talk,me,{kind,body},{guard})){
+    const saved=await add(talk,me,{kind,body},{guard});
+    if(!saved){
       const now=await talks.findOne({_id:talk._id},{projection:{state:1}});
       refuse(now?.state==="open"?"You’ve sent "+ROW+" messages. You can write again when they reply.":"You can’t write in this conversation.",409);
     }
+    return whole(saved,req.founder._id);
   }));
   app.post(base+"/set",route(async req=>{
     const {talk,me}=await mine(req),{field,on}=req.body;
     if(typeof on!=="boolean"||!["star","muted","archived","unread"].includes(field))refuse("Invalid change.");
     await talks.updateOne({_id:talk._id},{$set:{["sides."+me+"."+field]:field==="unread"?(on?Math.max(1,talk.sides[me].unread||0):0):on}});
+    await push(req.founder._id,{type:"count"});
   }));
   app.post(base+"/block",route(async req=>{
     const {talk}=await mine(req),{on}=req.body,email=req.founder._id;
     if(typeof on!=="boolean")refuse("Invalid change.");
     if(on)await talks.updateOne({_id:talk._id,state:{$nin:["blocked","closed"]}},[{$set:{was:"$state",state:"blocked",blockedBy:{$literal:email}}}]);
     else await talks.updateOne({_id:talk._id,state:"blocked",blockedBy:email},[{$set:{state:"$was"}},{$unset:["was","blockedBy"]}]);
+    await push(email,{type:"count"});
   }));
   app.post(base+"/report",route(async req=>{
     const {talk,me}=await mine(req),{reason}=req.body;
