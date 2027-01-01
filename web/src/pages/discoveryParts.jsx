@@ -3,4 +3,5 @@ export {AccountDialog,Feed} from "./FounderDiscovery";
 export {default as Admin,Claim} from "./DiscoveryAdmin";
 export {default as ProductDetails} from "./ProductDetails";
 export {NameDialog} from "./NameDialog";
+import "./keyboardSpace";
 import "./discovery.css";

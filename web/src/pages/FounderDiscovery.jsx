@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from "react";
 import {useLocation,useNavigate,useSearchParams} from "react-router-dom";
-import {Logo,OverviewAndFacts,visitUrl,trackProduct} from "./ProductDetails";
+import {Logo,OverviewAndFacts,visitUrl,trackProduct,countVisit} from "./ProductDetails";
 import {useCommunity,CommunityTabs,CommunityPanel} from "./Community";
 import ProductAnalytics from "./ProductAnalytics";
 import Promote from "./Promote";
@@ -156,7 +156,7 @@ function ProductRow({row,tab,onOpen,onSave,pending}){
       <button disabled={pending} aria-label={(row.saved?"Unsave ":"Save ")+name} aria-pressed={row.saved} onClick={()=>onSave(row)}>
         <Bookmark size={18} fill={row.saved?"currentColor":"none"}/>{row.saved?"Saved":"Save"}
       </button>
-      <a href={row.go||visitUrl(row.domain)} onClick={row.go?undefined:()=>trackProduct(row.domain,"visit")} target="_blank" rel={row.go?"sponsored noopener":"noopener noreferrer"} aria-label={"Visit "+name+" website"}><ArrowUpRight size={19}/>Visit</a>
+      <a href={row.go||visitUrl(row.domain)} {...(row.go?{}:countVisit(row.domain))} target="_blank" rel={row.go?"sponsored noopener":"noopener noreferrer"} aria-label={"Visit "+name+" website"}><ArrowUpRight size={19}/>Visit</a>
     </div>
   </article>
 }

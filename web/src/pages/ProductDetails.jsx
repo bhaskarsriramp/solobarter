@@ -23,9 +23,11 @@ export function Logo({product:p,fallback=null,...rest}){
 function useProductView(domain){
   React.useEffect(()=>{if(domain)trackProduct(domain,"view")},[domain]);
 }
+/** Counts a visit for a normal click and for the middle mouse button, which opens a new tab. */
+export const countVisit=domain=>({onClick:()=>trackProduct(domain,"visit"),onAuxClick:e=>{if(e.button===1)trackProduct(domain,"visit")}});
 function Link({url,children,visit}){
   if(!/^https?:\/\//i.test(url || "")) return null;
-  return <a href={url} onClick={visit?()=>trackProduct(visit,"visit"):undefined} target="_blank" rel="noopener noreferrer">{children}<ArrowUpRight size={15}/></a>;
+  return <a href={url} {...(visit?countVisit(visit):{})} target="_blank" rel="noopener noreferrer">{children}<ArrowUpRight size={15}/></a>;
 }
 function Tags({label,values}){
   if(!values?.length)return null;

@@ -133,7 +133,8 @@
 .detail [role=alert]{color:#a42a1e}
 @media(max-width:760px){.profile-layout{display:block}.identity{align-items:flex-start;flex-direction:column;gap:10px}.detail .identity a{margin:0}.detail-actions select{width:100%}.detail-actions button{font-size:13px;padding:9px}.identity img{width:60px;height:60px}}
 .detail main{padding-top:28px}
-.detail header{position:sticky;top:0;z-index:3}
+/* Only the page header, and above everything that floats on the page, so its menu is never covered. */
+.detail>header{position:sticky;top:0;z-index:28}
 .ds nav .ds-btn,.submit-strip .ds-btn{padding:12px 18px;white-space:nowrap}
 .submit-strip,.personal-products,.feed-tabs{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .submit-strip{justify-content:space-between;background:#eceeff;border-radius:20px;padding:26px}
@@ -287,3 +288,14 @@ html:has(.listing-dialog[open]){overflow:hidden}
 .ds .public-page p{margin:2px 0 0;color:#454955;overflow-wrap:anywhere}
 .ds .public-page :is(a,button){display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border:1px solid #d7daea;border-radius:10px;background:#fff;color:#101116;font-weight:550;text-decoration:none}
 .ds .public-page :is(a,button):hover{border-color:#343aff;color:#343aff}
+
+/* On phones, small windows slide up from the bottom and use the full width. */
+@media(max-width:600px){
+ dialog.founder-dialog[open]{width:100%;max-width:none;margin:auto 0 var(--keyboard,0px);border-radius:22px 22px 0 0;max-height:calc(94dvh - var(--keyboard,0px));overflow-y:auto;overscroll-behavior:contain;box-shadow:0 -12px 50px #10122233;animation:sheet-up .26s cubic-bezier(.2,.8,.2,1)}
+ .founder-dialog:not(.ms-sheet),.ms-sheet>div{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+}
+@keyframes sheet-up{from{transform:translateY(100%)}}
+@media(prefers-reduced-motion:reduce){dialog.founder-dialog[open]{animation:none}}
+
+/* iPhones zoom the page when a field or list with text under 16px is tapped. */
+@media(max-width:760px),(pointer:coarse){.ds select,.oa select,.ppc input:not([type=checkbox]){font-size:16px!important}}
