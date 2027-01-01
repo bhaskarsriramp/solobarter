@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run once on the Discovery VM: compression, browser caching and HTTP/2 for solosaas.co.
+# Run on the Discovery VM: compression, browser caching, HTTP/2 and redirects from old pages for solosaas.co.
 # Safe to run again. If nginx rejects the result or the site stops answering, the old file comes back.
 set -euo pipefail
 conf=/etc/nginx/sites-available/solo
@@ -27,6 +27,11 @@ gzip_types text/css text/plain text/xml application/javascript application/json 
 location ^~ /assets/ { expires 1y; try_files $uri =404; }
 location ^~ /fonts/ { expires 1y; try_files $uri =404; }
 location ~* ^/[^/]+\.(?:svg|png|webp|jpg|ico|webmanifest)$ { expires 7d; try_files $uri =404; }
+# Pages of the old site that Google still shows.
+location ~ ^/vs-betalist/?$ { return 301 https://solosaas.co/betalist-alternative/; }
+location ~ ^/vs-product-hunt/?$ { return 301 https://solosaas.co/product-hunt-alternative/; }
+location ~ ^/(?:about-us|team)/?$ { return 301 https://solosaas.co/about/; }
+location ~ ^/refund-policy/?$ { return 301 https://solosaas.co/refunds/; }
 CONF
 if ! sudo grep -q solosaas-speed "$conf"; then
   sudo sed -i '0,/^  root \/var\/www\/solo;/s||  root /var/www/solo;\n  include snippets/solosaas-speed.conf;|' "$conf"
@@ -37,5 +42,5 @@ sudo nginx -t
 sudo systemctl reload nginx
 sleep 1
 curl -fsS https://solosaas.co/api/health | grep -q '"ready":true'
-sudo cp "$work/solo" "$HOME/nginx-solo-before-speed.conf"
-echo "Speed settings are on. The old file is in ~/nginx-solo-before-speed.conf"
+[[ -f $HOME/nginx-solo-before-speed.conf ]] || sudo cp "$work/solo" "$HOME/nginx-solo-before-speed.conf"
+echo "Settings are on. The old file is in ~/nginx-solo-before-speed.conf"
