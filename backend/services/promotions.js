@@ -2,7 +2,7 @@ import {randomUUID,timingSafeEqual} from "node:crypto";
 import config from "../config.js";
 import {isAdmin} from "./discoveryAdmin.js";
 import {startRefunds} from "./adRefunds.js";
-import {isOwner} from "./ownership.js";
+import {isOwner,ownersOf} from "./ownership.js";
 
 import {transaction,gateway,installCheckout,promotionDb,paymentMode} from "./adPayments.js";
 
@@ -92,6 +92,7 @@ export async function installPromotions(app,{db,digest,wrap,fail,permitted,recor
 
   // Only server-selected, relevant rows receive a signed outbound link.
   const viewer=req=>digest("ppc:"+req.founder._id);
+  const clickId=(domain,who,day)=>"click:"+digest(JSON.stringify([domain,who,day]));
   async function eligible(req,p){
     const result=new Map();
     if(!settings.enabled||!req.founder.verifiedAt||!p.needs?.length)return result;
@@ -104,8 +105,16 @@ export async function installPromotions(app,{db,digest,wrap,fail,permitted,recor
       {$lookup:{from:products.collectionName,localField:"_id",foreignField:"_id",as:"listing"}},
       {$match:{"listing.offers":{$in:p.needs}}},{$project:{wallet:0,listing:0}}
     ]).toArray();
+    if(!funded.length)return result;
+    // A founder pays for one click a day on each product. After that click, the spot goes to another advertiser until tomorrow.
+    const day=today(),clickOf=c=>clickId(c.domain,viewer(req),day);
+    const [owners,people,clicked]=await Promise.all([
+      ownersOf(db,funded.map(c=>({_id:c._id,domain:c.domain}))),
+      db.collection("founders").find({_id:{$in:funded.map(c=>c.owner)},verifiedAt:{$type:"date"}},{projection:{domains:1}}).toArray(),
+      ledger.find({_id:{$in:funded.map(clickOf)}},{projection:{_id:1}}).toArray()]);
+    const holds=new Map(people.map(u=>[u._id,u.domains])),done=new Set(clicked.map(x=>x._id));
     for(const c of funded){
-      if(!await connected(c.owner,c.domain))continue;
+      if(done.has(clickOf(c))||!holds.get(c.owner)?.includes(c.domain)||!owners.get(c.domain).has(c.owner))continue;
       const payload=Buffer.from(JSON.stringify({mode,domain:c.domain,revision:c.revision,price:c.price,
         source:p.domain,expires:Date.now()+86400000,nonce:randomUUID()})).toString("base64url");
       const signature=digest("ad-link:"+payload);
@@ -116,7 +125,7 @@ export async function installPromotions(app,{db,digest,wrap,fail,permitted,recor
 
   async function charge(req,ticket,c){
     const day=today(),email=c.owner,price=ticket.price;
-    const id="click:"+digest(JSON.stringify([c.domain,viewer(req),day]));
+    const id=clickId(c.domain,viewer(req),day);
     if(!await permitted("ppc-account:"+viewer(req)+day,10,86400000)||
        !await permitted("ppc-network:"+req.ip+c.domain+day,2,86400000))return;
     return transaction(db,async session=>{

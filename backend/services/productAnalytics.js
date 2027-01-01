@@ -106,6 +106,19 @@ export async function storeBatch(activity,events){
   }
 }
 
+const visitorId=(digest,listing,actor)=>digest("analytics:"+listing+":"+actor);
+/** How often each listing was on screen in the last 30 days: to this founder, and to everyone. */
+export async function timesShown(activity,digest,ids,email,now=Date.now()){
+  if(!ids.length)return new Map();
+  const me=ids.map(id=>visitorId(digest,id,"account:"+email));
+  const shown={$cond:[{$gt:["$impression",0]},{$ifNull:["$impressionCount",1]},0]};
+  const rows=await activity.aggregate([
+    {$match:{listing:{$in:ids},bucket:{$gte:now-30*day}}},
+    {$group:{_id:"$listing",total:{$sum:shown},mine:{$sum:{$cond:[{$in:["$actor",me]},shown,0]}}}}
+  ]).toArray();
+  return new Map(rows.map(r=>[String(r._id),r]));
+}
+
 export async function installAnalytics(app,{db,wrap,fail,digest,permitted,noteInterest}){
   const listings=db.collection("listings"),users=db.collection("founders");
   const activity=db.collection("productActivity"),access=db.collection("productAnalyticsAccess");
@@ -121,7 +134,7 @@ export async function installAnalytics(app,{db,wrap,fail,digest,permitted,noteIn
   const listing=domain=>listings.findOne({domain,scannedAt:{$exists:true}},{projection:{_id:1}});
   async function record(req,id,action){
     const actor=req.founder?"account:"+req.founder._id:"browser:"+req.owner;
-    const visitor=digest("analytics:"+id+":"+actor);
+    const visitor=visitorId(digest,id,actor);
     const at=Date.now(),bucket=Math.floor(at/hour)*hour;
     // Separate counter documents from legacy timestamps in the rollout hour.
     const event={key:visitor+":"+bucket+":v2",listing:id,actor:visitor,bucket,at,action,...locationFor(req.ip)};

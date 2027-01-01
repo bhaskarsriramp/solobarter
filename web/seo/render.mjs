@@ -10,27 +10,31 @@ const plain=s=>s.replace(/<[^>]+>/g,"");
 const json=data=>`<script type="application/ld+json">${JSON.stringify(data).replace(/</g,"\\u003c")}</script>`;
 const slug=s=>plain(s).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
 const day=iso=>new Date(iso+"T00:00:00Z").toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric",timeZone:"UTC"});
-const organization={"@type":"Organization","@id":SITE+"/#org",name:"SoloSaaS",legalName:ORG,url:SITE+"/",logo:SITE+"/logo-512.png",email:EMAIL};
+export const SITE_ORG={"@type":"Organization","@id":SITE+"/#org",name:"SoloSaaS",legalName:ORG,url:SITE+"/",logo:SITE+"/logo-512.png",email:EMAIL};
+const organization=SITE_ORG;
 
-export function meta({title,description,path}){
+export function meta({title,description,path,image,imageAlt=CARD_ALT}){
+  // A product's own picture can have any size, so only our card states one.
+  const size=image?"":`<meta property="og:image:type" content="image/png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">`;
+  const picture=image||CARD,alt=attr(image?imageAlt:CARD_ALT);
   const url=SITE+path;
   return `<meta name="description" content="${attr(description)}">
 <meta property="og:type" content="website"><meta property="og:site_name" content="SoloSaaS"><meta property="og:url" content="${url}">
 <meta property="og:title" content="${attr(title)}"><meta property="og:description" content="${attr(description)}">
-<meta property="og:image" content="${CARD}"><meta property="og:image:type" content="image/png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${attr(CARD_ALT)}">
-<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${attr(title)}"><meta name="twitter:description" content="${attr(description)}"><meta name="twitter:image" content="${CARD}"><meta name="twitter:image:alt" content="${attr(CARD_ALT)}">`;
+<meta property="og:image" content="${picture}">${size}<meta property="og:image:alt" content="${alt}">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${attr(title)}"><meta name="twitter:description" content="${attr(description)}"><meta name="twitter:image" content="${picture}"><meta name="twitter:image:alt" content="${alt}">`;
 }
 export const homeHead=()=>meta({title:TITLE,description:DESCRIPTION,path:"/"})+json({"@context":"https://schema.org","@graph":[organization,
   {"@type":"WebSite","@id":SITE+"/#site",name:"SoloSaaS",url:SITE+"/",description:DESCRIPTION,publisher:{"@id":SITE+"/#org"}}]});
 const links=(items,here)=>items.map(([to,label])=>`<a href="${to}"${to===here?' aria-current="page"':""}>${label}</a>`).join("");
-function shell(page,body,data){
+export function shell(page,body,data){
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${attr(page.title)}</title><link rel="canonical" href="${SITE+page.path}">
+<title>${attr(page.title)}</title><link rel="canonical" href="${SITE+page.path}">${page.robots?`<meta name="robots" content="${page.robots}">`:""}
 ${meta(page)}
 <meta name="theme-color" content="#ffffff"><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
-<style>${css}</style>${json({"@context":"https://schema.org","@graph":data})}</head>
+<style>${css}${page.css||""}</style>${json({"@context":"https://schema.org","@graph":data})}</head>
 <body><a class="skip" href="#main">Skip to content</a>
 <header><div class="w"><a class="logo" href="/"><img src="/logo.svg" alt="" width="36" height="36">SoloSaaS</a><a class="btn small" href="/">Scan my product</a></div></header>
 <main id="main">${body}</main>

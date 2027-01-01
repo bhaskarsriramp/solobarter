@@ -28,7 +28,7 @@ export const LEGAL_PAGES=[
  ["Why we use it",list(["To run your account and keep it secure.","To match products by what they offer and need.","To show makers how often their product was seen, opened, saved and visited.","To understand which kinds of products interest you, so we can improve SoloSaaS and suggest better matches.","To take payments, charge valid clicks and send refunds.","To send emails you need, such as verification codes, and notices about comments and reviews on your product. You can turn those notices off from any of them."])
   +note("We don’t sell or rent your data, show third-party ads, or use advertising pixels. We will only send you a product newsletter if you ask for one.")],
  ["Who can see what",facts([
-  ["Other people","Your product’s listing, which comes from your public website."],
+  ["Other people","Your product’s listing, which comes from your public website. It has its own public page, and search engines can show that page once you confirm the product is yours. The page never shows the needs we suggest for you."],
   ["Logged-in founders","Your reviews and comments, with your public name and product. Never your email address."],
   ["Makers","Totals for their own product, by country. A city is shown only when at least three people viewed from it. They don’t see who you are."],
   ["Websites you visit","When you open a product’s website from here, its address carries a tag that says the visit came from SoloSaaS."],
@@ -59,7 +59,7 @@ export const LEGAL_PAGES=[
  ["Listings",`<p>Listing is free. Your listing is built from public information, and it may be incomplete or out of date. Tell us at ${mail} and we will correct or remove it. We may decline, edit or remove a listing that is misleading, unsafe, unlawful or not a real product.</p><p>You keep all rights in your product, name, logo and content. You allow us to show them on SoloSaaS and when we promote SoloSaaS listings.</p>`],
  ["Reviews and comments",list(["Post only what is honest and based on your own experience.","You can’t review your own product, or pay for or trade reviews.","Be respectful. Don’t post spam, private information or anything unlawful.","We may hide or remove posts that break these rules. A bad review of your product is not a reason to remove it."])],
  ["Paid promotion",facts([
-  ["How it works","You add money to a prepaid wallet and start a campaign. Your product can then appear at the top of “Tools for you” for founders whose needs it matches, marked “Sponsored”."],
+  ["How it works","You add money to a prepaid wallet and start a campaign. Your product can then take turns with other promoted products in the top spots of “Tools for you”, up to 3 in every 15, for founders whose needs it matches. Promoted products don’t carry a separate tag in the list. We don’t promise a number of views or clicks."],
   ["What you pay for","Only valid clicks on Visit website. The price per click, in US dollars, is shown before you start. Views and saves are free."],
   ["Repeat clicks","You pay at most once a day (UTC) for the same account clicking on your product. We also filter clicks that look automated."],
   ["Your control","You can pause at any time. A campaign stops when the wallet runs out. Nothing renews and we never charge you automatically."],
@@ -126,7 +126,7 @@ export const LEGAL_PAGES=[
  sections:[
  ["Why we built it","<p>Most launch advice ends with a list of directories and a higher Domain Rating. That score can go up while signups stay flat. A backlink tells search engines something about your site. It doesn’t put your product in front of a person who has the problem you solve.</p><p>So we start with a different question: <b>does the person seeing this product have a reason to need it?</b></p>"],
  ["How it works",list(["<b>You paste your URL.</b> We read your public website.","<b>We suggest what your product offers and needs.</b> For example, you may offer email marketing and need payments.","<b>We compare it with other products.</b> “Tools for you” shows what may help you. “Who needs you” shows founders who may need yours."])],
- ["What we don’t do",list(["We don’t sell backlinks or Domain Rating.","We don’t promise users, traffic or sales.","We don’t hide paid placement. A promoted product is marked “Sponsored”."])],
+ ["What we don’t do",list(["We don’t sell backlinks or Domain Rating.","We don’t promise users, traffic or sales.","We don’t show a promoted product to founders it doesn’t match. Makers can pay for up to 3 of every 15 spots in “Tools for you”."])],
  ["Who runs it",`<p>SoloSaaS is run by ${ORG} in Hyderabad, India. The same company makes <a href="https://heyclipo.com">HeyClipo</a>, an AI video editor. Say hello at ${mail}.</p>`]
  ]}
 ];

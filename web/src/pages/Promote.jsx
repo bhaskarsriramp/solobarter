@@ -33,11 +33,11 @@ function PromoteGuide({product,data,onDismiss}){
     </div>
     <div className="guide-body" ref={body} tabIndex={-1}>
       <h2 id="guide-title">Reach founders who need what you offer</h2>
-      <p>Promote puts <strong>{product.name}</strong> ahead of free listings in <strong>Tools for you</strong> when your product matches a founder’s needs.</p>
+      <p>Promote puts <strong>{product.name}</strong> in the top spots of <strong>Tools for you</strong> when your product matches a founder’s needs.</p>
       <div className="guide-layout">
         <div className="guide-steps">
           <div><Layers/><section><strong>Get matched by relevance</strong>
-            <p>SoloSaaS compares what you offer with each product’s needs. Matching paid listings appear on the top of the list.</p></section></div>
+            <p>SoloSaaS compares what you offer with each product’s needs. Matching paid listings take turns in the top 3 spots of every 15 products.</p></section></div>
           <div><MousePointerClick/><section><strong>Pay only for Visit clicks</strong>
             <p>Each valid & unique sponsored Visit click costs {usd(data.price)}. Impressions, profile views and saves are free. Repeat clicks from the same account on your product cost nothing extra that UTC day.</p></section></div>
           <div><Wallet/><section><strong>Stay in control of spending</strong>

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run on the Discovery VM: compression, browser caching, HTTP/2 and redirects from old pages for solosaas.co.
+# Run on the Discovery VM: compression, browser caching, HTTP/2, product pages and redirects from old pages for solosaas.co.
 # Safe to run again. If nginx rejects the result or the site stops answering, the old file comes back.
 set -euo pipefail
 conf=/etc/nginx/sites-available/solo
@@ -27,6 +27,15 @@ gzip_types text/css text/plain text/xml application/javascript application/json 
 location ^~ /assets/ { expires 1y; try_files $uri =404; }
 location ^~ /fonts/ { expires 1y; try_files $uri =404; }
 location ~* ^/[^/]+\.(?:svg|png|webp|jpg|ico|webmanifest)$ { expires 7d; try_files $uri =404; }
+# Public product pages and their sitemap come from the backend.
+location ~ ^/(?:products/|sitemap-products\.xml$) {
+  limit_req zone=discovery burst=20 nodelay;
+  limit_req_status 429;
+  proxy_set_header X-Forwarded-For $remote_addr;
+  proxy_set_header Host $host;
+  proxy_read_timeout 20s;
+  proxy_pass http://127.0.0.1:5017;
+}
 # Pages of the old site that Google still shows.
 location ~ ^/vs-betalist/?$ { return 301 https://solosaas.co/betalist-alternative/; }
 location ~ ^/vs-product-hunt/?$ { return 301 https://solosaas.co/product-hunt-alternative/; }

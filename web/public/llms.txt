@@ -22,7 +22,7 @@ Each account can have one product. Logged-in founders can save products, write r
 
 ## How products are ordered
 
-Free matches are ordered mainly by how many needs they match. A maker can promote a listing when paid promotion is open. A promoted product is shown only to founders whose needs it matches, appears above free matches, and is marked "Sponsored".
+Free matches are ordered by how many needs they match, with turns for new and less-seen products. A maker can promote a listing when paid promotion is open. A promoted product is shown only to founders whose needs it matches, and takes turns in up to 3 of every 15 spots.
 
 ## What SoloSaaS does not do
 

@@ -1,5 +1,5 @@
 import React from "react";
-import { ArrowUpRight, Bookmark, Check, CheckCircle2, Globe2, Layers, Link2, Wallet, Users } from "lucide-react";
+import { ArrowUpRight, Bookmark, Check, CheckCircle2, Globe2, Layers, Link2, Users } from "lucide-react";
 
 export function visitUrl(domain){
   const url=new URL("https://"+domain);
@@ -40,7 +40,7 @@ export function OverviewAndFacts({product:p,saved,onSave,pending,error,go,tabs,p
   return <>
     <section className="identity">
       <Logo product={p}/>
-      <div><h1>{p.name||p.domain}{go&&<small className="ad-label">Sponsored</small>}</h1><p>{p.tagline||p.category}</p></div>
+      <div><h1>{p.name||p.domain}</h1><p>{p.tagline||p.category}</p></div>
       <div className="profile-actions">
         <button disabled={pending} aria-pressed={saved} onClick={onSave}><Bookmark size={17} fill={saved?"currentColor":"none"}/>{saved?"Saved":"Save"}</button>
         {go?<a href={go} target="_blank" rel="sponsored noopener">Visit website <ArrowUpRight size={15}/></a>:<Link url={visitUrl(p.domain)} visit={p.domain}>Visit website</Link>}
@@ -73,7 +73,6 @@ export function OverviewAndFacts({product:p,saved,onSave,pending,error,go,tabs,p
 export default function ProductDetails({product:p}){
   useProductView(p.scannedAt&&p.domain);
   const socials=Object.entries(p.socials || {}).filter(([,v])=>v);
-  const pricing=p.sourcePages?.find(s=>s.kind==="pricing");
   return <>
     <section className="identity">
       <Logo product={p}/>
@@ -88,19 +87,6 @@ export default function ProductDetails({product:p}){
           {p.features?.length>0 && <><h4>Key features</h4>{p.features.map(f=><div className="feature" key={f}><Check size={17}/>{f}</div>)}</>}
           {!!p.howItWorks?.length && <><h4>How it works</h4>{p.howItWorks.map((s,i)=><p key={i}><strong>{i+1}. {s.title} </strong>{s.description}</p>)}</>}
           {p.screenshots?.map(src=><img key={src} loading="lazy" alt={p.name+" product preview"} src={src} referrerPolicy="no-referrer" onError={e=>e.target.hidden=true}/>)}
-        </section>
-        <section id="pricing"><h3><Wallet/>Pricing</h3>
-          <div className="terms">
-            {p.pricingModel && p.pricingModel!=="null" && <b>{p.pricingModel}</b>}
-            {p.hasFreePlan===true && <b>Free plan</b>}
-            {!!p.freeTrialDays && <b>{p.freeTrialDays}-day trial</b>}
-          </div>
-          {p.pricingNote && <p>{p.pricingNote}</p>}
-          {p.plans?.length?p.plans.map((plan,i)=><div className="plan" key={i}>
-            <div><strong>{plan.name}</strong><strong>{plan.price} {plan.period && plan.period!=="null" && <small>· {plan.period}</small>}</strong></div>
-            {plan.features.map(f=><p key={f}>{f}</p>)}
-          </div>):<p>{p.pricingRead===false?"Pricing analysis was unavailable. Try rescanning.":"No plan prices were found on the pages scanned."}</p>}
-          {pricing && <Link url={pricing.url}>See original pricing</Link>}
         </section>
       </div>
       <aside>

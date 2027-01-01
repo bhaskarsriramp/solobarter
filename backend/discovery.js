@@ -11,6 +11,7 @@ import {isAdmin} from "./services/discoveryAdmin.js";
 import { isAllowedUrl } from "./services/netGuard.js";
 import {connectCache,cachedProfile,forgetProfile} from "./services/cache.js";
 import {installPreferences} from "./services/communityNotify.js";
+import {installPublicPages} from "./services/publicPages.js";
 import {installLogos} from "./services/logos.js";
 
 const app = express();
@@ -33,6 +34,7 @@ let active = 0;
 app.get("/api/health",(_,res)=>res.status(db.readyState===1?200:503).json({ready:db.readyState===1}));
 connectCache(config.redisUrl);
 installLogos(app,{listings:access,wrap});
+installPublicPages(app,{db,wrap});
 installPreferences(app,{users:()=>db.collection("founders"),wrap});
 app.use("/api/discovery",(req,res,next)=>{
   res.set("Cache-Control","no-store");
@@ -59,7 +61,9 @@ app.get("/api/discovery/profile",wrap(async(req,res)=>{
   if(domain.length>253)return fail(res,"Product not found.",404);
   const row=await cachedProfile(domain,()=>access().findOne({domain,scannedAt:{$exists:true}},{projection:fullProfile}));
   if(!row)return fail(res,"Product not found.",404);
-  res.json(req.founder?{...row,saved:!!req.founder.bookmarks?.includes(domain)}:row);
+  // Needs and detected tools can show a product's gaps, so only founders who are logged in see them.
+  const {needs,stack,...open}=row;
+  res.json(req.founder?{...row,saved:!!req.founder.bookmarks?.includes(domain)}:open);
 }));
 async function withinBudget(ip){
   const hour=Math.floor(Date.now()/3600000);

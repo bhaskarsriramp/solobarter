@@ -143,7 +143,7 @@ function ProductRow({row,tab,onOpen,onSave,pending}){
     <button type="button" aria-haspopup="dialog" className="row-profile" onClick={()=>onOpen(row)}>
       <Logo product={row} loading="lazy" fallback={<span className="row-letter" aria-hidden="true">{name[0].toUpperCase()}</span>}/>
       <span>
-        <strong>{name}</strong>{row.go&&<small className="ad-label">Sponsored</small>}
+        <strong>{name}</strong>
         <span className="row-pitch">{row.tagline||row.description}</span>
         <span className="row-tags"><Tag size={14} aria-hidden="true"/>
           {!!reasons.length&&<span className="row-match">{tab==="useful"?"Matches":"Needs"} {reasons.join(", ")}</span>}
@@ -160,6 +160,19 @@ function ProductRow({row,tab,onOpen,onSave,pending}){
   </article>
 }
 
+/** The founder's own public page, ready to share. */
+function PublicPage({product}){
+  const [copied,setCopied]=useState(false);
+  const path="/products/"+product.domain;
+  async function copy(){
+    try{await navigator.clipboard.writeText("https://solosaas.co"+path);setCopied(true);setTimeout(()=>setCopied(false),2000)}catch{}
+  }
+  return <section className="public-page">
+    <div><strong>Your public page</strong><p>solosaas.co{path}</p></div>
+    <button onClick={copy} aria-live="polite">{copied?"Copied":"Copy link"}</button>
+    <a href={path} target="_blank" rel="noopener">Open page</a>
+  </section>;
+}
 export function Feed({account,product,request,navigate,tab,prove}){
   const [data,setData]=useState(null);
   const [offset,setOffset]=useState(0);
@@ -185,7 +198,13 @@ export function Feed({account,product,request,navigate,tab,prove}){
     if(tab==="analytics"||tab==="promote"){setBusy(false);return}
     let current=true;
     setBusy(true);setError("");
-    if(product) request("GET",undefined,"/api/discovery/feed?"+new URLSearchParams({domain:product.domain,tab,offset}))
+    // The first answer for "Tools for you" fixes the order, so nothing moves while scrolling. A new visit brings a new order.
+    const order=tab==="useful"&&offset?data.order:null;
+    if(product) request("GET",undefined,"/api/discovery/feed?"+new URLSearchParams({domain:product.domain,tab,...(order?{rows:order.slice(offset,offset+15)}:{offset})}))
+      .then(r=>{
+        const list=order||r.order;
+        return list?{...r,order:list,nextOffset:offset+15<list.length?offset+15:null}:r;
+      })
       .then(r=>{if(current)setData(prev=>offset?{...r,rows:[...new Map([...prev.rows,...r.rows].map(row=>[row.domain,row])).values()]}:r)})
       .catch(e=>{if(current)setError(e.message)})
       .finally(()=>{if(current)setBusy(false)});
@@ -221,6 +240,7 @@ export function Feed({account,product,request,navigate,tab,prove}){
       <span>Exploring for <a href={"?product="+encodeURIComponent(product.domain)}>{product.name}</a></span>
     </div>}
     {account.domains.length>1&&<div className="personal-products">{account.domains.map(d=><button key={d} aria-pressed={d===product.domain} onClick={()=>navigate({discover:d,tab})}>{d}</button>)}</div>}
+    {tab==="analytics"&&<PublicPage product={product}/>}
     {tab==="analytics"&&<ProductAnalytics request={request} product={product}/>}
     {tab==="promote"&&<Promote request={request} product={product}/>}
     {saveError&&<p role="alert">{saveError}</p>}

@@ -86,7 +86,10 @@ test("OTP, account persistence and directional recommendations",{skip:!process.e
   assert.deepEqual(feed.rows.map(r=>r.domain),["three.test","two.test","four.test"]);
   assert.deepEqual(feed.counts,{useful:2,demand:1});
   assert.deepEqual((await call("feed?domain=one.test&tab=demand",200)).rows.map(r=>r.score),[1,0,0]);
-  assert.deepEqual((await call("feed?domain=one.test&offset=2",200)).rows.map(r=>r.domain),["four.test"]);
+  assert.deepEqual((await call("feed?domain=one.test&rows=two.test,four.test",200)).rows.map(r=>r.domain),["two.test","four.test"]);
+  assert.deepEqual(feed.order,["three.test","two.test","four.test"]);
+  await call("feed?domain=one.test&rows="+Array(16).fill("two.test"),400);
+  assert.equal((await call("feed?domain=one.test&tab=demand&offset=2",200)).rows.length,1);
   await call("bookmark",404,{domain:"one.test",saved:true});
   await call("bookmark",404,{domain:"missing.test",saved:true});
   await call("bookmark",400,{domain:"two.test",saved:"false"});

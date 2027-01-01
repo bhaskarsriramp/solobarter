@@ -1,5 +1,6 @@
 import {installAdmin,isAdmin} from "./discoveryAdmin.js";
-import {installAnalytics} from "./productAnalytics.js";
+import {BLOCK,NEW_DAYS,arrange} from "./feedSlots.js";
+import {installAnalytics,timesShown} from "./productAnalytics.js";
 import {installCommunity} from "./community.js";
 import {installNotifications} from "./communityNotify.js";
 import {installInsights} from "./founderInsights.js";
@@ -148,33 +149,58 @@ export async function installFounders(app,{db,digest,wrap,fail,mail=smtp,scan}){
     const offset=Number(req.query.offset??0);
     if(!Number.isSafeInteger(offset)||offset<0)return fail(res,"Invalid feed offset.",400);
     const user=await users.findOne({_id:req.founder._id},{projection:{bookmarks:1}});
-    const sponsors=(req.query.tab??"useful")==="useful"
-      ?await eligible(req,p).catch(e=>{console.error("Promotion lookup failed",e.name);return new Map()})
-      :new Map();
-    res.json(await discoveryFeed(listings,p,req.founder.domains,req.query.tab,offset,user?.bookmarks,sponsors));
+    const {domains}=req.founder,tab=req.query.tab??"useful";
+    if(tab!=="useful")return res.json(await discoveryFeed(listings,p,domains,tab,offset,user?.bookmarks));
+    const wanted=req.query.rows===undefined?undefined:String(req.query.rows).split(",");
+    if(wanted&&(wanted.length>BLOCK||wanted.some(d=>!d||d.length>253)))return fail(res,"Invalid feed rows.",400);
+    const sponsors=await eligible(req,p).catch(e=>{console.error("Promotion lookup failed",e.name);return new Map()});
+    const shown=ids=>timesShown(db.collection("productActivity"),digest,ids,req.founder._id).catch(e=>{console.error("Turn lookup failed",e.name);return new Map()});
+    res.json(await toolsFeed(listings,p,{domains,bookmarks:user?.bookmarks,sponsors,shown,wanted}));
   }));
 }
 
-export async function discoveryFeed(listings,p,domains,tab="useful",offset=0,bookmarks=[],sponsors=new Map()){
-  const demand=tab==="demand",size=24;
+const shared=(list,wanted)=>({$setIntersection:[{$ifNull:["$"+list,[]]},{$literal:wanted||[]}]});
+const row=p=>({_id:0,domain:1,name:1,logoUrl:1,description:1,category:1,updatedAt:1,tagline:1,
+  tags:{$slice:[{$ifNull:["$offers",[]]},3]},useful:shared("offers",p.needs),demand:shared("needs",p.offers)});
+const longest=300;
+
+/** "Tools for you". The first call decides the order and returns it. Later calls send back the next `wanted` domains,
+ *  so the list stays still while someone scrolls. `shown` tells how often each listing was on screen. */
+export async function toolsFeed(listings,p,{domains,bookmarks=[],sponsors=new Map(),shown=async()=>new Map(),wanted}){
+  const visible={$nin:domains};
+  let order,counts,total;
+  if(!wanted){
+    const all=await listings.aggregate([{$match:{domain:visible,scannedAt:{$exists:true}}},
+      {$project:{domain:1,createdAt:1,seededAt:1,submittedAt:1,useful:{$size:shared("offers",p.needs)},demand:{$size:shared("needs",p.offers)}}}]).toArray();
+    const seen=await shown(all.map(l=>l._id)),recent=Date.now()-NEW_DAYS*86400000;
+    const items=all.map(l=>({domain:l.domain,score:l.useful,reverse:l.demand,fresh:[l.createdAt,l.seededAt,l.submittedAt].some(d=>+d>recent),
+      mine:seen.get(String(l._id))?.mine||0,total:seen.get(String(l._id))?.total||0}));
+    order=arrange(items,new Set(sponsors.keys())).slice(0,longest);
+    counts={useful:all.filter(l=>l.useful).length,demand:all.filter(l=>l.demand).length};total=all.length;
+    wanted=order.slice(0,BLOCK);
+  }
+  const found=await listings.aggregate([{$match:{domain:{...visible,$in:wanted},scannedAt:{$exists:true}}},{$project:row(p)}]).toArray();
+  const byDomain=new Map(found.map(r=>[r.domain,r])),saved=new Set(bookmarks);
+  const rows=[...new Set(wanted)].map(d=>byDomain.get(d)).filter(Boolean).map(r=>{
+    const go=r.useful.length?sponsors.get(r.domain):undefined;
+    return {...r,score:r.useful.length,sponsored:!!go,go,saved:saved.has(r.domain)};
+  });
+  return order?{rows,order,counts,total}:{rows};
+}
+
+/** "Who needs you" and "Saved": best matches first, newest first when equal. */
+export async function discoveryFeed(listings,p,domains,tab,offset=0,bookmarks=[]){
+  const size=24,[first,second]=tab==="demand"?["$demand","$useful"]:["$useful","$demand"];
   const count=field=>({$sum:{$cond:[{$gt:[{$size:field},0]},1,0]}});
   const [page]=await listings.aggregate([
     {$match:{domain:{$nin:domains,...(tab==="saved"?{$in:bookmarks}:{})},scannedAt:{$exists:true}}},
-    {$project:{_id:0,domain:1,name:1,logoUrl:1,description:1,category:1,updatedAt:1,tagline:1,
-      tags:{$slice:[{$ifNull:["$offers",[]]},3]},
-      useful:{$setIntersection:[{$ifNull:["$offers",[]]},{$literal:p.needs||[]}]},
-      demand:{$setIntersection:[{$ifNull:["$needs",[]]},{$literal:p.offers||[]}]}}},
+    {$project:row(p)},
     {$facet:{
       counts:[{$group:{_id:null,useful:count("$useful"),demand:count("$demand"),total:{$sum:1}}}],
-      rows:[
-        {$addFields:{score:{$size:demand?"$demand":"$useful"},reverse:{$size:demand?"$useful":"$demand"}}},
-        {$addFields:{sponsored:{$and:[{$gt:["$score",0]},{$in:["$domain",{$literal:tab==="useful"?[...sponsors.keys()]:[]}]}]}}},
-        {$sort:{sponsored:-1,score:-1,reverse:-1,updatedAt:-1,domain:1}},{$skip:offset},{$limit:size}
-      ]
+      rows:[{$addFields:{score:{$size:first},reverse:{$size:second}}},{$sort:{score:-1,reverse:-1,updatedAt:-1,domain:1}},{$skip:offset},{$limit:size}]
     }}
   ]).toArray();
-  const {useful=0,demand:buyers=0,total=0}=page.counts[0]||{};
-  const next=offset+page.rows.length;
-  const saved=new Set(bookmarks);
-  return {rows:page.rows.map(r=>({...r,saved:saved.has(r.domain),go:r.sponsored?sponsors.get(r.domain):undefined})),counts:{useful,demand:buyers},total,nextOffset:next<total?next:null};
+  const {useful=0,demand=0,total=0}=page.counts[0]||{};
+  const next=offset+page.rows.length,saved=new Set(bookmarks);
+  return {rows:page.rows.map(r=>({...r,saved:saved.has(r.domain)})),counts:{useful,demand},total,nextOffset:next<total?next:null};
 }

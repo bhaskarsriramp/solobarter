@@ -16,7 +16,7 @@ test("Checkout requires matching credentials and isolates live funds",()=>{
   assert.equal(promotionDb(db,{}).collection("adAccounts"),"adAccounts");
   assert.equal(promotionDb(db,{live:true}).collection("listings"),"listings");
 });
-import {discoveryFeed} from "./services/founders.js";
+import {discoveryFeed,toolsFeed} from "./services/founders.js";
 
 test("Prepaid ranking, checkout, deduplication and one charge per account",{skip:!process.env.TEST_MONGO_URI},async t=>{
   const conn=await mongoose.createConnection(process.env.TEST_MONGO_URI,{dbName:"ppc_test_"+randomUUID().replaceAll("-","")}).asPromise();
@@ -47,7 +47,8 @@ test("Prepaid ranking, checkout, deduplication and one charge per account",{skip
   t.after(()=>server.close());
   const root="http://127.0.0.1:"+server.address().port;
   const post=(path,body,headers={})=>fetch(root+"/api/discovery/ads/"+path,{method:"POST",headers:{"content-type":"application/json",actor:owner,seller:"yes",...headers},body:JSON.stringify(body)});
-  const feed=async(actor="viewer",tab="useful")=>discoveryFeed(listings,p,[p.domain],tab,0,[],await eligible({founder:{_id:actor,domains:[p.domain],verifiedAt:new Date()}},p));
+  const feed=async(actor="viewer",tab="useful")=>tab==="useful"?
+    toolsFeed(listings,p,{domains:[p.domain],sponsors:await eligible({founder:{_id:actor,domains:[p.domain],verifiedAt:new Date()}},p)}):discoveryFeed(listings,p,[p.domain],tab);
   assert.equal((await feed()).rows[0].domain,"free.test");
   const campaign={domain,price:25,active:true};
   const dashboard=headers=>fetch(root+"/api/discovery/ads?domain="+domain,{headers});
@@ -103,7 +104,10 @@ test("Prepaid ranking, checkout, deduplication and one charge per account",{skip
   const links=await Promise.all(Array.from({length:20},(_,i)=>feed("user"+i)));
   await Promise.all(links.map((f,i)=>click(f.rows[0].go,"user"+i)));
   await until(async()=>await balance()===475&&visits===22);
-  assert.equal((await feed()).rows[0].domain,domain);
+  // After a paid click the product gives up its paid spot for this founder, and keeps it for others.
+  assert.equal((await feed()).rows.some(r=>r.go),false);
+  assert.ok((await feed()).rows.some(r=>r.domain===domain));
+  assert.equal((await feed("newcomer")).rows[0].domain,domain);
   assert.equal(await ledger.countDocuments({type:"click"}),21);
   assert.equal(await balance(),475);
   assert.equal((await post("campaign",{...campaign,active:false})).status,200);
