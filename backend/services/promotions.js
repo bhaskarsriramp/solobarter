@@ -2,6 +2,7 @@ import {randomUUID,timingSafeEqual} from "node:crypto";
 import config from "../config.js";
 import {isAdmin} from "./discoveryAdmin.js";
 import {startRefunds} from "./adRefunds.js";
+import {isOwner} from "./ownership.js";
 
 import {transaction,gateway,installCheckout,promotionDb,paymentMode} from "./adPayments.js";
 
@@ -21,14 +22,14 @@ export async function installPromotions(app,{db,digest,wrap,fail,permitted,recor
   await ledger.createIndex({domain:1,at:-1});
   const policy=async()=>await rules.findOne({_id:"main"})||defaults;
   const spent=c=>c?.day===today()?c.spent:0;
-  const connected=(owner,domain,session)=>db.collection("founders").findOne(
-    {_id:owner,domains:domain,verifiedAt:{$type:"date"}},{projection:{_id:1},session});
+  const connected=async(owner,domain,session)=>await db.collection("founders").findOne(
+    {_id:owner,domains:domain,verifiedAt:{$type:"date"}},{projection:{_id:1},session})&&isOwner(db,owner,domain,session);
   async function owned(req,domain){
     if(!safeDomain(domain)||!req.founder?.verifiedAt||!req.founder.domains.includes(domain))return null;
     return products.findOne({domain,scannedAt:{$exists:true}},{projection:{_id:1}});
   }
   if(client)startRefunds(db,client);
-  installCheckout(app,{db,wrap,fail,permitted,settings,client,owned});
+  installCheckout(app,{db,wrap,fail,permitted,settings,client,owned,confirmed:(req,domain)=>isOwner(db,req.founder._id,domain)});
   app.get(base+"/ads",wrap(async(req,res)=>{
     const domain=req.query.domain,p=await owned(req,domain);
     if(!p)return fail(res,"Sign in with an account connected to this product.",403);
@@ -55,6 +56,7 @@ export async function installPromotions(app,{db,digest,wrap,fail,permitted,recor
       await campaigns.updateOne({_id:p._id,owner},{$set:{active:false}});
       return res.json({ok:true});
     }
+    if(!await isOwner(db,owner,domain))return fail(res,"Confirm you own this product first.",403);
     const r=await policy();
     if(active!==true||price!==r.price)return fail(res,"The click price changed. Reload and try again.");
     if(!settings.enabled||r.paused)return fail(res,"Promotions are currently paused.",409);

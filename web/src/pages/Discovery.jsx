@@ -9,7 +9,7 @@ function part(name){
   const Part=React.lazy(()=>import("./discoveryParts").then(m=>({default:m[name]})));
   return props=><React.Suspense fallback={null}><Part {...props}/></React.Suspense>;
 }
-const [AccountDialog,Feed,Admin,Claim,ProductDetails]=["AccountDialog","Feed","Admin","Claim","ProductDetails"].map(part);
+const [AccountDialog,OwnershipDialog,Feed,Admin,Claim,ProductDetails]=["AccountDialog","OwnershipDialog","Feed","Admin","Claim","ProductDetails"].map(part);
 /** Only a hint for the next visit's first screen. The server decides who is logged in. */
 function remember(account){
   try{account?localStorage.setItem("solo.in","1"):localStorage.removeItem("solo.in")}catch{}
@@ -23,7 +23,7 @@ const api = "/api/discovery";
 async function request(method,body,path=api){
   const response=await fetch(path,{method,headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(175000)});
   const data=await response.json().catch(()=>({error:"Service unavailable. Please try again."}));
-  if(!response.ok) throw new Error(data.error);
+  if(!response.ok) throw Object.assign(new Error(data.error),{prove:data.prove});
   return data;
 }
 function AccountMenu({account,target,tab,logout}){
@@ -109,7 +109,7 @@ export default function Discovery(){
     try{
       if(!user.domains.includes(domain))setAccount(await request("POST",{domain},api+"/submit"));
       navigate({discover:domain});
-    }catch(e){warn(e.message)}
+    }catch(e){if(e.prove){setAccount(user);show("own")}else warn(e.message)}
     finally{setSubmitting(false)}
   }
   async function signedIn(user){
@@ -135,7 +135,9 @@ export default function Discovery(){
     try{await request("POST",{},api+"/auth/logout");remember(null);if(claim)window.location.reload();else window.location.assign("/")}
     catch(e){warn(e.message)}
   }
-  const dialog=modal&&<AccountDialog initial={modal} enabled={enabled} close={()=>show("")} request={request} done={signedIn}/>;
+  const proving=domain||target;
+  const dialog=modal==="own"?<OwnershipDialog domain={proving} close={()=>show("")} request={request} done={user=>{setAccount(user);show("");if(domain)navigate({discover:domain})}}/>:
+    modal&&<AccountDialog initial={modal} enabled={enabled} product={!admin&&!claim&&domain} close={()=>show("")} request={request} done={signedIn}/>;
   const session=!account&&<button disabled={loading} onClick={()=>show("login")}>Log in</button>;
   const product = domain ? items.find(p=>p.domain===domain) : null;
   function save(p){
@@ -195,7 +197,7 @@ export default function Discovery(){
         <p>Enter your product website to find relevant tools and potential customers.</p>
         <form onSubmit={submit}><input aria-label="Product website" placeholder="yourproduct.com" required maxLength={500} inputMode="url" value={url} onChange={e=>type(e.target.value)}/>
           <button className="ds-btn" disabled={busy}>Scan website</button></form>
-      </section>:account?<Feed key={target+tab} tab={tab} account={account} product={items.find(p=>p.domain===target)} request={request} navigate={navigate}/>:
+      </section>:account?<Feed key={target+tab} tab={tab} account={account} product={items.find(p=>p.domain===target)} request={request} navigate={navigate} prove={()=>show("own")}/>:
         <section className="reading"><h2>Personalized discovery</h2><p>Log in to see recommendations for your products.</p><button className="ds-btn" onClick={()=>show("login")}>Log in</button></section>)}
       {(loading || (busy && scanning===domain)) && <section className="reading" role="status"><LoaderCircle className="animate-spin"/><h2>{loading?"Opening listing":"Reading "+domain}</h2><p>Checking product details, features, pricing and social profiles…</p></section>}
       {error && <p role="alert">{error}</p>}

@@ -2,6 +2,7 @@ import geoip from "geoip-lite";
 import mongoose from "mongoose";
 import {enqueue,startQueue} from "./cache.js";
 import {isAdmin} from "./discoveryAdmin.js";
+import {isOwner} from "./ownership.js";
 
 const base="/api/discovery";
 const statsFields=["impression","view","save","visit"];
@@ -137,7 +138,7 @@ export async function installAnalytics(app,{db,wrap,fail,digest,permitted,noteIn
     res.json({ok:true});
   }));
 
-  // A public /submit only personalizes Discovery. Analytics requires a claim or explicit approval.
+  // Being connected to a product is not enough. Statistics are for confirmed owners.
   app.get(base+"/analytics",wrap(async(req,res)=>{
     const domain=String(req.query.domain),u=req.founder;
     if(!u?.verifiedAt)return fail(res,"Please sign in.",401);
@@ -146,7 +147,7 @@ export async function installAnalytics(app,{db,wrap,fail,digest,permitted,noteIn
     const p=await listing(domain);
     if(!p)return fail(res,"Product unavailable.",404);
     const {owner,claimed}=await productOwner(db,p,domain);
-    if(!admin&&owner!==u._id)return fail(res,"A founder invitation or admin approval is required to see these statistics.",403);
+    if(!admin&&!await isOwner(db,u._id,domain))return fail(res,"Confirm you own this product to see its statistics.",403);
     const range=req.query.range??"all";
     if(!ranges.has(range))return fail(res,"Invalid date range.");
     const [report,current]=await Promise.all([

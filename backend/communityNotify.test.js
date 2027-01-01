@@ -33,7 +33,7 @@ test("Queue, grouping, deletion, retries and unsubscribe",{skip:!process.env.TES
   const post=async(kind,body,extra={})=>{
     const id=randomUUID();
     await col(kind==="review"?"productReviews":"productComments").insertOne({_id:id,listing:product._id,email:"asha@x.test",body,...extra});
-    await n.notify({kind,id,product,author:extra.email||"asha@x.test",owner:"maker@x.test"});
+    await n.notify({kind,id,product,author:extra.email||"asha@x.test",owners:["maker@x.test"]});
     return id;
   };
   const min=60000,start=Date.now();
@@ -58,10 +58,12 @@ test("Queue, grouping, deletion, retries and unsubscribe",{skip:!process.env.TES
   await n.sendDue(start+72*min);assert.equal(sent.length,1);
   await n.sendDue(start+90*min);assert.equal(sent.length,2);
   assert.equal(sent[1].subject,"asha commented on tool");
-  // Without a confirmed owner, the accounts connected to the product are told.
+  // Accounts that are only connected to the product are never told. Every confirmed owner is.
   const id=randomUUID();
   await col("productComments").insertOne({_id:id,listing:product._id,email:"asha@x.test",body:"Anyone?"});
-  await n.notify({kind:"comment",id,product,author:"asha@x.test"});
+  await n.notify({kind:"comment",id,product,author:"asha@x.test",owners:[]});
+  await n.sendDue(start+200*min);assert.equal(sent.length,2);
+  await n.notify({kind:"comment",id,product,author:"asha@x.test",owners:["maker@x.test","other@x.test"]});
   await n.sendDue(start+300*min);
   assert.deepEqual(sent.slice(2).map(m=>m.to).sort(),["maker@x.test","other@x.test"]);
 

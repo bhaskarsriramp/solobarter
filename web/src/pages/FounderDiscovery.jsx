@@ -4,9 +4,9 @@ import {Logo,OverviewAndFacts,visitUrl,trackProduct} from "./ProductDetails";
 import {useCommunity,CommunityTabs,CommunityPanel} from "./Community";
 import ProductAnalytics from "./ProductAnalytics";
 import Promote from "./Promote";
-import {ArrowUpRight,Bookmark,Tag,LoaderCircle,Mail,Search,X} from "lucide-react";
+import {ArrowUpRight,BadgeCheck,Bookmark,Tag,LoaderCircle,Mail,Search,X} from "lucide-react";
 
-export function AccountDialog({initial,enabled,close,request,done}){
+export function AccountDialog({initial,enabled,product,close,request,done}){
   const dialog=useRef(null);
   const [mode,setMode]=useState(initial);
   const [email,setEmail]=useState("");
@@ -15,7 +15,8 @@ export function AccountDialog({initial,enabled,close,request,done}){
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [wait,setWait]=useState(0);
-  useEffect(()=>{const d=dialog.current;d.showModal();return ()=>d.close()},[]);
+  // Start in the first field. Otherwise the browser focuses, and outlines, the close button.
+  useEffect(()=>{const d=dialog.current;d.showModal();d.querySelector("input").focus();return ()=>d.close()},[]);
   useEffect(()=>{
     if(!wait)return;
     const timer=setTimeout(()=>setWait(wait-1),1000);
@@ -38,7 +39,8 @@ export function AccountDialog({initial,enabled,close,request,done}){
     <p>{verify?"Enter the six-digit code sent to "+email+". It expires in 10 minutes.":"Save your product and discover tools picked for your startup."}</p>
     <form onSubmit={e=>{e.preventDefault();send(mode)}}>
       {verify?<label>Verification code<input key="code" autoFocus inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="[0-9]{6}" value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,""))} required/></label>:<>
-        <label>Email<input type="email" required autoComplete="email" placeholder="you@company.com" value={email} onChange={e=>setEmail(e.target.value)}/></label>
+        <label>Email<input type="email" required autoComplete="email" placeholder={"you@"+(product||"company.com")} value={email} onChange={e=>setEmail(e.target.value)}/>
+          {signup&&product&&<small>Use an email at {product} and we’ll confirm you own it in the same step.</small>}</label>
         <label>Password<input type="password" required minLength={10} maxLength={128} autoComplete={signup?"new-password":"current-password"} placeholder="At least 10 characters" value={password} onChange={e=>setPassword(e.target.value)}/></label>
       </>}
       {signup&&!enabled&&<p role="status">Your product is listed. Email verification is temporarily unavailable. Please return once signups open.</p>}
@@ -48,6 +50,45 @@ export function AccountDialog({initial,enabled,close,request,done}){
     {signup&&<p style={{fontSize:13}}>By creating an account you agree to our <a href="/terms/" target="_blank" rel="noreferrer" style={{textDecoration:"underline"}}>Terms</a> and <a href="/privacy/" target="_blank" rel="noreferrer" style={{textDecoration:"underline"}}>Privacy Policy</a>.</p>}
     {verify&&<button disabled={busy||wait>0} onClick={()=>send("signup")}>{wait?"Resend in "+wait+"s":"Resend code"}</button>}
     <button disabled={busy} onClick={()=>{setMode(signup?"login":"signup");setError("")}}>{verify?"Change email":signup?"Already registered? Log in":"Create an account"}</button>
+  </dialog>
+}
+
+/** Asks for an address on the product's domain and the code sent to it. */
+export function OwnershipDialog({domain,close,request,done}){
+  const dialog=useRef(null);
+  const [email,setEmail]=useState(""),[code,setCode]=useState("");
+  const [sent,setSent]=useState(false),[busy,setBusy]=useState(false);
+  const [error,setError]=useState(""),[wait,setWait]=useState(0);
+  // Start in the first field. Otherwise the browser focuses, and outlines, the close button.
+  useEffect(()=>{const d=dialog.current;d.showModal();d.querySelector("input").focus();return ()=>d.close()},[]);
+  useEffect(()=>{
+    if(!wait)return;
+    const timer=setTimeout(()=>setWait(wait-1),1000);
+    return ()=>clearTimeout(timer);
+  },[wait]);
+  async function run(action){
+    setBusy(true);setError("");
+    try{
+      const data=await request("POST",action==="send"?{domain,email}:{domain,code},"/api/discovery/ownership/"+action);
+      if(action==="send"){setCode("");setSent(true);setWait(60)}
+      else await done(data);
+    }catch(e){setError(e.message)}
+    finally{setBusy(false)}
+  }
+  return <dialog className="founder-dialog" ref={dialog} aria-labelledby="own-title" onCancel={e=>{e.preventDefault();if(!busy)close()}}>
+    <button className="close-auth" disabled={busy} aria-label="Close" onClick={close}><X size={20}/></button>
+    {sent?<Mail color="#343aff"/>:<BadgeCheck size={30} color="#343aff"/>}
+    <h2 id="own-title">{sent?"Check your email":"Confirm you own "+domain}</h2>
+    <p>{sent?"Enter the six-digit code sent to "+email+". It expires in 10 minutes.":"SoloSaaS is for founders, so we check that each product is added by someone who runs it. We’ll send a code to an email address on your domain."}</p>
+    <form onSubmit={e=>{e.preventDefault();run(sent?"confirm":"send")}}>
+      {sent?<label>Confirmation code<input key="code" autoFocus inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="[0-9]{6}" value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,""))} required/></label>:
+        <label>Email at {domain}<input key="email" autoFocus type="email" required autoComplete="off" placeholder={"you@"+domain} value={email} onChange={e=>setEmail(e.target.value.trim())}/></label>}
+      {error&&<p role="alert">{error}</p>}
+      <button className="ds-btn" disabled={busy}>{busy?<LoaderCircle className="animate-spin"/>:sent?"Confirm ownership":"Send code"}</button>
+    </form>
+    {sent?<><button disabled={busy||wait>0} onClick={()=>run("send")}>{wait?"Resend in "+wait+"s":"Resend code"}</button>
+      <button disabled={busy} onClick={()=>{setSent(false);setError("")}}>Use another address</button></>:
+      <p className="own-help">You still log in with your usual email. No email on this domain? Write to <a href="mailto:hi@solosaas.co">hi@solosaas.co</a>.</p>}
   </dialog>
 }
 
@@ -141,7 +182,7 @@ function ProductRow({row,tab,onOpen,onSave,pending}){
   </article>
 }
 
-export function Feed({account,product,request,navigate,tab}){
+export function Feed({account,product,request,navigate,tab,prove}){
   const [data,setData]=useState(null);
   const [offset,setOffset]=useState(0);
   const [busy,setBusy]=useState(true);
@@ -193,6 +234,7 @@ export function Feed({account,product,request,navigate,tab}){
   }
   if(!product)return <section className="reading"><h2>Product unavailable</h2><button className="ds-btn" onClick={()=>window.location.reload()}>Try again</button></section>;
   const rows=data?.rows||[];
+  const unproven=account.confirmed&&!account.confirmed.includes(product.domain);
   const exploring=["useful","demand","saved"].includes(tab);
   const opened=exploring&&view?rows.find(r=>r.domain===view)||(picked?.domain===view?picked:{domain:view}):null;
   return <section className="personal" aria-label="Discovery">
@@ -202,7 +244,10 @@ export function Feed({account,product,request,navigate,tab}){
       <span>Exploring for <a href={"?product="+encodeURIComponent(product.domain)}>{product.name}</a></span>
     </div>}
     {account.domains.length>1&&<div className="personal-products">{account.domains.map(d=><button key={d} aria-pressed={d===product.domain} onClick={()=>navigate({discover:d,tab})}>{d}</button>)}</div>}
-    {tab==="analytics"&&<ProductAnalytics request={request} product={product}/>}
+    {unproven&&<section className="own-strip"><BadgeCheck size={22} aria-hidden="true"/><div><strong>Confirm you own {product.domain}</strong>
+      <p>{tab==="analytics"?"Statistics are only shown to the founder who runs the product.":"This unlocks your statistics, promotion, the Maker badge and emails about new comments and reviews."}</p></div>
+      <button className="ds-btn" onClick={prove}>Confirm ownership</button></section>}
+    {tab==="analytics"&&!unproven&&<ProductAnalytics request={request} product={product}/>}
     {tab==="promote"&&<Promote request={request} product={product}/>}
     {saveError&&<p role="alert">{saveError}</p>}
     {data&&!rows.length&&data.nextOffset==null&&<div className="reading"><Search/><h3>{tab==="saved"?"No saved products yet":"No other products yet"}</h3><p>{tab==="saved"?"Open a product and choose Save to find it here.":"Check back as more products join SoloSaaS."}</p></div>}

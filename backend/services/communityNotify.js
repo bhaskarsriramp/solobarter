@@ -16,10 +16,10 @@ export async function installNotifications({db,mail=communityMailer,sender=from}
   await outbox.createIndex({state:1,due:1});
   await outbox.createIndex({at:1},{expireAfterSeconds:30*86400});
 
-  /** Waits five minutes, so quick deletions are never emailed, and at most one email an hour per product. */
-  async function notify({kind,id,product,author,owner}){
-    if(!mail)return;
-    const people=await users.find({...(owner?{_id:owner}:{domains:product.domain}),verifiedAt:{$type:"date"},communityEmails:{$ne:false}},{projection:{_id:1}}).limit(3).toArray();
+  /** Only confirmed owners are told. Waits five minutes, so quick deletions are never emailed, and at most one email an hour per product. */
+  async function notify({kind,id,product,author,owners=[]}){
+    if(!mail||!owners.length)return;
+    const people=await users.find({_id:{$in:owners},verifiedAt:{$type:"date"},communityEmails:{$ne:false}},{projection:{_id:1}}).limit(3).toArray();
     const now=Date.now();
     for(const {_id:to} of people){
       if(to===author)continue;

@@ -1,5 +1,6 @@
 import {randomUUID} from "node:crypto";
 import {isAdmin} from "./discoveryAdmin.js";
+import {ownersOf} from "./ownership.js";
 
 const base="/api/discovery";
 const text=(value,max)=>typeof value==="string"?value.replace(/\r\n?/g,"\n").replace(/\n{3,}/g,"\n\n").trim().slice(0,max):"";
@@ -20,13 +21,7 @@ export async function installCommunity(app,{db,wrap,fail,permitted,notify}){
   await kinds.review.createIndex({listing:1,email:1},{unique:true});
   await kinds.comment.createIndex({listing:1,at:-1});
 
-  /** Emails with confirmed ownership of a listing: a claimed invitation or an admin grant. Signing up with a domain is not proof. */
-  async function owners(products){
-    const [claims,grants]=await Promise.all([
-      db.collection("productInvites").find({domain:{$in:products.map(p=>p.domain)},usedAt:{$exists:true},deletedAt:{$exists:false},linkedTo:{$exists:true}},{projection:{domain:1,linkedTo:1}}).toArray(),
-      db.collection("productAnalyticsAccess").find({_id:{$in:products.map(p=>p._id)}}).toArray()]);
-    return new Map(products.map(p=>[p.domain,claims.find(c=>c.domain===p.domain)?.linkedTo||grants.find(g=>String(g._id)===String(p._id))?.email]));
-  }
+  const owners=products=>ownersOf(db,products);
   const find=domain=>typeof domain==="string"&&domain.length<=253?listings.findOne({domain,scannedAt:{$exists:true}},{projection:{domain:1,name:1}}):null;
 
   app.use(base+"/community",(req,res,next)=>req.founder?.verifiedAt?next():fail(res,"Please log in.",401));
@@ -42,11 +37,11 @@ export async function installCommunity(app,{db,wrap,fail,permitted,notify}){
     const domains=[...new Set([...people.values()].map(u=>u.domains?.[0]).filter(Boolean))];
     const products=await listings.find({domain:{$in:[...new Set([p.domain,...domains])]}},{projection:{domain:1,name:1}}).toArray();
     const owner=await owners(products);
-    const maker=owner.get(p.domain);
+    const makers=owner.get(p.domain);
     // Emails never leave the server.
     const author=email=>{
       const u=people.get(email),own=products.find(x=>x.domain===u?.domains?.[0]);
-      return {name:u?.displayName||"Founder",product:own?.name||own?.domain||"",confirmed:!!own&&owner.get(own.domain)===email,maker:maker===email};
+      return {name:u?.displayName||"Founder",product:own?.name||own?.domain||"",confirmed:!!own&&owner.get(own.domain).has(email),maker:makers.has(email)};
     };
     const view=r=>({id:r._id,at:r.at,edited:!!r.editedAt,author:author(r.email),mine:r.email===me,
       votes:r.votes?.length||0,voted:!!r.votes?.includes(me),reported:!!r.reports?.some(x=>x.email===me)});
@@ -56,13 +51,13 @@ export async function installCommunity(app,{db,wrap,fail,permitted,notify}){
       reviews:reviews.map(r=>({...view(r),rating:r.rating,body:r.body,good:r.good,better:r.better})),
       comments:visible.map(c=>c.removed?{id:c._id,at:c.at,removed:true}:{...view(c),parent:c.parent||undefined,body:c.body}),
       commentCount:visible.filter(c=>!c.removed).length,
-      me:{name:people.get(me)?.displayName||"",...(({product,maker})=>({product,maker}))(author(me)),canReview:!req.founder.domains.includes(p.domain)&&maker!==me}});
+      me:{name:people.get(me)?.displayName||"",...(({product,maker})=>({product,maker}))(author(me)),canReview:!req.founder.domains.includes(p.domain)&&!makers.has(me)}});
   }));
 
   /** A failed notification must never fail the post itself. */
   async function tell(kind,id,product,author){
     if(!notify)return;
-    try{await notify({kind,id,product,author,owner:(await owners([product])).get(product.domain)})}
+    try{await notify({kind,id,product,author,owners:[...(await owners([product])).get(product.domain)]})}
     catch(e){console.error("Notification not queued",e.name)}
   }
   /** Saves a first or changed display name, or explains why the post can't go ahead. */
@@ -79,7 +74,7 @@ export async function installCommunity(app,{db,wrap,fail,permitted,notify}){
     const {domain,rating}=req.body||{};
     const p=await find(domain);
     if(!p)return fail(res,"Product not found.",404);
-    if(req.founder.domains.includes(domain)||(await owners([p])).get(domain)===req.founder._id)return fail(res,"You can’t review your own product.",403);
+    if(req.founder.domains.includes(domain)||(await owners([p])).get(domain).has(req.founder._id))return fail(res,"You can’t review your own product.",403);
     const body=text(req.body.body,1000);
     if(!Number.isInteger(rating)||rating<1||rating>5)return fail(res,"Choose a star rating.");
     if(body.length<10)return fail(res,"Write at least 10 characters about your experience.");

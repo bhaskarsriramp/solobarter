@@ -1,4 +1,4 @@
-import {installFounders} from "./services/founders.js";
+import {installFounders,accountInfo} from "./services/founders.js";
 import {installAdWebhook} from "./services/adPayments.js";
 import express from "express";
 import cookieParser from "cookie-parser";
@@ -7,7 +7,6 @@ import { randomBytes, createHmac } from "node:crypto";
 import config from "./config.js";
 import { scan } from "./services/discoveryScan.js";
 import {installOutreach,startOutreach} from "./services/discoveryOutreach.js";
-import {isAdmin} from "./services/discoveryAdmin.js";
 import { isAllowedUrl } from "./services/netGuard.js";
 import {connectCache,cachedProfile,forgetProfile} from "./services/cache.js";
 import {installPreferences} from "./services/communityNotify.js";
@@ -52,7 +51,7 @@ try{
 app.get("/api/discovery",wrap(async(req,res)=>{
   const domains=req.founder?.domains || [];
   const items=await access().find({$or:[{owner:req.owner},{domain:{$in:domains}}]},{projection:fullProfile}).sort({updatedAt:-1}).limit(60).toArray();
-  res.json({items,account:req.founder?{email:req.founder._id,domains,admin:isAdmin(req.founder)}:null,signupEnabled:req.signupEnabled});
+  res.json({items,account:req.founder?await accountInfo(db,req.founder):null,signupEnabled:req.signupEnabled});
 }));
 app.get("/api/discovery/profile",wrap(async(req,res)=>{
   const domain=String(req.query.domain);
