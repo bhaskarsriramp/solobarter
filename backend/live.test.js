@@ -31,14 +31,15 @@ test("Requests, messages, typing and read marks arrive at once, and only to the 
   const ask=await bill.next("news");
   assert.deepEqual([ask.id,ask.kind,ask.from,ask.unread,ask.state],[id,"request","mail · mail",1,"waiting"]);
   assert.ok(!JSON.stringify(ask).includes("@"));
-  // No typing sign before a yes, and never from a stranger
+  // The sender shows no typing sign before a reply, and never from a stranger
   await call("mail","typing",{id});await call("cafe","typing",{id},404);
   const read=await call("bill","read",{id});assert.ok(read.seen&&read.messages.length===1&&read.unread===0);
   assert.equal((await bill.next("count")).unread,0);assert.equal((await mail.next("read")).id,id);
   assert.ok(!bill.seen.some(e=>e.type==="typing"));
   assert.ok(!(await call("bill","read",{id})).seen);
-  await call("bill","answer",{id,yes:true});
-  const yes=await mail.next("news");assert.deepEqual([yes.kind,yes.state],["yes","open"]);
+  await call("bill","typing",{id});assert.equal((await mail.next("typing")).id,id);
+  await call("bill","send",{id,body:"Tell me more"});
+  const reply=await mail.next("news");assert.deepEqual([reply.kind,reply.state,reply.text],["text","open","Tell me more"]);
   await call("bill","typing",{id});assert.equal((await mail.next("typing")).id,id);
   const sent=await call("bill","send",{id,body:"Hello"});assert.equal(sent.messages.at(-1).body,"Hello");
   assert.deepEqual((({text,unread})=>[text,unread])(await mail.next("news")),["Hello",2]);

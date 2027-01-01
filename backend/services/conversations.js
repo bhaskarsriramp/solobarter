@@ -16,7 +16,7 @@ class Refused extends Error{constructor(message,status=400){super(message);this.
 
 /**
  * Requests and private conversations. One conversation per pair of products: `sides[0]` sent the request, `sides[1]` received it.
- * state: waiting → open or declined. `blocked` and `closed` can follow any of them.
+ * state: waiting → open, with the first reply. `blocked` and `closed` can follow any of them.
  * Emails never leave the server. Founders can write their own in a message.
  */
 export async function installConversations(app,{db,wrap,fail,permitted,alert=()=>{},live=createLive(),store=null}){
@@ -52,12 +52,11 @@ export async function installConversations(app,{db,wrap,fail,permitted,alert=()=
     const people=await users.find({_id:{$in:[...new Set([...owners.values()].flatMap(s=>[...s]))]},verifiedAt:{$type:"date"}},{projection:{domains:1}}).toArray();
     return new Map(products.map(p=>[p.domain,people.find(u=>owners.get(p.domain).has(u._id)&&u.domains?.includes(p.domain))?._id]));
   }
-  async function saveName(req){
-    if(req.body.name===undefined)return;
-    const name=cleanName(req.body.name);
-    if(!name)refuse("Enter your name, 2 to 40 letters. Emails and links aren’t allowed.");
-    await users.updateOne({_id:req.founder._id},{$set:{displayName:name}});
+  async function named(email){
+    if(!(await users.findOne({_id:email},{projection:{displayName:1}}))?.displayName)refuse("Enter your name first, so they know who is writing. Refresh the page to add it.");
   }
+  /** Writing is open to both after a reply. Until then only the founder who received the request can write. */
+  const mayWrite=(talk,me)=>(talk.state==="open"||(talk.state==="waiting"&&me===1))&&!(talk.run?.side===me&&talk.run.count>=ROW);
   async function canWrite(req){
     const u=await users.findOne({_id:req.founder._id},{projection:{messagingOff:1}});
     if(u?.messagingOff)refuse("Messaging is turned off for your account. Write to hi@solosaas.co.",403);
@@ -86,12 +85,12 @@ export async function installConversations(app,{db,wrap,fail,permitted,alert=()=
   }
   const clip=s=>[...s].slice(0,120).join("");
   /** Adds one message, always later than the one before it. `guard` decides, in the same step, whether the conversation still allows it. */
-  async function add(talk,me,{kind,body,images=[]},{guard={},set={},row=true}={}){
+  async function add(talk,me,{kind,body,images=[]},{guard={},set={}}={}){
     const other=1-me,email=talk.sides[me].email,id=randomUUID();
     const saved=await transaction(db,async session=>{
       const fresh=await talks.findOneAndUpdate({_id:talk._id,...guard},[{$set:{
         ...set,lastAt:{$max:["$$NOW",{$add:["$lastAt",1]}]},last:{$literal:{email,kind,body:clip(body),images:images.length}},
-        run:row?{side:me,count:{$cond:[{$eq:["$run.side",me]},{$add:["$run.count",1]},1]}}:null,
+        run:{side:me,count:{$cond:[{$eq:["$run.side",me]},{$add:["$run.count",1]},1]}},
         sides:{$map:{input:{$range:[0,2]},as:"i",in:{$let:{vars:{s:{$arrayElemAt:["$sides","$$i"]}},in:{$mergeObjects:["$$s",
           {$cond:[{$eq:["$$i",other]},{unread:{$add:[{$ifNull:["$$s.unread",0]},1]},archived:false},{archived:false}]}]}}}}}
       }}],{session,returnDocument:"after",includeResultMetadata:false});
@@ -131,8 +130,7 @@ export async function installConversations(app,{db,wrap,fail,permitted,alert=()=
   const list=email=>talks.find({"sides.email":email}).sort({lastAt:-1}).limit(200).toArray();
   app.get(base,route(async req=>{
     const all=await list(req.founder._id),who=await cast(all);
-    const me=await users.findOne({_id:req.founder._id},{projection:{displayName:1}});
-    return {rows:all.map(t=>view(t,req.founder._id,who)),name:me?.displayName||"",left:Math.max(0,MONTHLY-await sentThisMonth(req.founder._id))};
+    return {rows:all.map(t=>view(t,req.founder._id,who)),left:Math.max(0,MONTHLY-await sentThisMonth(req.founder._id))};
   }));
   app.get(base+"/unread",route(async req=>{
     return {count:await unreadOf(req.founder._id)};
@@ -144,7 +142,7 @@ export async function installConversations(app,{db,wrap,fail,permitted,alert=()=
   /** Nothing is stored. It reaches the other founder only while you may write to them. */
   app.post(base+"/typing",route(async req=>{
     const {talk,me,other}=await mine(req);
-    if(talk.state==="open"&&!(talk.run?.side===me&&talk.run.count>=ROW))live.send(talk.sides[other].email,{type:"typing",id:talk._id});
+    if(mayWrite(talk,me))live.send(talk.sides[other].email,{type:"typing",id:talk._id});
   }));
   app.get(base+"/talk",route(async req=>{
     const {talk}=await mine(req,req.query.id);
@@ -175,8 +173,7 @@ export async function installConversations(app,{db,wrap,fail,permitted,alert=()=
     if(!need.length)refuse("You can only send a request to a founder who needs what you make.",403);
     const receiver=(await contactsOf([to])).get(to.domain);
     if(!receiver||receiver===email)refuse("This founder hasn’t joined SoloSaaS yet.",409);
-    await saveName(req);
-    if(!(await users.findOne({_id:email},{projection:{displayName:1}}))?.displayName)refuse("Enter your name, so they know who is writing.");
+    await named(email);
     const now=new Date(),id=randomUUID();
     const side=(who,p,unread)=>({email:who,listing:p._id,product:p.name||p.domain,unread});
     const talk={_id:id,pair:[String(from._id),String(to._id)].sort().join("|"),sides:[side(email,from,0),side(receiver,to,1)],
@@ -196,19 +193,6 @@ export async function installConversations(app,{db,wrap,fail,permitted,alert=()=
     await tell(talk,1);
     return {id,left:Math.max(0,MONTHLY-await sentThisMonth(email))};
   }));
-  app.post(base+"/answer",route(async req=>{
-    const {talk,me}=await mine(req),yes=req.body.yes;
-    if(typeof yes!=="boolean"||me!==1)refuse("Invalid answer.");
-    if(!yes){
-      const r=await talks.updateOne({_id:talk._id,state:"waiting"},{$set:{state:"declined","sides.1.unread":0}});
-      if(!r.matchedCount)refuse("You already answered this request.",409);
-      await push(talk.sides[0].email,{type:"state",id:talk._id,state:"declined"});
-      return;
-    }
-    await saveName(req);
-    // "Not now" can become a yes later.
-    if(!await add(talk,1,{kind:"yes",body:""},{guard:{state:{$in:["waiting","declined"]}},set:{state:"open"},row:false}))refuse("You already answered this request.",409);
-  }));
   app.post(base+"/send",route(async req=>{
     const {talk,me}=await mine(req),body=text(req.body.body,LONGEST),images=req.body.images??[];
     if(!Array.isArray(images)||images.some(i=>typeof i!=="string")||new Set(images).size!==images.length||(images.length&&!pictures))refuse("Invalid images.");
@@ -216,19 +200,19 @@ export async function installConversations(app,{db,wrap,fail,permitted,alert=()=
     if(!body)refuse(images.length?"Write a message to go with your images.":"Write a message first.");
     if([...body].length>LONGEST)refuse("Keep your message to "+LONGEST+" characters.");
     if(!await permitted("message:"+req.founder._id,120,3600000))refuse("You’re sending too quickly. Try again later.",429);
-    await canWrite(req);
-    const guard={state:"open",$or:[{run:null},{"run.side":{$ne:me}},{"run.count":{$lt:ROW}}]};
-    const saved=await add(talk,me,{kind:"text",body,images},{guard});
+    await canWrite(req);await named(req.founder._id);
+    const guard={state:me===1?{$in:["open","waiting"]}:"open",$or:[{run:null},{"run.side":{$ne:me}},{"run.count":{$lt:ROW}}]};
+    const saved=await add(talk,me,{kind:"text",body,images},{guard,set:{state:"open"}});
     if(!saved){
       const now=await talks.findOne({_id:talk._id},{projection:{state:1}});
-      refuse(now?.state==="open"?"You’ve sent "+ROW+" messages. You can write again when they reply.":"You can’t write in this conversation.",409);
+      refuse(now?.state==="waiting"?"You can write again when they reply.":now?.state==="open"?"You’ve sent "+ROW+" messages. You can write again when they reply.":"You can’t write in this conversation.",409);
     }
     return whole(saved,req.founder._id);
   }));
   app.post(base+"/image",route(async(req,res)=>{
     const {talk,me}=await mine(req,req.query.id);
     if(!pictures)refuse("Images can’t be sent right now.",503);
-    if(talk.state!=="open"||(talk.run?.side===me&&talk.run.count>=ROW))refuse("You can’t write in this conversation.",409);
+    if(!mayWrite(talk,me))refuse("You can’t write in this conversation.",409);
     await canWrite(req);
     if(!await permitted("message-image:"+req.founder._id,150,3600000))refuse("You’re sending too many images. Try again later.",429);
     return pictures.upload(req,res,talk);

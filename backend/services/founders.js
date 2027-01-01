@@ -1,10 +1,11 @@
 import {installAdmin,isAdmin} from "./discoveryAdmin.js";
 import {BLOCK,NEW_DAYS,arrange} from "./feedSlots.js";
-import {installAnalytics,timesShown} from "./productAnalytics.js";
-import {installCommunity} from "./community.js";
+import {installAnalytics,timesShown,timezoneFor} from "./productAnalytics.js";
+import {cleanName,installCommunity} from "./community.js";
 import {installNotifications} from "./communityNotify.js";
 import {installConversations} from "./conversations.js";
 import {installMessageAlerts} from "./messageMail.js";
+import {installDailyMail} from "./dailyMail.js";
 import {installInsights} from "./founderInsights.js";
 import {installPromotions} from "./promotions.js";
 import {provenByLogin} from "./ownership.js";
@@ -22,7 +23,7 @@ const {user,pass,from,host,port}=config.mail;
 const smtp=user && pass && from && /^smtp(pro)?\.zoho\.(com|in|eu|com\.au|jp|ca)$/i.test(host)
   ? nodemailer.createTransport({host,port,secure:port===465,requireTLS:true,auth:{user,pass},connectionTimeout:12000,socketTimeout:20000}) : null;
 
-export async function installFounders(app,{db,digest,wrap,fail,mail=smtp,scan,alerts=installMessageAlerts({db}),store=null}){
+export async function installFounders(app,{db,digest,wrap,fail,mail=smtp,scan,alerts=installMessageAlerts({db}),daily=null,store=null}){
   const users=db.collection("founders");
   const sessions=db.collection("founderSessions");
   const challenges=db.collection("founderCodes");
@@ -30,7 +31,7 @@ export async function installFounders(app,{db,digest,wrap,fail,mail=smtp,scan,al
   const listings=db.collection("listings");
   for(const col of [sessions,challenges,limits]) await col.createIndex({expiresAt:1},{expireAfterSeconds:0});
   const base="/api/discovery";
-  const info=u=>({email:u._id,domains:u.domains,admin:isAdmin(u)});
+  const info=u=>({email:u._id,domains:u.domains,name:u.displayName||"",admin:isAdmin(u)});
   const sid=req=>digest("session:"+req.cookies[sessionCookie]);
   async function permitted(key,max,ms){
     const now=Date.now();
@@ -42,7 +43,8 @@ export async function installFounders(app,{db,digest,wrap,fail,mail=smtp,scan,al
     const value=token();
     if(req.cookies[sessionCookie])await sessions.deleteOne({_id:sid(req)});
     await sessions.insertOne({_id:digest("session:"+value),email:u._id,expiresAt:new Date(Date.now()+month)});
-    await users.updateOne({_id:u._id},{$set:{lastLogin:new Date()}});
+    const timezone=timezoneFor(req.ip);
+    await users.updateOne({_id:u._id},{$set:{lastLogin:new Date(),...(timezone?{timezone}:{})}});
     res.cookie(sessionCookie,value,{...settings,maxAge:month});
     res.json(info(u));
   }
@@ -50,7 +52,7 @@ export async function installFounders(app,{db,digest,wrap,fail,mail=smtp,scan,al
     if(req.cookies[sessionCookie]){
       try{
         const session=await sessions.findOne({_id:sid(req),expiresAt:{$gt:new Date()}});
-        if(session)req.founder=await users.findOne({_id:session.email},{projection:{domains:1,verifiedAt:1,promoteGuideSeen:1,bookmarks:1}});
+        if(session)req.founder=await users.findOne({_id:session.email},{projection:{domains:1,verifiedAt:1,displayName:1,promoteGuideSeen:1,bookmarks:1}});
       }catch(e){
         if(!req.path.startsWith("/go/"))throw e;
       }
@@ -65,6 +67,7 @@ export async function installFounders(app,{db,digest,wrap,fail,mail=smtp,scan,al
   notifications.start();
   const withRequests=await installConversations(app,{db,wrap,fail,permitted,alert:alerts.alert,store});
   alerts.start();
+  (daily||await installDailyMail({db})).start();
   const record=await installAnalytics(app,{db,digest,wrap,fail,permitted,noteInterest});
   const eligible=await installPromotions(app,{db,digest,wrap,fail,permitted,record});
   app.post(base+"/auth/:action",wrap(async(req,res)=>{
@@ -131,6 +134,13 @@ export async function installFounders(app,{db,digest,wrap,fail,mail=smtp,scan,al
     });
     if(!u)return fail(res,"Each account can have only one product.",409);
     res.json(info(u));
+  }));
+  app.post(base+"/name",wrap(async(req,res)=>{
+    if(!req.founder)return fail(res,"Please log in.",401);
+    const displayName=cleanName(req.body?.name);
+    if(!displayName)return fail(res,"Enter your name, 2 to 40 letters. Emails and links aren’t allowed.");
+    await users.updateOne({_id:req.founder._id},{$set:{displayName}});
+    res.json(info({...req.founder,displayName}));
   }));
   app.post(base+"/bookmark",wrap(async(req,res)=>{
     if(!req.founder)return fail(res,"Please log in.",401);

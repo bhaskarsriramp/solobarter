@@ -17,6 +17,11 @@ export function locationFor(ip){
   return {country:"",city:""};
 }
 
+/** The timezone of an address, or "" when it is unknown. */
+export function timezoneFor(ip){
+  try{return geoip.lookup(ip.replace(/^::ffff:/,""))?.timezone||""}catch{return ""}
+}
+
 export function summarize(rows){
   const totals=zero(),countries=new Map();
   for(const {_id:{country},...counts} of rows){

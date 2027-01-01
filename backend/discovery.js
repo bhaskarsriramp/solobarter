@@ -56,7 +56,7 @@ try{
 app.get("/api/discovery",wrap(async(req,res)=>{
   const domains=req.founder?.domains || [];
   const items=await access().find({$or:[{owner:req.owner},{domain:{$in:domains}}]},{projection:fullProfile}).sort({updatedAt:-1}).limit(60).toArray();
-  res.json({items,account:req.founder?{email:req.founder._id,domains,admin:isAdmin(req.founder)}:null,signupEnabled:req.signupEnabled});
+  res.json({items,account:req.founder?{email:req.founder._id,domains,name:req.founder.displayName||"",admin:isAdmin(req.founder)}:null,signupEnabled:req.signupEnabled});
 }));
 app.get("/api/discovery/profile",wrap(async(req,res)=>{
   const domain=String(req.query.domain);

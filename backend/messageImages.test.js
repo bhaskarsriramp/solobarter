@@ -34,13 +34,13 @@ test("Images need text, stay within limits and open only for the two founders",{
   const {id}=await call("mail","messages/request",{domain:"bill.test",body:"I can send your invoice reminders."});
   const up=async(who,body=png(),status=200,talk=id)=>{const r=await fetch(root+"messages/image?w=800&h=600&id="+talk,{method:"POST",headers:{actor:actor(who),"content-type":"image/png"},body});const d=await r.json();assert.equal(r.status,status,JSON.stringify(d));return d.id};
   const open=(who,i)=>fetch(root+"messages/image?id="+i,{headers:{actor:actor(who)}});
-  // Nothing before a yes, and nothing from strangers
-  await up("mail",png(),409);await up("bill",png(),409);await up("cafe",png(),404);
-  await call("bill","messages/answer",{id,yes:true});
+  // The sender waits for a reply, the recipient can reply with an image, and strangers get nothing
+  await up("mail",png(),409);await up("cafe",png(),404);
+  await call("bill","messages/send",{id,body:"Yes, like this one",images:[await up("bill")]});
   // Only real images under 10 MB
   await up("mail",Buffer.from("<svg xmlns='http://www.w3.org/2000/svg'><script/></svg>"),415);await up("mail",Buffer.from("not an image at all"),415);await up("mail",Buffer.alloc(0),415);
   await up("mail",png(10*1024*1024+1),413);const big=await up("mail",png(10*1024*1024));
-  broken=true;await up("mail",png(),503);broken=false;assert.equal(await col("messageImages").countDocuments(),1);
+  broken=true;await up("mail",png(),503);broken=false;assert.equal(await col("messageImages").countDocuments(),2);
   // Never without text, and the refused message leaves the image unsent
   const send=(who,images,status=200,body="Look at this")=>call(who,"messages/send",{id,body,images},status);
   await send("mail",[big],400,"");await send("mail",[big],400,"   ");

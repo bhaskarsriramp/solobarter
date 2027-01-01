@@ -37,13 +37,15 @@ test("Requests, conversations, limits, privacy, alerts and reports",{skip:!proce
     const data=await r.json();if(!path.startsWith("admin"))all.push(JSON.stringify(data));return {status:r.status,data};
   };
   const call=async(who,path,status,body)=>{const r=await raw(who,path,body);assert.equal(r.status,status,who+" "+path+" "+JSON.stringify(r.data));return r.data};
-  const body="I can send your invoice reminders for you.",ask=(who,to,status=200,extra={})=>call(who,"messages/request",status,{domain:to+".test",body,name:"Ravi",...extra});
+  const body="I can send your invoice reminders for you.",ask=(who,to,status=200,extra={})=>call(who,"messages/request",status,{domain:to+".test",body,...extra});
+  const name=(who,displayName)=>col("founders").updateOne({_id:who.includes("@")?who:"me@"+who+".test"},displayName?{$set:{displayName}}:{$unset:{displayName:""}});
+  for(const who of ["mail","fake@x.test","s1","s2","s3","s4"])await name(who,"Ravi");
 
   await call("x@x.test","messages",401);
   // Who may send, and to whom
   await ask("fake@x.test","bill",403);
   await ask("mail","nomatch",403);await ask("mail","alone",409);await ask("mail","mail",404);await ask("mail","gone",404);
-  await ask("mail","bill",400,{body:"Hi"});await ask("mail","bill",400,{body:"x".repeat(301)});await ask("mail","bill",400,{name:undefined});await ask("mail","bill",400,{name:"me@x.co"});
+  await ask("mail","bill",400,{body:"Hi"});await ask("mail","bill",400,{body:"x".repeat(301)});await name("mail");await ask("mail","bill",400,{name:"Typed"});await name("mail","Ravi");
   const {id,left}=await ask("mail","bill");
   assert.equal(left,4);
   await ask("mail","bill",409);
@@ -54,22 +56,26 @@ test("Requests, conversations, limits, privacy, alerts and reports",{skip:!proce
   assert.deepEqual(await near("mail","mail"),{need:[]});await call("cafe","messages/with?from=mail.test&domain=bill.test",403);
   // Before a yes: one note only, and no stranger gets in
   const send=(who,status=200,text="Hello",kind)=>call(who,"messages/send",status,{id,body:text,kind});
-  await send("mail",409);await send("bill",409);await send("cafe",404);
+  await send("mail",409);await send("cafe",404);await send("bill",400);
   for(const path of ["talk?id="+id,"talk","talk?id[$ne]=x"])await call("cafe","messages/"+path,404);
-  for(const [p,b] of [["read",{}],["answer",{yes:true}],["set",{field:"star",on:true}],["block",{on:true}],["report",{reason:"Spam"}]])await call("cafe","messages/"+p,404,{id,...b});
-  await call("mail","messages/answer",400,{id,yes:true});
+  for(const [p,b] of [["read",{}],["set",{field:"star",on:true}],["block",{on:true}],["report",{reason:"Spam"}]])await call("cafe","messages/"+p,404,{id,...b});
+  await call("bill","messages/answer",404,{id,yes:true}).catch(e=>{if(!(e instanceof SyntaxError))throw e});
   assert.equal((await call("bill","messages/unread",200)).count,1);
-  // The request email waits two minutes, then goes out once
+  // A request sends no email of its own: it waits for the daily one. One planned by an older version is dropped
   const min=60000,start=Date.now();
-  await alerts.sendDue(start+min);assert.equal(sent.length,0);
-  await Promise.all([alerts.sendDue(start+3*min),alerts.sendDue(start+3*min)]);
-  assert.deepEqual(sent.map(m=>[m.to,m.subject]),[["me@bill.test","Ravi sent you a request"]]);
-  // Not now, then a change of mind
-  await call("bill","messages/answer",200,{id,yes:false});
-  assert.equal((await call("mail","messages",200)).rows[0].state,"declined");
-  await call("bill","messages/answer",200,{id,yes:true,name:"Sara"});await call("bill","messages/answer",409,{id,yes:true});
+  await alerts.sendDue(start+3*min);assert.equal(sent.length,0);
+  await col("conversations").updateOne({_id:id},{$set:{"sides.1.mailDue":new Date(start)}});
+  await alerts.sendDue(start+3*min);assert.equal(sent.length,0);
+  assert.ok(!(await col("conversations").findOne({_id:id})).sides[1].mailDue);
+  // Reading shows the sender a read mark, and they still can't write again
+  await call("bill","messages/read",200,{id});
   let talk=await call("mail","messages/talk?id="+id,200);
-  assert.deepEqual([talk.state,talk.with.name,talk.unread,talk.messages.map(m=>m.kind).join()],["open","Sara",1,"text,yes"]);
+  assert.ok(talk.state==="waiting"&&talk.messages[0].readAt);assert.ok((await call("mail","messages",200)).rows[0].last.read);await send("mail",409);
+  // The first reply opens the conversation for both
+  await name("bill","Sara");await send("bill",200,"Yes, tell me more");
+  await alerts.sendDue(start+3*min);assert.deepEqual(sent.splice(0).map(m=>[m.to,m.subject]),[["me@mail.test","Sara replied to your request"]]);
+  talk=await call("mail","messages/talk?id="+id,200);
+  assert.deepEqual([talk.state,talk.with.name,talk.unread,talk.messages.map(m=>m.kind).join()],["open","Sara",1,"text,text"]);
   // Three in a row, even when sent together
   await call("mail","messages/read",200,{id});
   const burst=await Promise.all([1,2,3,4,5].map(n=>raw("mail","messages/send",{id,body:"Message "+n})));
@@ -79,11 +85,11 @@ test("Requests, conversations, limits, privacy, alerts and reports",{skip:!proce
   const box=(await call("bill","messages",200)).rows[0];
   assert.deepEqual([box.unread,box.locked,box.last.mine],[3,false,false]);
   // One email for the three, and the sender already read the yes, so none for them
-  await alerts.sendDue(start+10*min);assert.equal(sent.length,1);
-  broken=true;await alerts.sendDue(start+34*min);broken=false;assert.equal(sent.length,1);
-  await alerts.sendDue(start+45*min);
-  assert.equal(sent.length,2);assert.equal(sent[1].subject,"Ravi sent you 3 messages");assert.ok(sent[1].text.includes("Message 1"));
-  assert.ok(sent[1].text.includes("tab=messages&chat="+id));
+  await alerts.sendDue(start+min);assert.equal(sent.length,0);
+  broken=true;await alerts.sendDue(start+3*min);broken=false;assert.equal(sent.length,0);
+  await Promise.all([alerts.sendDue(start+15*min),alerts.sendDue(start+15*min)]);
+  assert.deepEqual(sent.map(m=>[m.to,m.subject]),[["me@bill.test","Ravi sent you 3 messages"]]);assert.ok(sent[0].text.includes("Message 1"));
+  assert.ok(sent[0].text.includes("tab=messages&chat="+id));
   // Read marks show only to the writer
   await call("bill","messages/read",200,{id});
   talk=await call("mail","messages/talk?id="+id,200);assert.ok(talk.messages.at(-1).readAt);
@@ -104,11 +110,11 @@ test("Requests, conversations, limits, privacy, alerts and reports",{skip:!proce
   // Muting stops emails. The email links work and belong to one person
   const before=sent.length;await alerts.sendDue(start+200*min);
   assert.ok(!sent.slice(before).some(m=>m.to==="me@mail.test"));
-  const mute=new URL(sent[1].text.match(/Mute this conversation: (\S+)/)[1]),visit=(u,method="GET")=>fetch(root+u.pathname+u.search,{method});
+  const mute=new URL(sent[0].text.match(/Mute this conversation: (\S+)/)[1]),visit=(u,method="GET")=>fetch(root+u.pathname+u.search,{method});
   assert.equal((await visit(mute)).status,200);assert.ok(!(await call("bill","messages",200)).rows[0].muted);
   assert.equal((await visit(mute,"POST")).status,200);assert.ok((await call("bill","messages",200)).rows[0].muted);
   const other=new URL(mute);other.searchParams.set("k",randomUUID());assert.equal((await visit(other)).status,404);
-  await visit(new URL(sent[1].text.match(/messages: (\S+)/)[1]),"POST");
+  await visit(new URL(sent[0].text.match(/messages: (\S+)/)[1]),"POST");
   assert.equal((await col("founders").findOne({_id:"me@bill.test"})).messageEmails,false);
   // Admin sees nothing until a report, and nothing written after it
   await call("bill","admin/messages",403);

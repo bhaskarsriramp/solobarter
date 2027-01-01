@@ -9,7 +9,7 @@ function part(name){
   const Part=React.lazy(()=>import("./discoveryParts").then(m=>({default:m[name]})));
   return props=><React.Suspense fallback={null}><Part {...props}/></React.Suspense>;
 }
-const [AccountDialog,Feed,Admin,Claim,ProductDetails]=["AccountDialog","Feed","Admin","Claim","ProductDetails"].map(part);
+const [AccountDialog,Feed,Admin,Claim,ProductDetails,NameDialog]=["AccountDialog","Feed","Admin","Claim","ProductDetails","NameDialog"].map(part);
 /** Only a hint for the next visit's first screen. The server decides who is logged in. */
 function remember(account){
   try{account?localStorage.setItem("solo.in","1"):localStorage.removeItem("solo.in")}catch{}
@@ -83,6 +83,8 @@ export default function Discovery(){
   const target=account?.domains.includes(requested)?requested:account?.domains[0];
   const unread=useUnread(!!target);useNewVersion(!!target,feed?tab:"");
   const adding=feed&&account&&!target;
+  // Everyone gives their name once, before they use Discover. Pages that open their own window wait for it.
+  const nameless=feed&&!loading&&!!account&&!account.name,hold=nameless&&(params.has("view")||tab==="promote");
   const connected=account?.domains.includes(domain);
   const back=from&&account?.domains.includes(from)?"?"+new URLSearchParams({discover:from,tab}):
     target&&!connected?"?"+new URLSearchParams({discover:target}):null;
@@ -187,7 +189,7 @@ export default function Discovery(){
     if(account)return <Navigate replace to={"?"+new URLSearchParams({discover:target||""})}/>;
   }
   if(feed || domain) return <div className={feed?"ds detail open-feed":"ds detail"}>
-    {dialog}
+    {dialog}{nameless&&<NameDialog request={request} done={setAccount}/>}
     <header><nav className="ds-width"><a href="/" className="ds-logo"><img src="/logo-128.png" alt=""/>SoloSaaS</a>
       {session}
       {!feed&&(back?<a className="ds-library" href={back}>Discovery</a>:
@@ -200,7 +202,7 @@ export default function Discovery(){
         <p>Enter your product website to find relevant tools and potential customers.</p>
         <form onSubmit={submit}><input aria-label="Product website" placeholder="yourproduct.com" required maxLength={500} inputMode="url" value={url} onChange={e=>type(e.target.value)}/>
           <button className="ds-btn" disabled={busy}>Scan website</button></form>
-      </section>:account?<Feed key={target+tab} tab={tab} account={account} product={items.find(p=>p.domain===target)} request={request} navigate={navigate}/>:
+      </section>:hold?null:account?<Feed key={target+tab} tab={tab} account={account} product={items.find(p=>p.domain===target)} request={request} navigate={navigate}/>:
         <section className="reading"><h2>Personalized discovery</h2><p>Log in to see recommendations for your products.</p><button className="ds-btn" onClick={()=>show("login")}>Log in</button></section>)}
       {(loading || (busy && scanning===domain)) && <section className="reading" role="status"><LoaderCircle className="animate-spin"/><h2>{loading?"Opening listing":"Reading "+domain}</h2><p>Checking product details, features, pricing and social profiles…</p></section>}
       {error && <p role="alert">{error}</p>}

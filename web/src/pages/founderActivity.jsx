@@ -145,7 +145,7 @@ export function LiveNotice({target,tab}){
     return ()=>clearTimeout(timer);
   },[news]);
   if(!news||tab==="messages")return null;
-  const text={request:"New request",yes:"Is interested. You can now talk.",email:"Shared their email",call:"Added a call link"}[news.kind]||news.text;
+  const text={request:"New request",email:"Shared their email",call:"Added a call link"}[news.kind]||news.text;
   return <div className="live-notice" role="status"><Link to={"?"+new URLSearchParams({discover:target,tab:"messages",chat:news.id})} onClick={()=>set(null)}>
     <strong>{news.from}</strong><span>{news.kind==="request"&&news.text?"New request: "+news.text:text}</span></Link>
     <button aria-label="Dismiss" onClick={()=>set(null)}><X size={18}/></button></div>;

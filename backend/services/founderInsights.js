@@ -1,5 +1,5 @@
 import {isAdmin} from "./discoveryAdmin.js";
-import {locationFor} from "./productAnalytics.js";
+import {locationFor,timezoneFor} from "./productAnalytics.js";
 
 const base="/api/discovery";
 const day=86400000;
@@ -51,6 +51,9 @@ export async function installInsights(app,{db,wrap,fail,permitted}){
       $inc:{seconds,["pages."+page+".seconds"]:seconds,["pages."+page+".opens"]:opened===true?1:0,sessions:session===true?1:0}};
     try{await usage.updateOne({_id:id},update,{upsert:true})}
     catch(e){if(e.code!==11000)throw e;await usage.updateOne({_id:id},update)}
+    // Decides when 9 AM is for the daily email.
+    const timezone=timezoneFor(req.ip);
+    if(timezone)await users.updateOne({_id:req.founder._id,timezone:{$ne:timezone}},{$set:{timezone}});
     res.json({ok:true});
   }));
 

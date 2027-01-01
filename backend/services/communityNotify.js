@@ -84,14 +84,17 @@ export function installPreferences(app,{users,talks,wrap}){
     "Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'"}).type("html").send(page(title,body));
   const form=(q,on,label)=>`<form method="post" action="${route}?t=${q.t}${q.k?"&amp;k="+q.k:""}${on?"&amp;on=1":""}"><button>${label}</button></form>`;
   const gone=res=>send(res,"This link no longer works",'<p>Open the link from your most recent email.</p><a href="/">Go to SoloSaaS</a>',404);
-  /** No `k` is for comments and reviews, `messages` is for every conversation, and an id is for one conversation. */
+  /** No `k` is for comments and reviews, `messages` is for every conversation, `daily` is for the daily email, and an id is for one conversation. */
   async function target(req){
     const {t,k}=req.query;
     if(!/^[a-f0-9]{48}$/.test(t||""))return null;
-    const u=await users().findOne({emailToken:t},{projection:{communityEmails:1,messageEmails:1}});
+    const u=await users().findOne({emailToken:t},{projection:{communityEmails:1,messageEmails:1,dailyEmails:1}});
     if(!u)return null;
+    if(k==="daily")return {off:u.dailyEmails===false,about:"new products that may need yours, and new requests",ask:"Stop the daily email?",stop:"Stop the daily email",done:"You’re unsubscribed",
+      lose:"You won’t hear about new products that may need yours, or new requests. You can still see both on SoloSaaS.",
+      set:on=>users().updateOne({_id:u._id},{$set:{dailyEmails:on}})};
     if(k===undefined||k==="messages"){
-      const field=k?"messageEmails":"communityEmails",about=k?"requests and messages":"comments and reviews";
+      const field=k?"messageEmails":"communityEmails",about=k?"messages and requests":"comments and reviews";
       return {off:u[field]===false,about,ask:"Stop these emails?",stop:"Stop these emails",done:"You’re unsubscribed",
         lose:k?"You won’t hear when a founder writes to you. You can still read everything in Messages.":"You won’t hear when founders comment on or review your product. You can still read everything on SoloSaaS.",
         set:on=>users().updateOne({_id:u._id},{$set:{[field]:on}})};

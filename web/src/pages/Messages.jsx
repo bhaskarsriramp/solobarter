@@ -40,20 +40,17 @@ function useAction(){
   };
   return {busy,run,error:error&&<p role="alert">{error}</p>};
 }
-const NameField=({value,set})=><label>Your name, shown to founders you talk to<input value={value} onChange={e=>set(e.target.value)} required minLength={2} maxLength={40} autoComplete="name"/></label>;
 
 export const wantLine=r=>"May need: "+(r.demand||[]).join(", ");
 export function RequestSheet({row,product,left,request,close,done}){
-  const [body,write]=useState(""),[name,setName]=useState(null);
+  const [body,write]=useState("");
   const {busy,run,error}=useAction(),n=length(body);
-  useEffect(()=>{request("GET",undefined,root).then(r=>{if(!r.name)setName("")}).catch(()=>{})},[request]);
   return <Sheet title={"Request to "+(row.name||row.domain)} close={close} busy={busy}>
     <div className="ms-why">{wantLine(row)}</div>
-    <form onSubmit={e=>{e.preventDefault();run(async()=>{done(await request("POST",{domain:row.domain,from:product.domain,body,...(name===null?{}:{name})},root+"/request"))})}}>
+    <form onSubmit={e=>{e.preventDefault();run(async()=>{done(await request("POST",{domain:row.domain,from:product.domain,body},root+"/request"))})}}>
       <label>How can you help them?<textarea rows={5} required maxLength={NOTE} value={body} onChange={e=>write(e.target.value)} placeholder={"Say what "+product.name+" can do for them."}/></label>
       <p className="ms-small ms-count">{n<20?"At least 20 characters":n+" of "+NOTE}</p>
-      {name!==null&&<NameField value={name} set={setName}/>}
-      <p className="ms-small">You can send one note. If they’re interested, a private conversation opens in Messages.</p>
+      <p className="ms-small">You can send one note. If they reply, you can keep talking in Messages.</p>
       {error}
       <button className="ds-btn" disabled={busy||n<20||!left}>{busy?"Sending…":"Send request"}</button>
       <p className="ms-small ms-center">You’ll have {Math.max(0,left-1)} free {left-1===1?"request":"requests"} left this month.</p>
@@ -70,7 +67,7 @@ export function Reach({domain,name,product,request,chat,sent}){
   if(!now)return null;
   const {talk}=now;
   if(talk){
-    const label=talk.state==="open"?"Open Chat":talk.state!=="waiting"?"View Chat":talk.incoming?"Answer Request":"Request Sent";
+    const label=talk.state==="open"?"Open Chat":talk.state!=="waiting"?"View Chat":talk.incoming?"Reply to Request":"Request Sent";
     return <button className={talk.state==="open"||(talk.state==="waiting"&&talk.incoming)?"is-main":""} onClick={()=>chat(talk.id)}><MessageSquare size={17}/>{label}</button>;
   }
   if(!now.need.length)return null;
@@ -85,7 +82,6 @@ function Linked({text}){
   return text.split(/(https?:\/\/[^\s<>"]*[^\s<>".,;:!?)\]])/g).map((s,i)=>i%2?<a key={i} href={s} target="_blank" rel="noopener noreferrer nofollow">{s}</a>:s);
 }
 function Message({m,who}){
-  if(m.kind==="yes")return <p className="ms-system">{m.mine?"You’re interested. You can now talk.":who+" is interested. You can now talk."}</p>;
   const card=m.kind!=="text";
   return <div className={"ms-message"+(m.mine?" is-mine":"")}>
     {card?<div className="ms-card">{m.kind==="email"?<Mail size={21}/>:<Video size={21}/>}<span><b>{m.kind==="email"?(m.mine?"You shared your email":who+" shared their email"):(m.mine?"You added a call link":who+" added a call link")}</b>
@@ -136,8 +132,8 @@ function useTyping(){
   useEffect(()=>()=>Object.values(timers.current).forEach(clearTimeout),[]);
   return who;
 }
-function Chat({id,request,leave,refresh,myName,view,typing}){
-  const [talk,set]=useState(null),[lost,lose]=useState(""),[body,write]=useState(""),[asking,ask]=useState(""),[name,setName]=useState(""),[sending,hold]=useState(false);
+function Chat({id,request,leave,refresh,view,typing}){
+  const [talk,set]=useState(null),[lost,lose]=useState(""),[body,write]=useState(""),[asking,ask]=useState(""),[sending,hold]=useState(false);
   const {busy,run,error}=useAction(),post=useAction(),scroll=useRef(null),count=useRef(0),left=useRef(false),input=useRef(null),told=useRef(0),turn=useRef(0);
   const [pending,hang]=useState(null),[shots,setShots]=useState([]),[picking,pickingNow]=useState(false),[over,setOver]=useState(false),[trouble,say]=useState(""),files=useRef(null);
   const load=useCallback(async()=>{
@@ -174,12 +170,13 @@ function Chat({id,request,leave,refresh,myName,view,typing}){
   if(!talk)return <section className="ms-chat"><div className="ms-empty">{lost?<><p role="alert">{lost}</p><button className="ds-btn" onClick={leave}>Back to Messages</button></>:<LoaderCircle className="animate-spin"/>}</div></section>;
   const who=personOf(talk),p=talk.with.product;
   const act=async(path,data)=>{
+    const before=turn.current;
     const r=await request("POST",{id,...data},root+"/"+path);
-    if(r.messages){turn.current++;set(r)}else await load();
+    // Something else changed while this was on its way, such as a star: this answer may not have it.
+    if(r.messages){const older=turn.current!==before;turn.current++;set(r);if(older)await load()}else await load();
     refresh();
   };
   const change=(path,data)=>run(()=>act(path,data));
-  const answer=yes=>change("answer",{yes,...(yes&&!myName?{name}:{})});
   async function submit(e){
     e.preventDefault();
     if(!body.trim()||sending||picking)return;
@@ -200,7 +197,7 @@ function Chat({id,request,leave,refresh,myName,view,typing}){
     setShots(now=>[...now,...good].slice(0,MAX_IMAGES));say(problem);pickingNow(false);
     input.current?.focus();
   }
-  const attach=talk.pictures&&talk.state==="open"&&!talk.locked;
+  const attach=talk.pictures&&(talk.state==="open"||(talk.state==="waiting"&&talk.incoming))&&!talk.locked;
   const drop=attach?{onDragOver:e=>{if(e.dataTransfer.types.includes("Files")){e.preventDefault();setOver(true)}},onDragLeave:e=>{if(!e.currentTarget.contains(e.relatedTarget))setOver(false)},
     onDrop:e=>{if(e.dataTransfer.files.length){e.preventDefault();setOver(false);add(e.dataTransfer.files)}}}:{};
   const paste=e=>{const list=[...e.clipboardData.files];if(attach&&list.length){e.preventDefault();add(list)}};
@@ -212,11 +209,8 @@ function Chat({id,request,leave,refresh,myName,view,typing}){
   }
   const keys=e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing&&!window.matchMedia("(pointer: coarse)").matches)submit(e)};
   const lock=(title,text,more)=><div className="ms-lock"><b>{title}</b><p>{text}</p>{more}</div>;
-  const interested=<form onSubmit={e=>{e.preventDefault();answer(true)}}>{!myName&&<NameField value={name} set={setName}/>}<button className="ds-btn" disabled={busy}>I’m interested</button></form>;
   const {state,incoming}=talk;
-  const foot=state==="waiting"?incoming?<div className="ms-answer">{interested}<div><button disabled={busy} onClick={()=>answer(false)}>Not now</button><button disabled={busy} onClick={()=>ask("block")}>Block</button></div><p>{who} can’t write again unless you’re interested.</p></div>:
-      lock("Waiting for "+who+"’s answer","You can write again if "+who+" is interested."):
-    state==="declined"?incoming?lock("You said not now",who+" can’t write to you. You can still change your mind.",interested):lock(who+" said not now","This conversation opens if they change their mind."):
+  const foot=state==="waiting"&&!incoming?lock("Waiting for "+who+"’s reply","You can write again when "+who+" replies."):
     state==="blocked"?lock("You blocked "+who,"Neither of you can write here.",<button disabled={busy} onClick={()=>change("block",{on:false})}>Unblock</button>):
     state==="closed"?lock("This conversation is closed","You can still read it."):
     talk.locked?lock("3 messages sent","You can write again when "+who+" replies."):
@@ -225,8 +219,9 @@ function Chat({id,request,leave,refresh,myName,view,typing}){
       {!!shots.length&&!body.trim()&&<p className="ms-hint">Write a message to go with {shots.length>1?"these images":"this image"}.</p>}
       <label>{attach&&<><input ref={files} type="file" accept={ACCEPT} multiple hidden onChange={e=>{const list=[...e.target.files];e.target.value="";add(list)}}/>
         <button type="button" className="ms-attach" aria-label="Add images" title={"Add images, up to "+MAX_IMAGES} disabled={picking||shots.length>=MAX_IMAGES} onClick={()=>files.current.click()}>{picking?<LoaderCircle size={20} className="animate-spin"/>:<ImagePlus size={21}/>}</button></>}
-        <textarea ref={input} rows={1} aria-label={"Message to "+who} placeholder="Write a message" maxLength={2000} value={body} onChange={e=>type(e.target.value)} onKeyDown={keys} onPaste={paste}/>
+        <textarea ref={input} rows={1} aria-label={"Message to "+who} placeholder={state==="waiting"?"Write a reply":"Write a message"} maxLength={2000} value={body} onChange={e=>type(e.target.value)} onKeyDown={keys} onPaste={paste}/>
         <button aria-label="Send message" disabled={sending||picking||!body.trim()}><ArrowUp size={20}/></button></label>
+      {state==="waiting"&&<p className="ms-once">{who} can’t write again unless you reply.</p>}
     </form>;
   return <>
     <section className={"ms-chat"+(over?" is-over":"")} {...drop} aria-label={"Conversation with "+titleOf(talk)}>
@@ -248,10 +243,9 @@ function Chat({id,request,leave,refresh,myName,view,typing}){
   </>;
 }
 const previewOf=t=>{
-  if(t.state==="waiting"&&!t.incoming)return "Request sent. Waiting for an answer";
-  if(t.state==="declined")return t.incoming?"You said not now":"Said not now";
+  if(t.state==="waiting"&&!t.incoming)return "Request sent. Waiting for a reply";
   if(t.state==="blocked")return "Blocked";
-  return {yes:t.last.mine?"You’re interested":"Interested. You can now talk",email:t.last.mine?"You shared your email":"Shared their email",call:t.last.mine?"You added a call link":"Added a call link"}[t.last.kind]||t.last.body;
+  return {email:t.last.mine?"You shared your email":"Shared their email",call:t.last.mine?"You added a call link":"Added a call link"}[t.last.kind]||t.last.body;
 };
 export default function Messages({request,product,view}){
   const [data,set]=useState(null),[error,warn]=useState(""),[filter,choose]=useState("all");
@@ -288,7 +282,7 @@ export default function Messages({request,product,view}){
       {!rows.length&&<div className="ms-none"><p>{{all:data.rows.length?"Nothing here right now.":"No conversations yet. Find founders who need what you make, and send a request.",unread:"You’ve read everything.",starred:"Star a conversation to find it here."}[now]}</p>
         {!data.rows.length&&<button className="ds-btn" onClick={()=>go("?"+new URLSearchParams({discover:product.domain,tab:"demand"}))}>See who needs you</button>}</div>}
     </section>
-    {id?<Chat key={id} typing={!!typing[id]} {...{id,request,leave,refresh,view}} myName={data.name}/>:<section className="ms-chat ms-blank"><div className="ms-empty"><MessageSquare size={30}/><p>Choose a conversation to read it here.</p></div></section>}
+    {id?<Chat key={id} typing={!!typing[id]} {...{id,request,leave,refresh,view}}/>:<section className="ms-chat ms-blank"><div className="ms-empty"><MessageSquare size={30}/><p>Choose a conversation to read it here.</p></div></section>}
   </div>;
 }
 
