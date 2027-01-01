@@ -4,7 +4,7 @@ import {installCommunity} from "./community.js";
 import {installNotifications} from "./communityNotify.js";
 import {installInsights} from "./founderInsights.js";
 import {installPromotions} from "./promotions.js";
-import {installOwnership,confirmedDomains,provesDomain} from "./ownership.js";
+import {provenByLogin} from "./ownership.js";
 import {transaction} from "./adPayments.js";
 import {randomBytes,randomInt} from "node:crypto";
 import nodemailer from "nodemailer";
@@ -19,9 +19,6 @@ const {user,pass,from,host,port}=config.mail;
 const smtp=user && pass && from && /^smtp(pro)?\.zoho\.(com|in|eu|com\.au|jp|ca)$/i.test(host)
   ? nodemailer.createTransport({host,port,secure:port===465,requireTLS:true,auth:{user,pass},connectionTimeout:12000,socketTimeout:20000}) : null;
 
-/** What the browser may know about an account. */
-export const accountInfo=async(db,u)=>({email:u._id,domains:u.domains,confirmed:await confirmedDomains(db,u),admin:isAdmin(u)});
-
 export async function installFounders(app,{db,digest,wrap,fail,mail=smtp,scan}){
   const users=db.collection("founders");
   const sessions=db.collection("founderSessions");
@@ -30,7 +27,7 @@ export async function installFounders(app,{db,digest,wrap,fail,mail=smtp,scan}){
   const listings=db.collection("listings");
   for(const col of [sessions,challenges,limits]) await col.createIndex({expiresAt:1},{expireAfterSeconds:0});
   const base="/api/discovery";
-  const info=u=>accountInfo(db,u);
+  const info=u=>({email:u._id,domains:u.domains,admin:isAdmin(u)});
   const sid=req=>digest("session:"+req.cookies[sessionCookie]);
   async function permitted(key,max,ms){
     const now=Date.now();
@@ -44,13 +41,13 @@ export async function installFounders(app,{db,digest,wrap,fail,mail=smtp,scan}){
     await sessions.insertOne({_id:digest("session:"+value),email:u._id,expiresAt:new Date(Date.now()+month)});
     await users.updateOne({_id:u._id},{$set:{lastLogin:new Date()}});
     res.cookie(sessionCookie,value,{...settings,maxAge:month});
-    res.json(await info(u));
+    res.json(info(u));
   }
   app.use(base,wrap(async(req,res,next)=>{
     if(req.cookies[sessionCookie]){
       try{
         const session=await sessions.findOne({_id:sid(req),expiresAt:{$gt:new Date()}});
-        if(session)req.founder=await users.findOne({_id:session.email},{projection:{domains:1,verifiedAt:1,promoteGuideSeen:1,bookmarks:1,proofs:1}});
+        if(session)req.founder=await users.findOne({_id:session.email},{projection:{domains:1,verifiedAt:1,promoteGuideSeen:1,bookmarks:1}});
       }catch(e){
         if(!req.path.startsWith("/go/"))throw e;
       }
@@ -113,30 +110,22 @@ export async function installFounders(app,{db,digest,wrap,fail,mail=smtp,scan}){
     }
     res.json({sent:true});
   }));
-  /** Connects a product. Callers must have confirmed ownership first. Returns null when the account already has another product. */
-  const connect=(email,domain,proof)=>transaction(db,async session=>{
-    const user=await users.findOneAndUpdate({_id:email,$or:[{domains:domain},{"domains.0":{$exists:false}}]},
-      {$addToSet:{domains:domain}},{session,returnDocument:"after",includeResultMetadata:false});
-    if(!user)return null;
-    if(proof){
-      user.proofs=[...(user.proofs||[]).filter(x=>x.domain!==domain),proof];
-      await users.updateOne({_id:email},{$set:{proofs:user.proofs}},{session});
-    }
-    await listings.updateOne({domain},{$set:{submittedAt:new Date()}},{session});
-    return user;
-  });
-  installOwnership(app,{db,digest,wrap,fail,permitted,mail,from,connect,reply:async(res,u)=>res.json(await info(u))});
-  // Only a founder who owns the domain can add it. A login email on that domain is already proof.
+  // Only a founder who owns the domain can add it. Their login email, verified with a code, must be on that domain.
   app.post(base+"/submit",wrap(async(req,res)=>{
     if(!req.founder)return fail(res,"Please log in.",401);
     const domain=String(req.body.domain);
-    if(req.founder.domains.includes(domain))return res.json(await info(req.founder));
+    if(req.founder.domains.includes(domain))return res.json(info(req.founder));
     if(!await listings.findOne({domain,scannedAt:{$exists:true}},{projection:{_id:1}}))return fail(res,"Product not found.",404);
     if(req.founder.domains.length)return fail(res,"Each account can have only one product.",409);
-    if(!provesDomain(req.founder._id,domain))return res.status(403).json({error:"Confirm you own this product first.",prove:true});
-    const u=await connect(req.founder._id,domain);
+    if(!provenByLogin(req.founder,domain))return fail(res,"To add this product, use an account with your email at "+domain+".",403);
+    const u=await transaction(db,async session=>{
+      const user=await users.findOneAndUpdate({_id:req.founder._id,"domains.0":{$exists:false}},
+        {$addToSet:{domains:domain}},{session,returnDocument:"after",includeResultMetadata:false});
+      if(user)await listings.updateOne({domain},{$set:{submittedAt:new Date()}},{session});
+      return user;
+    });
     if(!u)return fail(res,"Each account can have only one product.",409);
-    res.json(await info(u));
+    res.json(info(u));
   }));
   app.post(base+"/bookmark",wrap(async(req,res)=>{
     if(!req.founder)return fail(res,"Please log in.",401);

@@ -139,16 +139,11 @@
 .submit-strip{justify-content:space-between;background:#eceeff;border-radius:20px;padding:26px}
 .submit-strip strong{letter-spacing:-.035em;font-size:23px}
 .founder-dialog{width:min(430px,92%);padding:32px;border:0;border-radius:24px;color:#121322;box-shadow:0 24px 90px #10122233;margin:auto}
-.founder-dialog label small{display:block;margin-top:7px;font-size:13px;line-height:1.45;font-weight:400;color:#58677e}
-.founder-dialog .own-help{margin:18px 0 0;font-size:13px;color:#58677e}
-.founder-dialog .own-help a{color:var(--blue);text-decoration:underline}
-.own-strip{display:flex;align-items:center;gap:14px;margin:16px 0;padding:16px 18px;border:1px solid #d5d9fb;border-radius:14px;background:#f7f8ff}
-.own-strip>svg{flex:none;color:var(--blue)}
-.own-strip>div{flex:1;min-width:0}
-.own-strip strong{display:block;font-size:15px;overflow-wrap:anywhere}
-.personal .own-strip p{margin:3px 0 0;font-size:14px;color:#58677e}
-.own-strip .ds-btn{flex:none;padding:11px 16px;font-size:14px}
-@media(max-width:620px){.own-strip{display:grid;grid-template-columns:auto 1fr;align-items:start}.own-strip .ds-btn{grid-column:1/-1;width:100%}}
+.founder-dialog .email-hint svg{flex:none;margin-top:1px}
+.founder-dialog .email-hint span{min-width:0;overflow-wrap:anywhere}
+.founder-dialog .email-hint.is-match{color:#08705c}
+.founder-dialog .email-hint.is-wrong{color:#8a4b10}
+.founder-dialog label small{display:flex;gap:6px;margin-top:7px;font-size:13px;line-height:1.45;font-weight:400;color:#58677e}
 .founder-dialog::backdrop{background:#0d102664;backdrop-filter:blur(5px)}
 .founder-dialog .close-auth{position:absolute;top:16px;right:16px;padding:6px;color:#626572}
 .founder-dialog h2{font-size:30px;margin:18px 0 8px}

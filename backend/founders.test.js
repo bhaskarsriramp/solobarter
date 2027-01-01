@@ -25,12 +25,12 @@ test("OTP, account persistence and directional recommendations",{skip:!process.e
     for(const name of ["listings","limits","founders","founderSessions","founderCodes","productInvites","founderOutreach","productActivity","productAnalyticsAccess","adLedger","adCampaigns","adAccounts","adSettings","landingEvents","founderInterests","founderUsage","productReviews","productComments","communityEmails"])await db.collection(name).drop().catch(e=>{if(e.code!==26)throw e});
     await connection.close();
   });
-  let code,lastCode;
+  let code;
   const sent=[];
   const app=express();
   app.use(express.json(),cookieParser(),(req,res,next)=>{req.owner="test-browser";next()});
   await installFounders(app,{db,scan:async domain=>({name:"Demo",domain,scannedAt:new Date(),offers:["SEO"],needs:["Docs"]}),
-    mail:{sendMail:async({text})=>{if(text.startsWith("Your SoloSaaS")){code=text.match(/\d{6}/)[0];lastCode=text}else sent.push(text);return {messageId:"fake"}}},
+    mail:{sendMail:async({text})=>{if(text.startsWith("Your SoloSaaS")){code=text.match(/\d{6}/)[0]}else sent.push(text);return {messageId:"fake"}}},
     digest:s=>createHmac("sha256",config.jwtSecret).update(s).digest("hex"),
     wrap:f=>(req,res,next)=>f(req,res,next).catch(next),fail:(res,error,status=400)=>res.status(status).json({error})});
   const server=app.listen(0,"127.0.0.1");
@@ -44,7 +44,7 @@ test("OTP, account persistence and directional recommendations",{skip:!process.e
     cookie=res.headers.get("set-cookie")?.split(";")[0] || cookie;
     return res.json();
   }
-  const email="test@example.org",creds={email,password:randomUUID()};
+  const email="test@one.test",creds={email,password:randomUUID()};
   for(const event of ["scan_click","scan_cta","list_click","scan_complete"])await call("landing-event",200,{event});
   await call("landing-event",400,{event:"unknown"});
   assert.equal((await db.collection("landingEvents").findOne({scan_click:1})).scan_complete,1);
@@ -60,23 +60,10 @@ test("OTP, account persistence and directional recommendations",{skip:!process.e
     {domain:"four.test",offers:["Docs"],needs:[],scannedAt:new Date()}
   ]);
   await call("feed?domain=one.test",403);
-  // A product needs a code sent to an address on its own domain.
-  assert.equal((await call("submit",403,{domain:"one.test"})).prove,true);
+  // The login email must be on the product's domain.
+  await call("submit",403,{domain:"two.test"});
   await call("submit",404,{domain:"missing.test"});
-  const own=(action,status,body)=>call("ownership/"+action,status,{domain:"one.test",...body});
-  for(const bad of ["me@two.test","me@example.org","me@evil-one.test","me@one.test.example.org","me@sub.one.test","nope"])await own("send",400,{email:bad});
-  await own("send",404,{domain:"missing.test",email:"me@missing.test"});
-  await own("confirm",400,{code:"123456"});
-  await own("send",200,{email:"Me@One.test"});
-  assert.ok(lastCode.includes(email)&&lastCode.includes("one.test"));
-  await own("send",429,{email:"me@one.test"});
-  await own("confirm",400,{code:"000000"});
-  await own("confirm",400,{domain:"two.test",code});
-  const owned=await own("confirm",200,{code});
-  assert.deepEqual([owned.domains,owned.confirmed],[["one.test"],["one.test"]]);
-  await own("confirm",400,{code});
-  await call("submit",200,{domain:"one.test"});
-  await own("send",409,{domain:"two.test",email:"me@two.test"});
+  for(let i=0;i<2;i++)assert.deepEqual((await call("submit",200,{domain:"one.test"})).domains,["one.test"]);
   await call("submit",409,{domain:"two.test"});
   assert.equal((await db.collection("listings").findOne({domain:"two.test"})).submittedAt,undefined);
   await call("auth/logout",200,{});
@@ -90,12 +77,6 @@ test("OTP, account persistence and directional recommendations",{skip:!process.e
   const feed=await call("feed?domain=one.test",200);
   await call("admin/insights",403);
   await call("analytics?domain=one.test",200);
-  // An account connected before ownership checks keeps Discover, but not the statistics.
-  const proofs=(await db.collection("founders").findOne({_id:email})).proofs;
-  assert.equal(proofs[0].email,"me@one.test");
-  await db.collection("founders").updateOne({_id:email},{$unset:{proofs:""}});
-  await call("analytics?domain=one.test",403);
-  await call("feed?domain=one.test",200);
   for(const bad of [{page:"other",seconds:5},{page:"tools",seconds:61},{page:"tools",seconds:-1}])await call("usage",400,bad);
   await call("usage",200,{page:"tools",seconds:30,opened:true,session:true});
   await call("usage",200,{page:"promote",seconds:12,opened:true});
@@ -121,6 +102,9 @@ test("OTP, account persistence and directional recommendations",{skip:!process.e
   await call("auth/signup",200,admin);
   await call("auth/verify",200,{email:admin.email,code});
   const adminCookie=cookie;
+  // The admin adds a product without a domain email.
+  assert.deepEqual((await call("submit",200,{domain:"three.test"})).domains,["three.test"]);
+  await db.collection("founders").updateOne({_id:admin.email},{$set:{domains:[]}});
   const report=await call("analytics?domain=four.test",200);
   assert.deepEqual(report.totals,{impression:2,view:4,viewers:2,visit:1,save:1});
   assert.equal(report.current,0);

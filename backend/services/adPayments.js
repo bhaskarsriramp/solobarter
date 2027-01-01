@@ -66,7 +66,7 @@ export function installCheckout(app,{db,wrap,fail,permitted,settings,client,owne
     if(!client||!settings.enabled)return fail(res,"Test checkout is unavailable.",503);
     const {domain,cents}=req.body||{};
     if(!await owned(req,domain))return fail(res,"Founder access required.",403);
-    if(!await confirmed(req,domain))return fail(res,"Confirm you own this product first.",403);
+    if(!await confirmed(req,domain))return fail(res,"Only the founder who owns this product can promote it.",403);
     if(![1000,2500,5000,10000].includes(cents))return fail(res,"Select a top-up amount.");
     if(!await permitted("orders:"+req.founder._id,10,3600000))return fail(res,"Too many checkout attempts.",429);
     const order=await client.orders.create({amount:cents,currency:"USD",receipt:randomUUID()});

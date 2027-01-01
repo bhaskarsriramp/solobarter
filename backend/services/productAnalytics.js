@@ -147,7 +147,7 @@ export async function installAnalytics(app,{db,wrap,fail,digest,permitted,noteIn
     const p=await listing(domain);
     if(!p)return fail(res,"Product unavailable.",404);
     const {owner,claimed}=await productOwner(db,p,domain);
-    if(!admin&&!await isOwner(db,u._id,domain))return fail(res,"Confirm you own this product to see its statistics.",403);
+    if(!admin&&!await isOwner(db,u._id,domain))return fail(res,"Statistics are only shown to the founder who owns this product.",403);
     const range=req.query.range??"all";
     if(!ranges.has(range))return fail(res,"Invalid date range.");
     const [report,current]=await Promise.all([

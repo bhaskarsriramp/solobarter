@@ -32,7 +32,7 @@ test("Prepaid ranking, checkout, deduplication and one charge per account",{skip
   await listings.insertMany([p,...[[domain,["SEO"]],["free.test",["SEO","Ads"]],["unrelated.test",["Video"]]].map(([domain,offers])=>({domain,offers,needs:[],scannedAt:new Date()}))]);
   const ad=await listings.findOne({domain});
   await db.collection("founders").insertOne({_id:owner,domains:[domain],verifiedAt:new Date()});
-  await db.collection("founders").insertOne({_id:"other",domains:[domain],verifiedAt:new Date(),proofs:[{domain}]});
+  await db.collection("founders").insertOne({_id:"other",domains:[domain],verifiedAt:new Date()});
   const app=express();
   installAdWebhook(app,db,settings,client);
   app.use(express.json(),(req,res,next)=>{
@@ -62,7 +62,8 @@ test("Prepaid ranking, checkout, deduplication and one charge per account",{skip
   // Connected without proof of ownership: no top-ups and no campaigns.
   assert.equal((await post("order",{domain,cents:1000})).status,403);
   assert.equal((await post("campaign",campaign)).status,403);
-  await db.collection("founders").updateOne({_id:owner},{$set:{proofs:[{domain}]}});
+  await db.collection("founders").countDocuments({_id:owner});
+  await db.collection("productInvites").insertMany([owner,"other"].map(linkedTo=>({domain,linkedTo,usedAt:new Date()})));
   assert.equal((await post("campaign",campaign)).status,400);
   assert.equal((await post("order",{domain,cents:1000})).status,200);
   const event={event:"payment.captured",payload:{payment:{entity:payment}}};

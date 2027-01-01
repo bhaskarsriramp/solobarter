@@ -56,7 +56,7 @@ export async function installPromotions(app,{db,digest,wrap,fail,permitted,recor
       await campaigns.updateOne({_id:p._id,owner},{$set:{active:false}});
       return res.json({ok:true});
     }
-    if(!await isOwner(db,owner,domain))return fail(res,"Confirm you own this product first.",403);
+    if(!await isOwner(db,owner,domain))return fail(res,"Only the founder who owns this product can promote it.",403);
     const r=await policy();
     if(active!==true||price!==r.price)return fail(res,"The click price changed. Reload and try again.");
     if(!settings.enabled||r.paused)return fail(res,"Promotions are currently paused.",409);
