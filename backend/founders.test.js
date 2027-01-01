@@ -11,7 +11,7 @@ import {locationFor,summarize,activityReport} from "./services/productAnalytics.
 test("Location reporting adds cities up into countries and never shows a city",()=>{
   assert.equal(locationFor("::ffff:8.8.8.8").country,"US");
   assert.equal(locationFor("127.0.0.1").country,"");
-  const result=summarize([3,2].map(view=>({_id:{country:"US",city:"City"+view},viewers:view,view,visit:1,save:0})));
+  const result=summarize([3,2].map(view=>({_id:{country:"US",city:"City"+view},view,visit:1})));
   assert.equal(result.countries[0].view,5);
   assert.equal(result.totals.visit,2);
   assert.ok(!JSON.stringify(result).includes("City"));
@@ -109,8 +109,7 @@ test("OTP, account persistence and directional recommendations",{skip:!process.e
   assert.deepEqual((await call("submit",200,{domain:"three.test"})).domains,["three.test"]);
   await db.collection("founders").updateOne({_id:admin.email},{$set:{domains:[]}});
   const report=await call("analytics?domain=four.test",200);
-  assert.deepEqual(report.totals,{impression:2,view:4,viewers:2,visit:1,save:1});
-  assert.equal(report.current,0);
+  assert.deepEqual(report.totals,{impression:2,view:4,visit:2});
   assert.equal(report.countries[0].view,4);
   assert.equal(report.cities,undefined);
   await call("analytics?domain=four.test&range=bad",400);
@@ -136,21 +135,22 @@ test("OTP, account persistence and directional recommendations",{skip:!process.e
     {...fixture,_id:"a",view:new Date(midnight-30*day),save:new Date(midnight-6*day)},
     ...[-29*day,-7*day,-6*day,-1,0,3600000].map(ms=>({...fixture,actor:"a",view:new Date(midnight+ms),bucket:midnight+Math.floor(ms/3600000)*3600000})),
     {...fixture,_id:"impressionOnly",impression:new Date(midnight-9*day)},
-    {...fixture,_id:"b",view:new Date(midnight-7*day),visit:new Date(midnight)}
+    {...fixture,_id:"b",view:new Date(midnight-7*day),visit:new Date(midnight)},
+    {...fixture,_id:"c1",actor:"c",bucket:midnight+3600000,visit:new Date(midnight+3600000),visitCount:2},
+    {...fixture,_id:"c2",actor:"c",bucket:midnight-9*day,visit:new Date(midnight-9*day),visitCount:1}
   ]);
   const history=range=>activityReport(activity,"history",range,now);
   const today=await history("today");
   assert.deepEqual(today.series.map(p=>p.view),[1,1,0]);
-  assert.deepEqual(today.totals,{impression:0,view:2,viewers:1,save:0,visit:1});
+  assert.deepEqual(today.totals,{impression:0,view:2,visit:3});
   const week=await history("7d");
   assert.deepEqual(week.series.map(p=>p.view),[1,0,0,0,0,1,2]);
-  assert.deepEqual(week.totals,{impression:0,view:4,viewers:1,save:1,visit:1});
+  assert.deepEqual(week.totals,{impression:0,view:4,visit:3});
   assert.equal(week.countries[0].view,4);
-  assert.equal(week.countries[0].viewers,1);
-  assert.deepEqual(week.series.map(p=>p.viewers),[1,0,0,0,0,1,1]);
-  assert.deepEqual(today.series.map(p=>p.viewers),[1,1,0]);
-  assert.equal((await history("all")).totals.viewers,2);
-  assert.equal((await activityReport(activity,"empty","all",now)).totals.viewers,0);
+  // The same person's clicks all count: two in one hour, one on another day, plus an older document without a count.
+  assert.deepEqual(today.series.map(p=>p.visit),[1,2,0]);
+  assert.deepEqual([(await history("30d")).totals.visit,(await history("30d")).series.find(p=>p.time.startsWith("2026-02-20")).visit],[4,1]);
+  assert.equal((await activityReport(activity,"empty","all",now)).totals.visit,0);
   assert.equal((await history("30d")).totals.view,7);
   assert.equal((await history("all")).series.length,31);
   assert.equal((await history("all")).totals.view,8);

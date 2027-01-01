@@ -1,11 +1,11 @@
 import React,{useEffect,useRef,useState} from "react";
-import {ArrowUpRight,Bookmark,Eye,MapPin,RefreshCw,Layers,Users} from "lucide-react";
+import {ArrowUpRight,Eye,MapPin,RefreshCw,Layers} from "lucide-react";
 import "./productAnalytics.css";
 
 const regions=new Intl.DisplayNames(["en"],{type:"region"});
 const country=code=>/^[A-Z]{2}$/.test(code)?regions.of(code):"Unknown";
 const ranges={today:"Today","7d":"Last 7 days","30d":"Last 30 days",all:"All time"};
-const metrics=[["impression","Impressions","#8944b8"],["view","Page views","#394be1"],["viewers","Unique visitors","#ab2466"],["save","Saves","#00826e"],["visit","Visit clicks","#c35911"]];
+const metrics=[["impression","Impressions","#8944b8"],["view","Page views","#394be1"],["visit","Visit clicks","#c35911"]];
 function ActivityChart({series,hourly}){
   const host=useRef(null);
   const [width,resize]=useState(600);
@@ -51,7 +51,7 @@ function ActivityChart({series,hourly}){
         })}
         <line x1={x(selected)} x2={x(selected)} y1={12} y2={173} stroke="#a3aec5" strokeDasharray="4 4"/>
         {visible.map(([key,,color],j)=><g key={key}>
-          <polyline points={series.map((p,i)=>x(i)+","+y(p[key])).join(" ")} fill="none" stroke={color} strokeWidth="2.5" strokeLinejoin="round" strokeDasharray={["none","7 4","2 4","10 3 2 3","5 3"][j]}/>
+          <polyline points={series.map((p,i)=>x(i)+","+y(p[key])).join(" ")} fill="none" stroke={color} strokeWidth="2.5" strokeLinejoin="round" strokeDasharray={["none","7 4","5 3"][j]}/>
           <circle cx={x(selected)} cy={y(point[key])} r={6-j} fill={color} stroke="white"/>
         </g>)}
       </svg>
@@ -118,9 +118,7 @@ export default function ProductAnalytics({request,product,products,founders=[]})
       <div className="pa-cards">
         {[[Layers,"Impressions",data.totals.impression,"Half the listing visible for 1 second"],
           [Eye,"Page views",data.totals.view,"Opened the full profile or dialog"],
-          [Users,"Unique visitors",data.totals.viewers,"Distinct profile viewers"],
-          [Bookmark,"Unique savers",data.totals.save,data.current+" currently saved"],
-          [ArrowUpRight,"Unique Visit clicks",data.totals.visit,"Clicked through to the website"]].map(([Icon,label,n,note])=>
+          [ArrowUpRight,"Visit clicks",data.totals.visit,"Clicked through to the website"]].map(([Icon,label,n,note])=>
           <div key={label}><span><Icon size={17}/>{label}</span><strong>{n.toLocaleString()}</strong><small>{note}</small></div>)}
       </div>
       {data.series?.length>0&&<ActivityChart series={data.series} hourly={range==="today"}/>}

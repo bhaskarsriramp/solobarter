@@ -88,6 +88,53 @@ export function useUnread(on){
   return on?count:0;
 }
 
+const codeOf=page=>[...page.querySelectorAll("script[type=module][src]")].map(s=>s.getAttribute("src")).join();
+/** Nothing typed, no image waiting and no window open, so loading the page again loses nothing. */
+const nothingOpen=()=>!document.querySelector("dialog[open],.ms-shots li,[role=menu]")&&
+  ![...document.querySelectorAll("textarea,input:is([type=text],[type=email],[type=password],[type=url],[type=number],[type=search],:not([type]))")].some(i=>i.value.trim());
+/**
+ * After a release, pages that were already open still run the old code. They notice when they connect again,
+ * and load the new one when it disturbs nobody: in the background, when changing tabs, or in a quiet conversation.
+ */
+export function useNewVersion(on,tab){
+  const old=useRef(false),first=useRef(true),now=useRef(tab);
+  const update=()=>{
+    if(!old.current||!nothingOpen())return;
+    try{
+      if(Date.now()-Number(sessionStorage.getItem("solo.updated")||0)<600000)return;
+      sessionStorage.setItem("solo.updated",Date.now());
+    }catch{return}
+    window.location.reload();
+  };
+  const check=useRef(0),timer=useRef(0);
+  async function look(){
+    if(old.current||Date.now()-check.current<10000)return;
+    check.current=Date.now();
+    try{
+      const r=await fetch("/",{cache:"no-store"}),mine=codeOf(document);
+      const latest=r.ok&&codeOf(new DOMParser().parseFromString(await r.text(),"text/html"));
+      old.current=!!(mine&&latest&&mine!==latest);
+    }catch{}
+  }
+  useLive(e=>{
+    if(e.type!=="ready")return;
+    if(first.current){first.current=false;return}
+    // The server restarts a moment before the new page is in place. Pages also shouldn't all ask at once.
+    clearTimeout(timer.current);timer.current=setTimeout(look,15000+Math.random()*15000);
+  });
+  useEffect(()=>{if(now.current!==tab){now.current=tab;update()}},[tab]);
+  useEffect(()=>{
+    if(!live||!on)return;
+    let used=Date.now();
+    const active=()=>{used=Date.now()},seen=()=>{if(!document.hidden&&Date.now()-check.current>300000)look()};
+    const quiet=setInterval(()=>{if(old.current&&(document.hidden||(now.current==="messages"&&Date.now()-used>4000)))update()},2000);
+    for(const e of ["pointerdown","keydown","wheel","touchstart"])window.addEventListener(e,active,{passive:true});
+    document.addEventListener("visibilitychange",seen);
+    return ()=>{clearInterval(quiet);clearTimeout(timer.current);document.removeEventListener("visibilitychange",seen);
+      for(const e of ["pointerdown","keydown","wheel","touchstart"])window.removeEventListener(e,active)};
+  },[on]);
+}
+
 /** A short notice for news that arrives while the founder is on another page. */
 export function LiveNotice({target,tab}){
   const [news,set]=useState(null);

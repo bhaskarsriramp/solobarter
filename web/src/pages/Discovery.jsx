@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import {LoaderCircle, LogOut, Compass, Menu, MessageSquare, X, BarChart3, Megaphone, Shield} from "lucide-react";
-import {useTimeSpent,useUnread,BackToTop,LiveNotice} from "./founderActivity";
+import {useTimeSpent,useUnread,useNewVersion,BackToTop,LiveNotice} from "./founderActivity";
 import LandingV2,{landingEvent} from "./LandingV2";
 import {TITLE} from "../../seo/site.mjs";
 /** Loaded after the landing page, see launch.jsx. */
@@ -81,7 +81,7 @@ export default function Discovery(){
   const requested=params.get("discover");
   useTimeSpent(account&&!admin&&!claim&&(feed?{useful:"tools",demand:"needs"}[tab]||tab:domain?"listing":null));
   const target=account?.domains.includes(requested)?requested:account?.domains[0];
-  const unread=useUnread(!!target);
+  const unread=useUnread(!!target);useNewVersion(!!target,feed?tab:"");
   const adding=feed&&account&&!target;
   const connected=account?.domains.includes(domain);
   const back=from&&account?.domains.includes(from)?"?"+new URLSearchParams({discover:from,tab}):

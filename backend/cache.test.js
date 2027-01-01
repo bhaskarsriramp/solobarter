@@ -75,7 +75,7 @@ test("Batches add up impressions by visitor and place",{skip:!process.env.TEST_M
   t.after(async()=>{await c.dropDatabase();await c.close()});
   const col=c.db.collection("productActivity"),listing=new mongoose.Types.ObjectId().toString();
   const e={key:"k",listing,actor:"v",bucket:0,at:Date.now(),action:"impression",country:"IN",city:"Hyderabad"};
-  assert.equal(await storeBatch(col,[e,e,{...e,action:"visit"}]),3);
+  assert.equal(await storeBatch(col,[e,e,{...e,action:"visit"},{...e,action:"visit"}]),4);
   const row=await col.findOne({_id:"k"});
-  assert.deepEqual([row.impressionCount,row.country,row.city,row.visit instanceof Date,String(row.listing)],[2,"IN","Hyderabad",true,listing]);
+  assert.deepEqual([row.impressionCount,row.visitCount,row.country,row.city,row.visit instanceof Date,String(row.listing)],[2,2,"IN","Hyderabad",true,listing]);
 });

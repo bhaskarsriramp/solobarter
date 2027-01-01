@@ -57,7 +57,7 @@ export function Shots({shots,remove}){
 export function Pictures({images}){
   const [open,show]=useState(-1),one=images.length===1;
   return <><div className={"ms-pictures"+(one?" is-one":"")}>{images.map((i,n)=><button type="button" key={i.id||i.key} aria-label={"Open image "+(n+1)+" of "+images.length} onClick={()=>show(n)}
-      style={one?{aspectRatio:Math.min(2,Math.max(.6,i.w/i.h)),width:Math.min(280,Math.max(140,i.w))}:undefined}><img loading="lazy" src={srcOf(i)} alt=""/></button>)}</div>
+      style={one?{aspectRatio:Math.min(4,Math.max(.6,i.w/i.h)),width:Math.min(i.w<i.h?230:360,Math.max(140,i.w))}:undefined}><img loading="lazy" src={srcOf(i)} alt=""/></button>)}</div>
     {open>=0&&<Viewer images={images} start={open} close={()=>show(-1)}/>}</>;
 }
 function Viewer({images,start,close}){

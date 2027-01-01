@@ -14,6 +14,7 @@
 .product-analytics table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 .product-analytics :is(td,th){padding:12px 6px;text-align:right;border-bottom:1px solid #edf0f4}
 .product-analytics :is(td,th):first-child{text-align:left}
+.product-analytics :is(td,th){overflow-wrap:normal;word-break:normal}
 .product-analytics .pa-access{margin-top:24px}
 .product-analytics form p{width:100%}
 .product-analytics .pa-ranges,.pa-legend,.pa-readout{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -31,6 +32,7 @@
 @media(max-width:540px){
  .product-analytics .pa-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
  .pa-cards>div{padding:12px}
+ .product-analytics .pa-table{padding:4px 10px}.product-analytics :is(td,th){font-size:13px;padding:12px 4px}
  .product-analytics .pa-cards span{font-size:13px;gap:5px}
  .pa-cards>div:nth-child(3){grid-column:1/-1}
  .product-analytics .pa-ranges{display:grid;grid-template-columns:1fr 1fr}

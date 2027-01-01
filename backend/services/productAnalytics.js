@@ -5,10 +5,9 @@ import {isAdmin} from "./discoveryAdmin.js";
 import {isOwner} from "./ownership.js";
 
 const base="/api/discovery";
-const statsFields=["impression","view","save","visit"];
-const repeated=new Set(["impression","view"]);
-const reportFields=[...statsFields,"viewers"];
-const zero=()=>({impression:0,view:0,viewers:0,save:0,visit:0});
+/** Every one of these counts, also when the same person comes back. */
+const statsFields=["impression","view","visit"];
+const zero=()=>({impression:0,view:0,visit:0});
 
 export function locationFor(ip){
   try{
@@ -22,12 +21,12 @@ export function summarize(rows){
   const totals=zero(),countries=new Map();
   for(const {_id:{country},...counts} of rows){
     if(!countries.has(country))countries.set(country,{country,...zero()});
-    for(const field of reportFields){
+    for(const field of statsFields){
       totals[field]+=counts[field]||0;
       countries.get(country)[field]+=counts[field]||0;
     }
   }
-  const rank=(a,b)=>b.view-a.view||b.visit-a.visit||b.save-a.save;
+  const rank=(a,b)=>b.view-a.view||b.visit-a.visit;
   return {totals,countries:[...countries.values()].sort(rank)};
 }
 
@@ -38,30 +37,16 @@ export async function activityReport(activity,listing,range,now=new Date()){
   const step=days===1?hour:day;
   const midnight=Math.floor(+now/day)*day;
   const start=days?midnight-(days-1)*day:0;
-  // Legacy documents use the visitor digest as _id and can contain actions from different days.
-  // Both facets group by actor before counting distinct profile viewers.
-  const counts={viewers:{$sum:{$cond:[{$gt:["$view",0]},1,0]}}},flags={},perPerson={};
-  for(const field of statsFields){
-    const op=repeated.has(field)?"$sum":"$max";
-    flags[field]={[op]:{$cond:[{$eq:["$event.kind",field]},"$event.count",0]}};
-    perPerson[field]={[op]:"$"+field};
-    counts[field]={$sum:"$"+field};
-  }
+  // Older documents have a time but no count, which means one.
+  const counts=Object.fromEntries(statsFields.map(f=>[f,{$sum:{$cond:[{$eq:["$event.kind",f]},"$event.count",0]}}]));
   const [result]=await activity.aggregate([
     {$match:{listing,...(days?{$or:[{bucket:{$gte:start}},{bucket:{$exists:false}}]}:{})}},
-    {$project:{actor:{$ifNull:["$actor","$_id"]},country:1,city:1,
-      event:statsFields.map(kind=>({kind,at:"$"+kind,count:{$ifNull:["$"+kind+"Count",1]}}))}},
+    {$project:{country:1,event:statsFields.map(kind=>({kind,at:"$"+kind,count:{$ifNull:["$"+kind+"Count",1]}}))}},
     {$unwind:"$event"},
     {$match:{"event.at":{$gte:new Date(start),$lte:now}}},
-    {$group:{_id:{actor:"$actor",time:{$dateTrunc:{date:"$event.at",unit:step===hour?"hour":"day"}}},
-      country:{$first:"$country"},city:{$first:"$city"},...flags}},
     {$facet:{
-      timeline:[{$group:{_id:"$_id.time",...counts}},{$sort:{_id:1}}],
-      locations:[
-        {$sort:{"_id.time":1}},
-        {$group:{_id:"$_id.actor",country:{$first:"$country"},city:{$first:"$city"},...perPerson}},
-        {$group:{_id:{country:"$country",city:"$city"},...counts}}
-      ]
+      timeline:[{$group:{_id:{$dateTrunc:{date:"$event.at",unit:step===hour?"hour":"day"}},...counts}},{$sort:{_id:1}}],
+      locations:[{$group:{_id:{country:"$country"},...counts}}]
     }}
   ]).toArray();
   const points=new Map(result.timeline.map(({_id,...values})=>[+_id,values]));
@@ -81,7 +66,7 @@ export async function productOwner(db,p,domain,session){
 /** One hourly document per visitor and listing, with the country and city it came from. */
 function activityUpdate(e){
   const update={$setOnInsert:{listing:new mongoose.Types.ObjectId(String(e.listing)),actor:e.actor,bucket:e.bucket,country:e.country,city:e.city},$min:{[e.action]:new Date(e.at)}};
-  if(repeated.has(e.action))update.$inc={[e.action+"Count"]:1};
+  if(statsFields.includes(e.action))update.$inc={[e.action+"Count"]:1};
   return update;
 }
 export async function storeActivity(activity,e){
@@ -161,11 +146,7 @@ export async function installAnalytics(app,{db,wrap,fail,digest,permitted,noteIn
     if(!admin&&!await isOwner(db,u._id,domain))return fail(res,"Statistics are only shown to the founder who owns this product.",403);
     const range=req.query.range??"all";
     if(!ranges.has(range))return fail(res,"Invalid date range.");
-    const [report,current]=await Promise.all([
-      activityReport(activity,p._id,range),
-      users.countDocuments({bookmarks:domain})
-    ]);
-    res.json({...report,current,...(admin?{owner:owner||"",claimed}:{})});
+    res.json({...await activityReport(activity,p._id,range),...(admin?{owner:owner||"",claimed}:{})});
   }));
   app.post(base+"/admin/analytics-access",wrap(async(req,res)=>{
     if(!isAdmin(req.founder))return fail(res,"Admin access required.",403);
