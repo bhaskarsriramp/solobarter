@@ -6,7 +6,7 @@ import express from "express";
 import mongoose from "mongoose";
 
 import { DEFAULT_FOLLOWUP, DEFAULT_GUIDANCE, OutreachCampaign, OutreachLead, OutreachMailbox, OutreachOptout, OutreachSettings, outreachSettings } from "../models/Outreach.js";
-import { PRESETS, queueResend, resendCandidates, addOptout, capFor, draftLead, importLeads, scheduleApproved, sealPassword, sendLeadNow, sendTestCopy, sentLast24h, testMailbox, warmupCap } from "../services/outreach.js";
+import { PRESETS, queueResend, resendCandidates, addOptout, neverEmail, capFor, draftLead, importLeads, scheduleApproved, sealPassword, sendLeadNow, sendTestCopy, sentLast24h, testMailbox, warmupCap } from "../services/outreach.js";
 
 const router = express.Router();
 router.use( (req, res, next) => (req.user?.role === "admin" ? next() : res.status(403).json({ error: "Admin access required" })));
@@ -229,6 +229,7 @@ const MOVES = {
 router.post("/leads/:id/test", wrap(async (req, res) => {
   const to = String(req.body?.to || "").trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(to)) throw bad("Enter the address to send the test to.");
+  if ((await neverEmail(to)) === "bounced") throw bad("That address bounced before, so nothing is sent to it.");
   const lead = isId(req.params.id) && (await OutreachLead.findById(req.params.id).lean());
   if (!lead?.subject) throw bad("There's no draft to send yet.");
   const mb = isId(req.body?.mailboxId) ? await OutreachMailbox.findById(req.body.mailboxId).lean() : await OutreachMailbox.findOne({ active: true }).lean();
@@ -488,7 +489,9 @@ router.post("/optouts", wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 router.delete("/optouts/:id", wrap(async (req, res) => {
-  if (isId(req.params.id)) await OutreachOptout.deleteOne({ _id: req.params.id });
+  const entry = isId(req.params.id) && (await OutreachOptout.findById(req.params.id).lean());
+  if (entry?.reason === "bounced") throw bad("This address bounced, so it stays on the list.");
+  if (entry) await OutreachOptout.deleteOne({ _id: entry._id, reason: { $ne: "bounced" } });
   res.json({ ok: true });
 }));
 

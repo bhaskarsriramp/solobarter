@@ -132,15 +132,33 @@ async function hasMailServer(domain) {
   }
 }
 
-export async function isOptedOut(email) {
-  const domain = email.split("@")[1] || "";
-  return !!(await OutreachOptout.exists({ $or: [{ email }, { domain, email: "" }] }));
+const BOUNCED = "bounced";
+const INBOX_WAIT = "Follow-ups are waiting. We can't read this inbox, so we can't tell which addresses bounced.";
+
+/** Why this address must never be emailed ("bounced", "asked to stop"…), or "" when it's fine. */
+export async function neverEmail(address) {
+  const email = String(address || "").trim().toLowerCase();
+  const found = await OutreachOptout.find({ $or: [{ email }, { domain: email.split("@")[1] || "", email: "" }] }).select("reason").lean();
+  if (!found.length) return "";
+  return found.some((o) => o.reason === BOUNCED) ? BOUNCED : found[0].reason || "asked to stop";
 }
+export const isOptedOut = async (email) => !!(await neverEmail(email));
 
 export async function addOptout(email, reason) {
-  const e = String(email || "").toLowerCase();
+  const e = String(email || "").trim().toLowerCase();
   if (!e) return;
-  await OutreachOptout.updateOne({ email: e }, { $setOnInsert: { email: e, domain: e.split("@")[1] || "", reason } }, { upsert: true });
+  const isNew = { email: e, domain: e.split("@")[1] || "" };
+  // A bounce replaces any earlier reason, because bounced addresses can't be taken off the list.
+  await OutreachOptout.updateOne({ email: e }, reason === BOUNCED ? { $set: { reason }, $setOnInsert: isNew } : { $setOnInsert: { ...isNew, reason } }, { upsert: true });
+}
+
+/** The receiving server refused this address for good while we were sending (not a mailbox or sending-limit problem). */
+export function addressRefused(err) {
+  const code = Number(err?.responseCode) || 0;
+  const said = String(err?.response || err?.message || "");
+  if (code < 500 || code > 599) return false;
+  if (/\b5\.1\.(1|2|3|6|10)\b|\b5\.2\.1\b/.test(said)) return true;
+  return err.command === "RCPT TO" && /(user|recipient|mailbox|address|account)\b.{0,40}\b(unknown|not found|unavailable|disabled|invalid|does(n't| not) exist)|(unknown|invalid|no such) (user|recipient|mailbox|address)/i.test(said);
 }
 
 /* ───────────── Import ───────────── */
@@ -196,8 +214,9 @@ export async function importLeads(text, addedBy, campaign = null) {
     }
     seen.add(domain);
     seen.add(email);
-    if (await isOptedOut(email)) {
-      skip("Opted out");
+    const never = await neverEmail(email);
+    if (never) {
+      skip(never === BOUNCED ? "Bounced before, so it's never emailed again" : "On your Never email list");
       continue;
     }
     if (await OutreachLead.exists({ $or: [{ email }, { domain }] })) {
@@ -800,8 +819,9 @@ export async function sendDue(onlyId=null) {
       await OutreachLead.updateOne({ _id: lead._id }, { $set: { status: "approved", mailbox: null, scheduledAt: null, error: "Mailbox was paused; back in Approved." } });
       continue;
     }
-    if (await isOptedOut(lead.email)) {
-      await OutreachLead.updateOne({ _id: lead._id }, { $set: { status: "optout" } });
+    const never = await neverEmail(lead.email);
+    if (never) {
+      await OutreachLead.updateOne({ _id: lead._id }, { $set: { status: "optout", error: never === BOUNCED ? "This address bounced before, so it's never emailed again." : "On your Never email list." } });
       continue;
     }
     if (await sentLast24h(mb._id)>=capFor(mb)) {
@@ -825,6 +845,11 @@ export async function sendDue(onlyId=null) {
         }
       );
     } catch (err) {
+      if (addressRefused(err)) {
+        await addOptout(lead.email, BOUNCED);
+        await OutreachLead.updateOne({ _id: lead._id }, { $set: { status: "bounced", sentAt: new Date(), "followUp.status": "cancelled", error: `Address refused: ${String(err.response || err.message).slice(0, 250)}` } });
+        continue;
+      }
       const { msg, auth } = await mailboxFailed(mb, err);
       const tries = (lead.tries || 0) + 1;
       // Mailbox problem: put it back for another mailbox. Recipient rejected: mark failed.
@@ -851,8 +876,15 @@ export async function sendDue(onlyId=null) {
       await later(1 + Math.random() * 3);
       continue;
     }
-    if (await isOptedOut(lead.email)) {
-      await OutreachLead.updateOne({ _id: lead._id }, { $set: { "followUp.status": "cancelled", status: "optout" } });
+    const never = await neverEmail(lead.email);
+    if (never) {
+      await OutreachLead.updateOne({ _id: lead._id }, { $set: { "followUp.status": "cancelled", status: never === BOUNCED ? "bounced" : "optout" } });
+      continue;
+    }
+    // Bounces arrive in the inbox. If we can't read it, we can't know, so the follow-up waits.
+    if (!mb.imapCheckedAt || Date.now() - new Date(mb.imapCheckedAt) > HOUR) {
+      await later(1);
+      await OutreachMailbox.updateOne({ _id: mb._id, lastError: { $in: ["", null] } }, { $set: { lastError: INBOX_WAIT, lastErrorAt: new Date() } });
       continue;
     }
     try {
@@ -860,6 +892,11 @@ export async function sendDue(onlyId=null) {
       const messageId = await deliver(mb, { to: lead.email, subject, text: fullBody(lead.followUp.body, settings, mb), inReplyTo: lead.messageId });
       await OutreachLead.updateOne({ _id: lead._id }, { $set: { "followUp.status": "sent", "followUp.sentAt": new Date(), "followUp.messageId": messageId } });
     } catch (err) {
+      if (addressRefused(err)) {
+        await addOptout(lead.email, BOUNCED);
+        await OutreachLead.updateOne({ _id: lead._id }, { $set: { status: "bounced", "followUp.status": "cancelled" } });
+        continue;
+      }
       await mailboxFailed(mb, err);
       await later(2);
     }
@@ -886,23 +923,47 @@ function cleanSnippet(text) {
   return (cut > 0 ? lines.slice(0, cut) : lines).join(" ").replace(/\s+/g, " ").trim().slice(0, 400);
 }
 
+/** What a delivery report says: the addresses that failed, and whether the server is still trying. */
+function readBounce(parsed) {
+  const parts = (parsed.attachments || []).filter((a) => /^(message\/|text\/rfc822-headers)/i.test(a.contentType || "") && a.content).map((a) => a.content.toString("utf8"));
+  const text = [parsed.text || "", ...parts].join("\n");
+  const failed = [...text.matchAll(/^(?:Final|Original)-Recipient:\s*[^;\n]*;\s*<?([^\s<>]+@[^\s<>]+)/gim)].map((m) => m[1]);
+  const header = parsed.headers?.get?.("x-failed-recipients");
+  if (header) failed.push(...String(header).split(/[\s,]+/).filter((a) => a.includes("@")));
+  const delayed = /^Action:\s*delayed/im.test(text) || /\(delay\)|\bdelayed\b|\bwarning: could not send/i.test(parsed.subject || "");
+  return { text, failed: [...new Set(failed.map((a) => a.toLowerCase()))], stillTrying: delayed && !/^Action:\s*failed/im.test(text) };
+}
+
+/** A bounce of an email sent from the Direct email tab. Those aren't campaign leads, so they're looked up here. */
+async function directBounce(mb, ids, failed) {
+  if (!discovery()) return;
+  const sent = mongoose.connection.collection("founderOutreach");
+  const any = [...(ids.length ? [{ messageId: { $in: ids } }] : []), ...(failed.length ? [{ email: { $in: failed }, mailbox: mb._id }] : [])];
+  const d = any.length && (await sent.findOne({ $or: any, state: "Sent" }));
+  if (d) await addOptout(d.email, BOUNCED);
+}
+
 export async function handleMessage(mb, parsed) {
   const from = (parsed.from?.value?.[0]?.address || "").toLowerCase();
   const subject = parsed.subject || "";
   const text = parsed.text || "";
   const refs = [parsed.inReplyTo, ...(Array.isArray(parsed.references) ? parsed.references : [parsed.references])].filter(Boolean);
   const isBounce = BOUNCE_FROM_RE.test(from) || BOUNCE_FROM_RE.test(parsed.from?.text || "") || /undeliverable|delivery status notification|returned mail|failure notice/i.test(subject);
+  const report = isBounce ? readBounce(parsed) : null;
+  if (report?.stillTrying) return; // Only late so far. A real bounce comes as its own message.
 
   let lead = null;
   if (refs.length) lead = await OutreachLead.findOne({ $or: [{ messageId: { $in: refs } }, { "followUp.messageId": { $in: refs } }, { "earlierSends.messageId": { $in: refs } }, { "earlierSends.followUpMessageId": { $in: refs } }] });
   if (!lead && isBounce) {
     // Bounce bodies quote the original message-id or the address that failed.
-    const ids = text.match(/<[^<>\s]+@[^<>\s]+>/g) || [];
+    const ids = report.text.match(/<[^<>\s]+@[^<>\s]+>/g) || [];
     if (ids.length) lead = await OutreachLead.findOne({ $or: [{ messageId: { $in: ids } }, { "followUp.messageId": { $in: ids } }, { "earlierSends.messageId": { $in: ids } }] });
+    if (!lead && report.failed.length) lead = await OutreachLead.findOne({ email: { $in: report.failed }, $or: [{ mailbox: mb._id }, { "earlierSends.mailbox": mb._id }], status: { $ne: "optout" } });
     if (!lead) {
-      const addrs = [...new Set((text.match(/[\w.+-]+@[\w-]+\.[\w.-]+/g) || []).map((a) => a.toLowerCase()))];
+      const addrs = [...new Set((report.text.match(/[\w.+-]+@[\w-]+\.[\w.-]+/g) || []).map((a) => a.toLowerCase()))];
       lead = await OutreachLead.findOne({ email: { $in: addrs }, mailbox: mb._id, status: { $in: ["sent"] } });
     }
+    if (!lead) return directBounce(mb, [...refs, ...ids], report.failed);
   }
   if (!lead && from && !isBounce) lead = await OutreachLead.findOne({ email: from, mailbox: mb._id, status: { $in: ["sent", "replied"] } });
   // A late reply to an earlier send (before it was resent from another mailbox).
@@ -916,7 +977,7 @@ export async function handleMessage(mb, parsed) {
   const set = { reply: { kind, at, from: from || lead.email, subject: subject.slice(0, 200), snippet, yes: kind === "reply" && quickAnswer(text) === "yes" } };
   if (kind === "bounce") {
     Object.assign(set, { status: "bounced", "followUp.status": "cancelled" });
-    await addOptout(lead.email, "bounced");
+    await addOptout(lead.email, BOUNCED);
   } else if (kind === "optout") {
     Object.assign(set, { status: "optout", "followUp.status": "cancelled" });
     await addOptout(lead.email, "asked to stop");
@@ -962,6 +1023,8 @@ export async function checkReplies() {
       }
       await client.logout();
       await OutreachMailbox.updateOne({ _id: mb._id }, { $set: { imapLastUid: lastUid, imapCheckedAt: new Date() } });
+      // The inbox reads fine again, so an old warning about it no longer applies.
+      await OutreachMailbox.updateOne({ _id: mb._id, lastError: { $regex: "^(Reading replies:|Follow-ups are waiting)" } }, { $set: { lastError: "" } });
     } catch (err) {
       await OutreachMailbox.updateOne({ _id: mb._id }, { $set: { lastError: `Reading replies: ${String(err.responseText || err.message).slice(0, 250)}`, lastErrorAt: new Date() } });
       try {

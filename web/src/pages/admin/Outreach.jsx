@@ -1422,7 +1422,7 @@ function Settings() {
         {saveError && <p role="alert" className="text-red-600">{saveError}</p>}
         {saved && <span className="text-sm text-emerald-700">Saved</span>}
       </div>
-      <Card title="Never email" sub="Shared by every mailbox. Bounces and people who ask to stop are added automatically.">
+      <Card title="Never email" sub="Shared by every mailbox. Bounces and people who ask to stop are added automatically. Bounced addresses can never be emailed again.">
         <div className="flex gap-2">
           <input value={newOpt} style={{minWidth:0}} onChange={(e) => setNewOpt(e.target.value)} placeholder="email@domain.com or domain.com" className={`${input} max-w-xs`} />
           <button
@@ -1446,7 +1446,7 @@ function Settings() {
               <span>
                 {o.email || `*@${o.domain}`} <span className="text-xs text-neutral-400">· {o.reason} · {ago(o.createdAt)}</span>
               </span>
-              <button
+              {o.reason === "bounced" ? <span className="text-xs text-neutral-400">Always blocked</span> : <button
                 onClick={async () => {
                   setOptError("");
                   try { await api(`/outreach/optouts/${o._id}`, { method: "DELETE" }); }
@@ -1456,7 +1456,7 @@ function Settings() {
                 className="text-xs text-neutral-500 hover:text-red-600"
               >
                 Remove
-              </button>
+              </button>}
             </li>
           ))}
           {opt.data && !opt.data.length && <li className="py-2 text-neutral-500">Nobody yet.</li>}

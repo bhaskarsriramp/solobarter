@@ -5,7 +5,7 @@ import config from "../config.js";
 import {manageProducts} from "./productManagement.js";
 import {forgetProfile} from "./cache.js";
 import {OutreachMailbox} from "../models/Outreach.js";
-import {deliver,capFor,sentLast24h} from "./outreach.js";
+import {addOptout,addressRefused,deliver,capFor,sentLast24h} from "./outreach.js";
 
 export const isAdmin=u=>u?._id==="techiebhaskar7@gmail.com" && Boolean(u.verifiedAt);
 const base="/api/discovery";
@@ -152,7 +152,7 @@ export async function installAdmin(app,{db,digest,wrap,fail,mail,scan}){
     if(!mailbox&&!mail)return fail(res,"Email sender is not configured.",503);
     const d=await drafts.findOne({_id:String(req.body.id),state:"Draft"});
     if(!d)return fail(res,"This draft is no longer available.",409);
-    if(await db.collection("outreachoptouts").findOne({$or:[{email:d.email},{domain:d.email.split("@")[1],email:""}]}))return fail(res,"This recipient opted out.",409);
+    if(await db.collection("outreachoptouts").findOne({$or:[{email:d.email},{domain:d.email.split("@")[1],email:""}]}))return fail(res,"This address bounced before or is on your Never email list.",409);
     if(mailbox && await sentLast24h(mailbox._id)>=capFor(mailbox))return fail(res,"Mailbox daily limit reached.",409);
     const subject=clean(req.body.subject),body=String(req.body.body||"").trim();
     if(!subject||subject.length>160||!body||body.length>3000||req.body.confirm!==d.email)return fail(res,"Check the message and confirm the recipient.");
@@ -169,6 +169,10 @@ export async function installAdmin(app,{db,digest,wrap,fail,mail,scan}){
     try{sent=mailbox?{messageId:await deliver(mailbox,{subject,text,to:d.email})}:await mail.sendMail({from:config.mail.from,to:d.email,subject,text})}
     catch(e){
       await drafts.updateOne({_id:d._id},{$set:{state:"Failed",error:String(e.code||"SMTP error")}});
+      if(addressRefused(e)){
+        await addOptout(d.email,"bounced");
+        return fail(res,"This address doesn't accept email. It won't be emailed again.",409);
+      }
       return fail(res,"SMTP did not confirm sending. Check the mailbox before retrying.",502);
     }
     await drafts.updateOne({_id:d._id},{$set:{state:"Sent",sentAt:new Date(),messageId:sent.messageId,fromEmail:mailbox?.email||config.mail.user,mailbox:mailbox?._id}});

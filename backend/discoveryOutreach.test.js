@@ -79,6 +79,11 @@ test("admin campaign queue without delivery",{skip:!process.env.TEST_MONGO_URI},
   const [entry]=await call("optouts");
   await call("optouts/"+entry._id,{},"DELETE");
   assert.equal((await call("optouts")).length,0);
+  const {addOptout}=await import("./services/outreach.js");
+  await addOptout("gone@example.com","bounced");
+  const [stuck]=await call("optouts");
+  assert.equal((await fetch(url+"optouts/"+stuck._id,{method:"DELETE",headers:{test:"1"}})).status,400);
+  assert.equal((await call("optouts")).length,1);
   await call("settings",{followUpEnabled:true,followUpDays:3},"PUT");
   await call("leads/"+lead.id,{subject:"Revised",body:"Founder discovery",followUpBody:"Hello again",followUpEnabled:true},"PATCH");
   await call("leads/"+lead.id+"/test",{mailboxId:mb.id,to:"qa@example.org"});
@@ -133,4 +138,79 @@ test("pasted emails, the listing question and short answers",async()=>{
   for(const t of ["YES","Yes please!\n\nAnna","Sure, go ahead","ok"])assert.equal(quickAnswer(t),"yes",t);
   for(const t of ["NO\n\nBest,\nAnna","No, thanks.","no thank you\nSent from my iPhone"])assert.equal(quickAnswer(t),"no",t);
   for(const t of ["No idea what this is, tell me more","Yes, but is it free?","What is SoloSaaS?",""])assert.equal(quickAnswer(t),"",t);
+});
+
+test("a bounced address is never emailed again",{skip:!process.env.TEST_MONGO_URI},async t=>{
+  const prefix="test"+randomUUID().replaceAll("-","")+"_";
+  const dbName=prefix.slice(0,20);
+  const {OutreachMailbox,OutreachLead,OutreachOptout,OutreachSettings}=await import("./models/Outreach.js");
+  const {addressRefused,handleMessage,importLeads,neverEmail,resendCandidates,sendDue,sendLeadNow,sealPassword}=await import("./services/outreach.js");
+  await mongoose.connect(process.env.TEST_MONGO_URI,{dbName,autoIndex:false,autoCreate:false});
+  t.after(async()=>{await mongoose.connection.dropDatabase();await mongoose.disconnect()});
+  const sent=[];
+  let refuse=null;
+  t.mock.method(nodemailer,"createTransport",()=>({sendMail:async m=>{if(refuse)throw refuse;sent.push(m.to);return {messageId:`<b-${sent.length}@example.org>`}}}));
+  const lookup=dns.lookup;
+  t.mock.method(dns,"lookup",(host,o,cb)=>host==="smtp.example.org"?cb(null,[{address:"1.1.1.1",family:4}]):lookup(host,o,cb));
+  await OutreachSettings.create({key:"main",followUpEnabled:true});
+  const mb=await OutreachMailbox.create({email:"me@example.org",smtpHost:"smtp.example.org",smtpPort:465,pass:sealPassword("x"),active:true,dailyCap:40,startedAt:new Date(0),imapCheckedAt:new Date()});
+  const past=new Date(Date.now()-1000);
+  const add=(name,more={})=>OutreachLead.create({website:`https://${name}.com`,domain:`${name}.com`,email:`hi@${name}.com`,subject:"Hello",body:"Hi",status:"sent",mailbox:mb._id,messageId:`<${name}@example.org>`,sentAt:past,followUp:{enabled:true,body:"Again",status:"pending",dueAt:past},...more});
+  const now=id=>OutreachLead.findById(id).lean();
+  const daemon={value:[{address:"mailer-daemon@example.org"}],text:"mailer-daemon@example.org"};
+
+  // A late-delivery notice is not a bounce; the real one is.
+  const a=await add("alpha");
+  await handleMessage(mb,{from:daemon,subject:"Delivery Status Notification (Delay)",text:"Final-Recipient: rfc822; hi@alpha.com\nAction: delayed"});
+  assert.equal(await neverEmail(a.email),"");
+  await handleMessage(mb,{from:daemon,subject:"Undelivered",text:"Sorry.",attachments:[{contentType:"message/delivery-status",content:Buffer.from("Final-Recipient: rfc822; hi@alpha.com\nAction: failed\nStatus: 5.1.1")}]});
+  assert.equal((await now(a._id)).status,"bounced");
+  assert.equal(await neverEmail("HI@alpha.com"),"bounced");
+  await sendDue();
+  assert.deepEqual(sent,[]);
+  assert.equal((await resendCandidates({mailboxId:new mongoose.Types.ObjectId()})).length,0);
+
+  // Even with the old lead gone, a new campaign can't add it, and a queued copy isn't sent.
+  await OutreachLead.deleteMany({});
+  const again=await importLeads("hi@alpha.com","test");
+  assert.equal(again.added,0);
+  assert.match(again.skipped[0].why,/Bounced before/);
+  const copy=await add("alpha",{status:"approved",followUp:{status:"none"}});
+  assert.equal((await sendLeadNow(copy._id,mb._id)).status,"optout");
+  const late=await add("alpha");
+  await sendDue();
+  assert.equal((await now(late._id)).followUp.status,"cancelled");
+  assert.deepEqual(sent,[]);
+
+  // Refused while sending: blocked at once, for first emails and follow-ups. Sending limits are not the address's fault.
+  refuse=Object.assign(new Error("x"),{responseCode:550,command:"RCPT TO",response:"550 5.1.1 User unknown"});
+  const b=await add("beta",{status:"approved",followUp:{status:"none"}}),c=await add("gamma");
+  assert.equal((await sendLeadNow(b._id,mb._id)).status,"bounced");
+  await sendDue();
+  assert.equal((await now(c._id)).status,"bounced");
+  assert.equal(await neverEmail(b.email),"bounced");
+  assert.equal(await neverEmail(c.email),"bounced");
+  assert.equal(addressRefused({responseCode:550,command:"RCPT TO",response:"550 5.4.6 Unusual sending activity detected"}),false);
+  assert.equal(addressRefused({responseCode:535,response:"535 Authentication failed"}),false);
+  assert.equal(addressRefused({responseCode:450,command:"RCPT TO",response:"450 mailbox unavailable"}),false);
+  refuse=null;
+
+  // Follow-ups wait while the inbox can't be read, and go out once it can.
+  const d=await add("delta");
+  await OutreachMailbox.updateOne({_id:mb._id},{imapCheckedAt:new Date(Date.now()-3*3600e3)});
+  await sendDue();
+  assert.deepEqual(sent,[]);
+  assert.match((await OutreachMailbox.findById(mb._id)).lastError,/Follow-ups are waiting/);
+  await OutreachMailbox.updateOne({_id:mb._id},{imapCheckedAt:new Date()});
+  await OutreachLead.updateOne({_id:d._id},{"followUp.dueAt":past});
+  await sendDue();
+  assert.deepEqual(sent,["hi@delta.com"]);
+
+  // Direct email bounces count too, and a bounce replaces an earlier, removable reason.
+  await mongoose.connection.collection("founderOutreach").insertOne({email:"hi@epsilon.com",state:"Sent",messageId:"<direct@example.org>",mailbox:mb._id});
+  await OutreachOptout.create({email:"hi@epsilon.com",domain:"epsilon.com",reason:"added by admin"});
+  mongoose.connection.name="SolosaasDiscovery"; // Only the name: direct emails exist on SoloSaaS alone. The data stays in the test database.
+  await handleMessage(mb,{from:daemon,subject:"Undelivered",text:"Final-Recipient: rfc822; hi@epsilon.com\nAction: failed"});
+  mongoose.connection.name=dbName;
+  assert.equal(await neverEmail("hi@epsilon.com"),"bounced");
 });
