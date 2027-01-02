@@ -66,8 +66,9 @@ test("Pro: prices by country, payment, limits, credit, renewal and cancelling",{
   assert.deepEqual(both[0].prefill,{email:"me@mail.test",name:"R"});
   const id=both[0].subscription_id;assert.equal(remote.get(id).plan_id,"plan_in");
   // Nothing but a real, paid subscription makes someone Pro
-  const answer=(sub,sig)=>({razorpay_payment_id:"pay_1",razorpay_subscription_id:sub,razorpay_signature:sig||sign("pay_1|"+sub)});
-  await call("pro/verify",400,answer(id,"0".repeat(64)));
+  // Razorpay's signature for subscriptions doesn't match, so what the browser says never counts either way
+  const answer=sub=>({razorpay_payment_id:"pay_1",razorpay_subscription_id:sub,razorpay_signature:"0".repeat(64)});
+  await call("pro/verify",400,answer({$ne:null}));
   await call("pro/verify",400,answer(id),{who:"colleague@mail.test"});
   assert.equal((await call("pro/verify",200,answer(id))).pro,false);
   assert.equal(await hook(subEvent(id),"wrong"),400);

@@ -63,7 +63,7 @@ export function Pricing({product,request}){
   }
   /** Razorpay can take some seconds to confirm a first payment. */
   async function confirm(answer){
-    let now=await request("POST",answer,root+"/verify");
+    let now=await request("POST",answer,root+"/verify").catch(()=>pro);
     for(let i=0;i<10&&!now.pro&&alive.current;i++){await new Promise(r=>setTimeout(r,3000));now=await request("GET",undefined,root).catch(()=>now)}
     if(!alive.current)return;
     set(now);setLate(!now.pro);

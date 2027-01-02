@@ -1,4 +1,3 @@
-import utils from "razorpay/dist/utils/razorpay-utils.js";
 import config from "../config.js";
 import {isAdmin} from "./discoveryAdmin.js";
 import {isOwner} from "./ownership.js";
@@ -118,11 +117,11 @@ export async function installPro(app,{db,wrap,fail,permitted,ads=config.ads,sett
     send(made.id);
   }));
   app.post(base+"/pro/verify",wrap(async(req,res)=>{
-    const {razorpay_payment_id:payment_id,razorpay_subscription_id:subscription_id,razorpay_signature:sig}=req.body||{};
-    if(!client||![payment_id,subscription_id,sig].every(v=>typeof v==="string"&&v)||
-      !utils.validatePaymentVerification({subscription_id,payment_id},sig,ads.secret)||
-      !await subs.findOne({_id:subscription_id,email:req.founder._id}))return fail(res,"Payment not verified.");
-    await sync(subscription_id);
+    // The browser's signature isn't used: Razorpay sends one for subscriptions that doesn't match its own formula.
+    // Nothing here is taken from the browser. Only the founder's own subscription is read, straight from Razorpay.
+    const id=req.body?.razorpay_subscription_id;
+    if(!client||typeof id!=="string"||!await subs.findOne({_id:id,email:req.founder._id}))return fail(res,"Payment not verified.");
+    await sync(id);
     res.json(await state(req));
   }));
   app.post(base+"/pro/cancel",wrap(async(req,res)=>{
