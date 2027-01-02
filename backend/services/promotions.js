@@ -3,6 +3,7 @@ import config from "../config.js";
 import {isAdmin} from "./discoveryAdmin.js";
 import {startRefunds} from "./adRefunds.js";
 import {isOwner,ownersOf} from "./ownership.js";
+import {CREDIT} from "./pro.js";
 
 import {transaction,gateway,installCheckout,promotionDb,paymentMode} from "./adPayments.js";
 
@@ -22,6 +23,9 @@ export async function installPromotions(app,{db,digest,wrap,fail,permitted,recor
   await ledger.createIndex({domain:1,at:-1});
   const policy=async()=>await rules.findOne({_id:"main"})||defaults;
   const spent=c=>c?.day===today()?c.spent:0;
+  /** Pro's monthly credit pays first, then the wallet. Both must cover a whole click. */
+  const credited=(price,at="")=>({[at+"credit"]:{$gte:price},[at+"creditUntil"]:{$gt:new Date()}});
+  const funds=(price,at="")=>({$or:[credited(price,at),{[at+"balance"]:{$gte:price}}]});
   const connected=async(owner,domain,session)=>await db.collection("founders").findOne(
     {_id:owner,domains:domain,verifiedAt:{$type:"date"}},{projection:{_id:1},session})&&isOwner(db,owner,domain,session);
   async function owned(req,domain){
@@ -40,7 +44,7 @@ export async function installPromotions(app,{db,digest,wrap,fail,permitted,recor
       ledger.aggregate([{$match:{email,domain,type:"click"}},{$group:{_id:null,clicks:{$sum:1},cost:{$sum:{$multiply:["$cents",-1]}}}}]).toArray()
     ]);
     res.json({guideSeen:!!req.founder.promoteGuideSeen,mode,price:r.price,enabled:settings.enabled&&!r.paused,checkout:!!client&&settings.enabled,
-      balance:w?.balance||0,active:!!c?.active,blocked:!!c?.blocked,changed:!!c&&c.price!==r.price,
+      balance:w?.balance||0,credit:w?.creditUntil>new Date()?{left:w.credit,total:CREDIT,until:w.creditUntil}:null,active:!!c?.active,blocked:!!c?.blocked,changed:!!c&&c.price!==r.price,
       spent:spent(c),history,clicks:summary[0]?.clicks||0,cost:summary[0]?.cost||0});
   }));
   app.post(base+"/ads/guide-seen",wrap(async(req,res)=>{
@@ -60,7 +64,7 @@ export async function installPromotions(app,{db,digest,wrap,fail,permitted,recor
     const r=await policy();
     if(active!==true||price!==r.price)return fail(res,"The click price changed. Reload and try again.");
     if(!settings.enabled||r.paused)return fail(res,"Promotions are currently paused.",409);
-    if(!await wallets.findOne({_id:owner,balance:{$gte:price}}))return fail(res,"Top up your wallet first.");
+    if(!await wallets.findOne({_id:owner,...funds(price)}))return fail(res,"Top up your wallet first.");
     if(await campaigns.findOne({_id:p._id,blocked:true}))return fail(res,"Paused by admin.",403);
     // A connected account may start a campaign, never replace another account's campaign.
     try{
@@ -101,7 +105,7 @@ export async function installPromotions(app,{db,digest,wrap,fail,permitted,recor
     const funded=await campaigns.aggregate([
       {$match:{active:true,blocked:{$ne:true},price:r.price,owner:{$ne:req.founder._id},domain:{$nin:req.founder.domains}}},
       {$lookup:{from:wallets.collectionName,localField:"owner",foreignField:"_id",as:"wallet"}},
-      {$match:{"wallet.balance":{$gte:r.price}}},
+      {$unwind:"$wallet"},{$match:funds(r.price,"wallet.")},
       {$lookup:{from:products.collectionName,localField:"_id",foreignField:"_id",as:"listing"}},
       {$match:{"listing.offers":{$in:p.needs}}},{$project:{wallet:0,listing:0}}
     ]).toArray();
@@ -136,10 +140,10 @@ export async function installPromotions(app,{db,digest,wrap,fail,permitted,recor
       if(settingsRow.paused||settingsRow.price!==price)return;
       const total=(current.day===day?current.spent:0)+price;
       if(await ledger.findOne({_id:id},{session}))return;
-      const debit=await wallets.updateOne({_id:email,balance:{$gte:price}},{$inc:{balance:-price}},{session});
-      if(!debit.modifiedCount)return;
+      const credit=!!(await wallets.updateOne({_id:email,...credited(price)},{$inc:{credit:-price}},{session})).modifiedCount;
+      if(!credit&&!(await wallets.updateOne({_id:email,balance:{$gte:price}},{$inc:{balance:-price}},{session})).modifiedCount)return;
       await campaigns.updateOne({_id:c._id},{$set:{day,spent:total}},{session});
-      await ledger.insertOne({_id:id,domain:c.domain,email,type:"click",cents:-price,at:new Date()},{session});
+      await ledger.insertOne({_id:id,domain:c.domain,email,type:"click",cents:-price,at:new Date(),...(credit?{credit:true}:{})},{session});
       return true;
     });
   }

@@ -3,6 +3,7 @@ import utils from "razorpay/dist/utils/razorpay-utils.js";
 import express from "express";
 import {randomUUID} from "node:crypto";
 import config from "../config.js";
+import {syncSubscription} from "./pro.js";
 
 export async function transaction(db,work){
   const session=db.getClient().startSession();
@@ -53,8 +54,10 @@ export function installAdWebhook(app,db,settings=config.ads,client=gateway(setti
       const event=JSON.parse(req.body);
       if(event.event==="payment.captured"){
         const p=event.payload.payment.entity;
-        if(!await creditPayment(promotionDb(db,settings),client,p.order_id,p.id))return res.sendStatus(422);
-      }
+        // Another product uses this Razorpay account too, and Pro renewals have no top-up order. Neither is ours to credit.
+        const store=promotionDb(db,settings),ours=!!p.order_id&&await store.collection("adPayments").findOne({_id:p.order_id});
+        if(ours&&!await creditPayment(store,client,p.order_id,p.id))return res.sendStatus(422);
+      }else if(/^subscription\./.test(event.event))await syncSubscription(promotionDb(db,settings),client,event.payload.subscription.entity.id);
       res.sendStatus(200);
     }catch{res.sendStatus(503)}
   });

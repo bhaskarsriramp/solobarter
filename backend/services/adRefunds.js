@@ -24,7 +24,8 @@ export async function queueIdleRefunds(db,now=Date.now()){
   for(const {_id:email,balance} of await wallets.find({balance:{$gt:0}}).toArray()){
     try{
       await transaction(db,async session=>{
-        const last=await ledger.findOne({email},{sort:{at:-1},session});
+        // Clicks paid by the Pro credit don't touch the wallet, so they don't keep its money here.
+        const last=await ledger.findOne({email,credit:{$ne:true}},{sort:{at:-1},session});
         if(!last||last.at>cutoff)return;
         const parts=splitRefund(balance,await payments.find({email,paid:true},{session}).sort({at:-1}).toArray());
         if(!parts){console.error("Wallet refund needs review: balance is more than its payments");return}
@@ -37,7 +38,8 @@ export async function queueIdleRefunds(db,now=Date.now()){
           await payments.updateOne({_id:order},{$inc:{refunded:amount}},{session});
           await ledger.insertOne({_id:"refund:"+id,email,type:"refund",cents:-amount,at},{session});
         }
-        await db.collection("adCampaigns").updateMany({owner:email},{$set:{active:false}},{session});
+        if(!await wallets.findOne({_id:email,credit:{$gt:0},creditUntil:{$gt:new Date(now)}},{session}))
+          await db.collection("adCampaigns").updateMany({owner:email},{$set:{active:false}},{session});
       });
     }catch(e){console.error("Wallet refund not queued",e.name)}
   }

@@ -23,7 +23,7 @@ export const LEGAL_PAGES=[
   ["Your rough location","Your country, and city where available, worked out from your IP address on our own server. We never ask for your exact location."],
   ["What you post","Your reviews, ratings, comments, replies, votes and reports."],
   ["Your messages","The requests, messages and images you exchange with other founders, when they were sent and read, and whether you starred, muted, archived, blocked or reported a conversation."],
-  ["Payments","If you add money to your wallet: the amount, date, payment ID, clicks charged and refunds. Your card or bank details go to Razorpay and never reach us."],
+  ["Payments","If you add money to your wallet or buy Pro: the amount, date, payment or subscription ID, clicks charged and refunds. If you ask to hear about Pro, we keep that too. Your card or bank details go to Razorpay and never reach us."],
   ["Server logs","The IP address and time of each request, kept for about two weeks to keep the site secure."]
  ])],
  ["Why we use it",list(["To run your account and keep it secure.","To match products by what they offer and need.","To show makers how often their product was seen, opened and visited.","To understand which kinds of products interest you, so we can improve SoloSaaS and suggest better matches.","To take payments, charge valid clicks and send refunds.","To send emails you need, such as verification codes, and notices about comments, reviews and messages. You can turn those notices off from any of them.","To send you at most one email a day, around 9 AM your time, when new products may need yours or founders sent you requests. We work out your timezone from your connection. Every one of these emails has a link to stop them.","To pass requests and messages between founders, and to stop spam and abuse."])
@@ -60,15 +60,22 @@ export const LEGAL_PAGES=[
  ["Your account",list(["Use your own email address and keep your password private.","Each account can have one product.","Only add a product that you run or are allowed to represent.","To add a product, you sign up with an email address on its domain, which we verify with a code."])],
  ["Listings",`<p>Listing is free. Your listing is built from public information, and it may be incomplete or out of date. Tell us at ${mail} and we will correct or remove it. We may decline, edit or remove a listing that is misleading, unsafe, unlawful or not a real product.</p><p>You keep all rights in your product, name, logo and content. You allow us to show them on SoloSaaS and when we promote SoloSaaS listings.</p>`],
  ["Reviews and comments",list(["Post only what is honest and based on your own experience.","You can’t review your own product, or pay for or trade reviews.","Be respectful. Don’t post spam, private information or anything unlawful.","We may hide or remove posts that break these rules. A bad review of your product is not a reason to remove it."])],
- ["Requests and messages",list(["Write a personal note about how you can help. Don’t send bulk or misleading messages, or images you have no right to share.","You can send 5 free requests a month, and a founder receives at most 3 a week. We may change these limits.","You can write again only if the founder replies. After 3 messages without a reply, you wait for one.","Use an email address shared with you only for that conversation. Don’t add it to a mailing list.","You can block or report anyone. We can read a reported conversation, close it, and stop an account from sending messages."])],
+ ["Requests and messages",list(["Write a personal note about how you can help. Don’t send bulk or misleading messages, or images you have no right to share.","You can send 5 free requests in total. All accounts for the same product share them. A founder receives at most 3 a week. We may change these limits.","You can write again only if the founder replies. After 3 messages without a reply, you wait for one.","Use an email address shared with you only for that conversation. Don’t add it to a mailing list.","You can block or report anyone. We can read a reported conversation, close it, and stop an account from sending messages."])],
  ["Paid promotion",facts([
   ["How it works","You add money to a prepaid wallet and start a campaign. Your product can then take turns with other promoted products in the top spots of “Tools for you”, up to 3 in every 15, for founders whose needs it matches. Promoted products don’t carry a separate tag in the list. We don’t promise a number of views or clicks."],
   ["What you pay for","Only valid clicks on Visit. The price per click, in US dollars, is shown before you start. Views and saves are free."],
   ["Repeat clicks","You pay at most once a day (UTC) for the same account clicking on your product. We also filter clicks that look automated."],
-  ["Your control","You can pause at any time. A campaign stops when the wallet runs out. Nothing renews and we never charge you automatically."],
+  ["Your control","You can pause at any time. A campaign stops when the wallet runs out. Wallet top-ups never renew and we never charge you for them automatically."],
   ["Price changes","If the click price changes, your campaign stops until you accept the new price."],
   ["Payments and refunds","Razorpay handles payments. Unused balance is covered by our <a href=\"/refunds/\">Refund Policy</a>."]
  ])+"<p>Wallet balance can only be used for promotion on SoloSaaS. It earns no interest and can’t be transferred to another account. Any taxes that apply are shown at checkout.</p>"],
+ ["SoloSaaS Pro",facts([
+  ["What it is","An optional monthly plan, when it is open: ₹1,975 a month in India and $24 a month everywhere else. Each paid month includes 25 requests and $5 of click credit for promotion."],
+  ["It renews","Razorpay charges you every month until you cancel. We show the next payment date on your pricing page."],
+  ["Unused requests and credit","They end with the month. Credit pays only for clicks on SoloSaaS. It can’t be withdrawn, transferred or refunded."],
+  ["Cancelling","Cancel anytime on your pricing page. You keep Pro until the end of the month you paid for."],
+  ["If a payment fails","Razorpay may try again. Without a payment, your account goes back to Free."]
+ ])],
  ["Fair use","<p>You agree not to:</p>"+list(["click on listings to use up someone else’s budget, or use bots or fake accounts;","pretend to be another person or company;","copy SoloSaaS data in bulk, or use it to send spam;","break, overload or get around the limits of the service;","use SoloSaaS for anything unlawful or harmful."])+"<p>We may suspend or close an account that breaks these terms. If we do, we refund its unused wallet balance, unless the law or a fraud investigation prevents it.</p>"],
  ["Other founders’ products","<p>Products listed here belong to other companies. When you buy or use one, your agreement is with them. We don’t control or guarantee their quality, price, safety or support, so please check before you rely on one.</p>"],
  ["Availability","<p>We work to keep SoloSaaS running, but we can’t promise it will always be available or free of errors. We may change or end features. If we close the service, we will refund unused wallet balances.</p>"],
@@ -87,14 +94,14 @@ export const LEGAL_PAGES=[
   ["You are still using it","Nothing changes. Each paid click or top-up starts a new 30 days."]
  ])+"<p>When a refund starts, your wallet goes to zero and your campaign is paused. You can top up and start again at any time. Your free listing is not affected.</p>"],
  ["When the money arrives","<p>We normally start the refund within one day of the 30 days ending. It goes through Razorpay to the way you paid. It usually arrives within 5 to 7 working days, depending on your bank. We don’t charge a refund fee. If you paid in another currency, your bank’s exchange rate may change the final amount.</p>"],
- ["What isn’t refunded","<p>Valid clicks that were already delivered, because the visit has taken place. A click that didn’t lead to a signup or a sale is still a valid click.</p>"],
+ ["What isn’t refunded","<p>Valid clicks that were already delivered, because the visit has taken place. A click that didn’t lead to a signup or a sale is still a valid click.</p><p>A Pro month that has started, and its unused requests and credit. If we charged you by mistake, or Pro didn’t work and we couldn’t fix it, we refund that month.</p>"],
  ["If something went wrong",facts([
   ["You were charged twice","We refund the extra payment in full."],
   ["You paid, but your wallet is empty","Refresh the page. If the money still isn’t there, email us the payment ID. We will add it to your wallet or refund it."],
   ["Some clicks look wrong","Tell us the dates within 30 days. We check them and return the cost of any invalid clicks."],
   ["We close your account or the service","We refund your unused balance."]
  ])],
- ["Cancelling","<p>There is no subscription to cancel. Each top-up is a single payment and nothing renews. To stop spending, open <b>Promote</b> and press <b>Pause</b>.</p>"],
+ ["Cancelling","<p><b>Wallet:</b> each top-up is a single payment and nothing renews. To stop spending, open <b>Promote</b> and press <b>Pause</b>.</p><p><b>SoloSaaS Pro:</b> open your pricing page and press <b>Cancel Pro</b>. You keep Pro until the end of the month you paid for, and you aren’t charged again.</p>"],
  ["Ask us",`<p>Email ${mail} from the address on your account, with the Razorpay payment ID from your receipt. We reply within two working days. This policy doesn’t take away any refund right you have by law.</p>`]
  ]},
 {path:"/shipping/",title:"Delivery Policy | SoloSaaS",h1:"Delivery Policy",

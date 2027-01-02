@@ -59,6 +59,11 @@ const config = {
     secret:optional("RZP_KEY_SECRET"),
     webhook:optional("RZP_WEBHOOK_SECRET")
   },
+  // SoloSaaS Pro: one monthly Razorpay plan for India and one for everywhere else. It uses the same keys and mode as ads, and needs ads to be on.
+  pro:{
+    enabled:optional("PRO_ENABLED")==="on",
+    plans:{USD:optional("RZP_PRO_PLAN_USD"),INR:optional("RZP_PRO_PLAN_INR")}
+  },
 
   jwtSecret,
   codeVaultKey,

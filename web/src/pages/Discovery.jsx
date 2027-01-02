@@ -76,7 +76,7 @@ export default function Discovery(){
   const [scanning,setScanning]=useState("");
   const feed=params.has("discover");
   const from=params.get("from");
-  const tab=["saved","demand","messages","analytics","promote"].includes(params.get("tab"))?params.get("tab"):"useful";
+  const tab=["saved","demand","messages","analytics","promote","pricing"].includes(params.get("tab"))?params.get("tab"):"useful";
 
   const requested=params.get("discover");
   useTimeSpent(account&&!admin&&!claim&&(feed?{useful:"tools",demand:"needs"}[tab]||tab:domain?"listing":null));

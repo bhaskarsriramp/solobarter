@@ -83,3 +83,17 @@ checks the login with Zoho, saves both values in `~/.bashrc` and restarts the se
 It caches product profiles (10 minutes) and logos (7 days), and queues visitor events for about a second before
 they are saved to MongoDB, which stays the permanent record. The site keeps working if Redis is stopped.
 Set `REDIS_URL` to use another address. nginx gives `/api/discovery/logo` its own higher rate limit.
+
+## SoloSaaS Pro (monthly plan)
+
+Pro stays "coming soon" until all of these are set in the server's `~/.bashrc` and `solo` is restarted. Use live keys from the Razorpay account that holds the plans.
+
+- `RZP_KEY_ID`, `RZP_KEY_SECRET`, `RZP_WEBHOOK_SECRET`: type these in yourself. Never commit them.
+- `ADS_MODE=live`, `ADS_ENABLED=on`, `ADS_PAYMENTS_ENABLED=on`: Pro includes click credit, so promotion must be on.
+- `RZP_PRO_PLAN_INR=plan_UJJDLOP4EwY0al` (₹1,975 a month, visitors in India)
+- `RZP_PRO_PLAN_USD=plan_UJJBb1SNNW1cg9` ($24 a month, everyone else)
+- `PRO_ENABLED=on`
+
+In Razorpay, add the webhook `https://solosaas.co/api/discovery/ads/webhook` with the same webhook secret, for `payment.captured` and every `subscription.*` event. Events from other products on the account are ignored.
+
+If a plan's price differs from `PRICE` in `backend/services/pro.js`, Pro stays closed for that country and the log says so.

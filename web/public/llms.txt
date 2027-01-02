@@ -33,7 +33,8 @@ Free matches are ordered by how many needs they match, with turns for new and le
 ## Cost
 
 - Scanning and listing: free, no card needed.
-- Paid promotion is optional and prepaid. Nothing renews. If a wallet has no paid click and no top-up for 30 days, the remaining balance is refunded automatically.
+- Founders can send 5 free requests in total. Receiving requests, replying and chatting are free.
+- Paid promotion is optional and prepaid. Top-ups never renew. If a wallet has no paid click and no top-up for 30 days, the remaining balance is refunded automatically.
 
 ## How it differs from other places to list
 

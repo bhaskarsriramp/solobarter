@@ -1,67 +1,19 @@
 import React,{useEffect,useState} from "react";
-import {X,Megaphone,HelpCircle,MousePointerClick,Wallet,ArrowRight,Layers} from "lucide-react";
+import {useNavigate} from "react-router-dom";
+import {HelpCircle} from "lucide-react";
+import {PromoteGuide} from "./PromoteGuide";
+import {ProAdmin,loadCheckout,priceOf,usePro} from "./Pro";
 import "./promote.css";
 
 const usd=cents=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(cents/100);
 const cents=value=>Math.round(Number(value)*100);
-function loadCheckout(){
-  if(window.Razorpay)return Promise.resolve();
-  return new Promise((resolve,reject)=>{
-    const script=document.createElement("script");
-    script.src="https://checkout.razorpay.com/v1/checkout.js";
-    script.onload=resolve;
-    script.onerror=()=>reject(new Error("Could not load checkout."));
-    document.head.append(script);
-  });
-}
-
-function PromoteGuide({product,data,onDismiss}){
-  const ref=React.useRef(null),body=React.useRef(null);
-  const budget=[1000,2500,5000,10000].find(n=>n>=data.price);
-  const clicks=Math.floor(budget/data.price);
-  React.useLayoutEffect(()=>{
-    const dialog=ref.current;
-    dialog.showModal();
-    // Otherwise the browser focuses, and outlines, the close button.
-    body.current.focus({preventScroll:true});
-    return ()=>dialog.close();
-  },[]);
-  return <dialog className="promo-guide" ref={ref} aria-labelledby="guide-title"
-    onCancel={e=>{e.preventDefault();onDismiss()}}>
-    <div className="guide-bar"><span><Megaphone size={19}/> How Promote works</span>
-      <button aria-label="Close guide" onClick={onDismiss}><X size={21}/></button>
-    </div>
-    <div className="guide-body" ref={body} tabIndex={-1}>
-      <h2 id="guide-title">Reach founders who need what you offer</h2>
-      <p>Promote puts <strong>{product.name}</strong> in the top spots of <strong>Tools for you</strong> when your product matches a founder’s needs.</p>
-      <div className="guide-layout">
-        <div className="guide-steps">
-          <div><Layers/><section><strong>Get matched by relevance</strong>
-            <p>SoloSaaS compares what you offer with each product’s needs. Matching paid listings take turns in the top 3 spots of every 15 products.</p></section></div>
-          <div><MousePointerClick/><section><strong>Pay only for Visit clicks</strong>
-            <p>Each valid & unique sponsored Visit click costs {usd(data.price)}. Impressions, profile views and saves are free. Repeat clicks from the same account on your product cost nothing extra that UTC day.</p></section></div>
-          <div><Wallet/><section><strong>Stay in control of spending</strong>
-            <p>Top up your wallet and start your campaign. Pause anytime. If your budget runs out, your free listing stays visible.</p></section></div>
-        </div>
-        <aside>
-          <small>Example budget</small>
-          <div className="guide-math"><b>{usd(budget)}</b><ArrowRight/><b>{clicks} {clicks===1?"click":"clicks"}</b></div>
-          <p>At {usd(data.price)} per click, this balance covers up to {clicks} paid {clicks===1?"click":"clicks"}. Actual visits depend on demand.</p>
-          <p>Track paid clicks and spending in Promote.</p>
-        </aside>
-      </div>
-      <button className="guide-done" onClick={onDismiss}>Go to Promote <ArrowRight size={17}/></button>
-      {!data.checkout?<p>Wallet top-ups are currently unavailable.</p>:data.mode==="test"&&<p>Test mode · No real charges</p>}
-    </div>
-  </dialog>;
-}
-
 export default function Promote({product,request,admin=false}){
   const domain=product?.domain;
   const path="/api/discovery/"+(admin?"admin/promotions":"ads");
   const [data,set]=useState(null),[error,warn]=useState(""),[busy,wait]=useState(false);
   const [guide,showGuide]=useState(null);
   const help=React.useRef(null);
+  const [pro]=usePro(request,!admin),navigate=useNavigate();
   function dismiss(){
     showGuide(false);
     help.current?.focus();
@@ -95,18 +47,19 @@ export default function Promote({product,request,admin=false}){
     });
   }
   const d=data;
-  const status=!d?"":d.blocked?"Paused by admin":!d.enabled?"Promotions disabled":!d.active?"Paused":d.changed?"Review new price":d.balance<d.price?"Balance too low":"Active";
+  const status=!d?"":d.blocked?"Paused by admin":!d.enabled?"Promotions disabled":!d.active?"Paused":d.changed?"Review new price":d.balance<d.price&&!(d.credit?.left>=d.price)?"Balance too low":"Active";
   return <section className="ppc">
-    <div className="ppc-line"><h2>{admin?"Sponsored listings":"Promote "+product.name}</h2>
+    <div className="ppc-line"><h2>{admin?"Promotions":"Promote "+product.name}</h2>
       <div className="promo-actions">
         {!admin&&<button ref={help} disabled={!d} aria-haspopup="dialog" onClick={()=>showGuide(true)}><HelpCircle size={16}/>How it works</button>}
-        <button disabled={busy} onClick={()=>reload(n=>n+1)}>Refresh</button>
+        {admin&&<button disabled={busy} onClick={()=>reload(n=>n+1)}>Refresh</button>}
       </div>
     </div>
     {!admin&&d&&(guide??!d.guideSeen)&&<PromoteGuide product={product} data={d} onDismiss={dismiss}/>}
-    {d&&<p>{!d.checkout?"Wallet top-ups are currently unavailable.":d.mode==="test"?"Test mode · No real charges":"Prepaid promotions · USD"}</p>}
+    {d&&(!d.checkout||d.mode==="test")&&<p>{!d.checkout?"Wallet top-ups are currently unavailable.":"Test mode · No real charges"}</p>}
     {error&&<p role="alert">{error}</p>}
     {!d&&!error&&<p>Loading…</p>}
+    {admin&&<ProAdmin request={request}/>}
     {d&&<fieldset disabled={busy} key={revision}>
       {admin?<><form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);update({price:cents(f.get("price")),paused:f.has("paused")})}}>
         <label>Price per click (USD)<input type="number" name="price" min=".01" max="100" step=".01" required defaultValue={d.price/100}/></label>
@@ -119,14 +72,19 @@ export default function Promote({product,request,admin=false}){
       {d.campaigns.map(c=><div className="ppc-line" key={c.domain}><div><b>{c.domain}</b><p>{c.owner} · {c.active&&c.price===d.price?"Enabled":"Paused"} · {usd(c.spent)} spent today</p></div>
         <button onClick={()=>update({domain:c.domain,blocked:!c.blocked})}>{c.blocked?"Unblock":"Block"}</button></div>)}
       </>:<>
-        <div className="ppc-line"><strong>{status}</strong><b>{usd(d.price)} per valid Visit click</b></div>
-        <p>Relevant funded listings appear first in Tools for you. Profile views and saves are free. One click per account per product per UTC day can be charged.</p>
+        <div className="ppc-line"><strong>{status}</strong><b>{usd(d.price)} per click</b></div>
+        {d.credit?<div className="ppc-credit">
+          <div><h3>Your Pro credit this month</h3><b>{usd(d.credit.left)} left</b></div>
+          <progress max={d.credit.total} value={d.credit.left} aria-label="Credit left"/>
+          <p>Your credit is spent first, then your wallet. It ends on {new Date(d.credit.until).toLocaleDateString([],{day:"numeric",month:"long"})}.</p>
+        </div>:pro&&!pro.pro&&<div className="ppc-offer"><div><h3>{"Get "+usd(pro.credit).replace(".00","")+" of clicks every month with Pro"}</h3><p>Plus {pro.monthly} requests a month, for {priceOf(pro)}.</p></div>
+          <button type="button" onClick={()=>navigate("?"+new URLSearchParams({discover:domain,tab:"pricing"}))}>See Pro</button></div>}
         <div className="ppc-summary">{[["Wallet balance",usd(d.balance)],["Spent today",usd(d.spent)],["Paid clicks",d.clicks],["Total spend",usd(d.cost)]].map(([label,value])=><div key={label}>{label}<b>{value}</b></div>)}</div>
-        <form onSubmit={checkout}><label>Prepaid wallet<select name="amount">{[1000,2500,5000,10000].map(n=><option key={n} value={n}>{usd(n)}</option>)}</select></label>
+        <form onSubmit={checkout}><label>Add money to your wallet<select name="amount">{[1000,2500,5000,10000].map(n=><option key={n} value={n}>{usd(n)}</option>)}</select></label>
           <button disabled={!d.checkout}>Top up</button></form>
-        <p>No paid click or top-up for 30 days? Your remaining balance is refunded automatically. <a href="/refunds/" target="_blank" rel="noreferrer" style={{textDecoration:"underline"}}>Refund policy</a></p>
+        <p>Unused wallet money is refunded after 30 days with no paid click or top-up.{d.credit&&" This doesn’t include your Pro credit."} <a href="/refunds/" target="_blank" rel="noreferrer" style={{textDecoration:"underline"}}>Refund policy</a></p>
         <form onSubmit={e=>{e.preventDefault();update({domain,price:d.price,active:true})}}>
-          {(!d.active||d.changed)&&<button disabled={!d.enabled||d.blocked||d.balance<d.price}>Start campaign</button>}
+          {(!d.active||d.changed)&&<button disabled={!d.enabled||d.blocked||(d.balance<d.price&&!(d.credit?.left>=d.price))}>Start campaign</button>}
           {d.active&&<button type="button" onClick={()=>update({domain,active:false})}>Pause</button>}
         </form>
       </>}

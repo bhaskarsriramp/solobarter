@@ -4,12 +4,12 @@ import {ownersOf,isOwner} from "./ownership.js";
 import {transaction} from "./adPayments.js";
 import {cleanName} from "./community.js";
 import {createLive} from "./live.js";
+import {FREE,MONTHLY} from "./pro.js";
 import {installMessageImages,IMAGES} from "./messageImages.js";
 
 const base="/api/discovery/messages",day=86400000;
-export const MONTHLY=5,WEEKLY=3,NOTE=300,LONGEST=2000,ROW=3;
+export const WEEKLY=3,NOTE=300,LONGEST=2000,ROW=3;
 const text=(value,max)=>typeof value==="string"?value.replace(/\r\n?/g,"\n").replace(/\n{3,}/g,"\n\n").trim().slice(0,max+1):"";
-const monthStart=(now=new Date())=>new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),1));
 const both=(a,b)=>(a||[]).filter(x=>b?.includes(x));
 const reasons=["Spam","Rude or threatening","Scam or unsafe link","Something else"];
 class Refused extends Error{constructor(message,status=400){super(message);this.status=status}}
@@ -19,7 +19,7 @@ class Refused extends Error{constructor(message,status=400){super(message);this.
  * state: waiting → open, with the first reply. `blocked` and `closed` can follow any of them.
  * Emails never leave the server. Founders can write their own in a message.
  */
-export async function installConversations(app,{db,wrap,fail,permitted,alert=()=>{},live=createLive(),store=null}){
+export async function installConversations(app,{db,wrap,fail,permitted,alert=()=>{},live=createLive(),store=null,pro={month:async()=>null}}){
   const users=db.collection("founders"),listings=db.collection("listings");
   const talks=db.collection("conversations"),messages=db.collection("messages");
   await talks.createIndex({pair:1},{unique:true});
@@ -45,7 +45,14 @@ export async function installConversations(app,{db,wrap,fail,permitted,alert=()=
     if(typeof d!=="string"||!req.founder.domains?.includes(d)||!await isOwner(db,req.founder._id,d))refuse("Add your own product first.",403);
     return listings.findOne({domain:d});
   };
-  const sentThisMonth=(email,session)=>talks.countDocuments({"sides.0.email":email,at:{$gte:monthStart()}},{session});
+  /** Requests left: 5 in total for free, shared by everyone on the same product, or 25 in each paid month. */
+  async function quota({_id:email,domains},session){
+    const month=await pro.month(email,session);
+    const mine=month?{"sides.0.email":email,pro:true,at:{$gte:month.from}}:
+      {pro:{$ne:true},$or:[{"sides.0.email":email},{"sides.0.listing":{$in:(await listings.find({domain:{$in:domains||[]}},{projection:{_id:1},session}).toArray()).map(p=>p._id)}}]};
+    const total=month?MONTHLY:FREE;
+    return {left:Math.max(0,total-await talks.countDocuments(mine,{session})),total,pro:!!month};
+  }
   /** Who answers for a product: a confirmed owner who has it in their account. */
   async function contactsOf(products){
     const owners=await ownersOf(db,products);
@@ -130,7 +137,7 @@ export async function installConversations(app,{db,wrap,fail,permitted,alert=()=
   const list=email=>talks.find({"sides.email":email}).sort({lastAt:-1}).limit(200).toArray();
   app.get(base,route(async req=>{
     const all=await list(req.founder._id),who=await cast(all);
-    return {rows:all.map(t=>view(t,req.founder._id,who)),left:Math.max(0,MONTHLY-await sentThisMonth(req.founder._id))};
+    return {rows:all.map(t=>view(t,req.founder._id,who)),...await quota(req.founder)};
   }));
   app.get(base+"/unread",route(async req=>{
     return {count:await unreadOf(req.founder._id)};
@@ -183,7 +190,9 @@ export async function installConversations(app,{db,wrap,fail,permitted,alert=()=
         // Both accounts are touched first, so parallel requests are counted one after another.
         for(const who of [email,receiver].sort())await users.updateOne({_id:who},{$inc:{requestTurn:1}},{session});
         if(await talks.findOne({pair:talk.pair},{session,projection:{_id:1}}))refuse("You already have a conversation with this founder. Open Messages to see it.",409);
-        if(await sentThisMonth(email,session)>=MONTHLY)refuse("You’ve used your "+MONTHLY+" free requests this month.",409);
+        const q=await quota(req.founder,session);
+        if(!q.left)refuse(q.pro?"You’ve used your "+MONTHLY+" requests for this month.":"You’ve used your "+FREE+" free requests.",409);
+        if(q.pro)talk.pro=true;
         if(await talks.countDocuments({"sides.1.email":receiver,at:{$gte:new Date(+now-7*day)}},{session})>=WEEKLY)
           refuse("This founder already has "+WEEKLY+" requests this week. Try again in a few days. This didn’t use up a request.",409);
         await talks.insertOne(talk,{session});
@@ -191,7 +200,7 @@ export async function installConversations(app,{db,wrap,fail,permitted,alert=()=
       });
     }catch(e){if(e.code===11000)refuse("You already have a conversation with this founder. Open Messages to see it.",409);throw e}
     await tell(talk,1);
-    return {id,left:Math.max(0,MONTHLY-await sentThisMonth(email))};
+    return {id,...await quota(req.founder)};
   }));
   app.post(base+"/send",route(async req=>{
     const {talk,me}=await mine(req),body=text(req.body.body,LONGEST),images=req.body.images??[];
@@ -270,12 +279,12 @@ export async function installConversations(app,{db,wrap,fail,permitted,alert=()=
   app.get(base+"/with",route(async req=>{
     const from=await ownProduct(req,req.query.from),to=await listings.findOne({domain:String(req.query.domain),scannedAt:{$exists:true}});
     if(!to||to.domain===from.domain||req.founder.domains.includes(to.domain))return {need:[]};
-    const [contacts,talk,sent]=await Promise.all([contactsOf([to]),talks.findOne({pair:[String(from._id),String(to._id)].sort().join("|"),"sides.email":req.founder._id}),sentThisMonth(req.founder._id)]);
-    return {need:both(to.needs,from.offers),joined:!!contacts.get(to.domain),left:Math.max(0,MONTHLY-sent),
+    const [contacts,talk,rest]=await Promise.all([contactsOf([to]),talks.findOne({pair:[String(from._id),String(to._id)].sort().join("|"),"sides.email":req.founder._id}),quota(req.founder)]);
+    return {need:both(to.needs,from.offers),joined:!!contacts.get(to.domain),...rest,
       ...(talk?{talk:(({id,state,incoming})=>({id,state,incoming}))(view(talk,req.founder._id,()=>({})))}:{})};
   }));
   /** Adds to "Who needs you" how many requests are left. */
   return async function withRequests(req,p,page){
-    return {...page,left:Math.max(0,MONTHLY-await sentThisMonth(req.founder._id)),canRequest:await isOwner(db,req.founder._id,p.domain)};
+    return {...page,...await quota(req.founder),canRequest:await isOwner(db,req.founder._id,p.domain)};
   };
 }

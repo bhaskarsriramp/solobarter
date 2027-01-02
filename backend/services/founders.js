@@ -8,6 +8,7 @@ import {installMessageAlerts} from "./messageMail.js";
 import {installDailyMail} from "./dailyMail.js";
 import {installInsights} from "./founderInsights.js";
 import {installPromotions} from "./promotions.js";
+import {installPro} from "./pro.js";
 import {provenByLogin} from "./ownership.js";
 import {transaction} from "./adPayments.js";
 import {randomBytes,randomInt} from "node:crypto";
@@ -23,7 +24,7 @@ const {user,pass,from,host,port}=config.mail;
 const smtp=user && pass && from && /^smtp(pro)?\.zoho\.(com|in|eu|com\.au|jp|ca)$/i.test(host)
   ? nodemailer.createTransport({host,port,secure:port===465,requireTLS:true,auth:{user,pass},connectionTimeout:12000,socketTimeout:20000}) : null;
 
-export async function installFounders(app,{db,digest,wrap,fail,mail=smtp,scan,alerts=installMessageAlerts({db}),daily=null,store=null}){
+export async function installFounders(app,{db,digest,wrap,fail,mail=smtp,scan,alerts=installMessageAlerts({db}),daily=null,store=null,pay={}}){
   const users=db.collection("founders");
   const sessions=db.collection("founderSessions");
   const challenges=db.collection("founderCodes");
@@ -65,11 +66,12 @@ export async function installFounders(app,{db,digest,wrap,fail,mail=smtp,scan,al
   const notifications=await installNotifications({db});
   await installCommunity(app,{db,wrap,fail,permitted,notify:notifications.notify});
   notifications.start();
-  const withRequests=await installConversations(app,{db,wrap,fail,permitted,alert:alerts.alert,store});
+  const pro=await installPro(app,{db,wrap,fail,permitted,...pay});
+  const withRequests=await installConversations(app,{pro,db,wrap,fail,permitted,alert:alerts.alert,store});
   alerts.start();
   (daily||await installDailyMail({db})).start();
   const record=await installAnalytics(app,{db,digest,wrap,fail,permitted,noteInterest});
-  const eligible=await installPromotions(app,{db,digest,wrap,fail,permitted,record});
+  const eligible=await installPromotions(app,{db,digest,wrap,fail,permitted,record,settings:pay.ads,client:pay.client});
   app.post(base+"/auth/:action",wrap(async(req,res)=>{
     const mode=req.params.action;
     if(mode==="logout"){

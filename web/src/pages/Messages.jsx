@@ -4,6 +4,7 @@ import {Archive,ArrowUp,Ban,Bell,BellOff,Check,CheckCheck,ChevronLeft,Flag,Image
 import {Logo} from "./ProductDetails";
 import {isLive,refreshUnread,useLive} from "./founderActivity";
 import {ACCEPT,MAX_IMAGES,Pictures,Shots,prepareImages,uploadImages} from "./messageImages";
+import {UpgradeSheet} from "./Pro";
 import "./messages.css";
 
 const root="/api/discovery/messages";
@@ -42,7 +43,7 @@ function useAction(){
 }
 
 export const wantLine=r=>"May need: "+(r.demand||[]).join(", ");
-export function RequestSheet({row,product,left,request,close,done}){
+export function RequestSheet({row,product,left,pro,request,close,done}){
   const [body,write]=useState("");
   const {busy,run,error}=useAction(),n=length(body);
   return <Sheet title={"Request to "+(row.name||row.domain)} close={close} busy={busy}>
@@ -53,7 +54,7 @@ export function RequestSheet({row,product,left,request,close,done}){
       <p className="ms-small">You can send one note. If they reply, you can keep talking in Messages.</p>
       {error}
       <button className="ds-btn" disabled={busy||n<20||!left}>{busy?"Sending…":"Send request"}</button>
-      <p className="ms-small ms-center">You’ll have {Math.max(0,left-1)} free {left-1===1?"request":"requests"} left this month.</p>
+      <p className="ms-small ms-center">You’ll have {Math.max(0,left-1)} {pro?"":"free "}{left-1===1?"request":"requests"} left{pro?" this month":""}.</p>
     </form>
   </Sheet>;
 }
@@ -71,10 +72,10 @@ export function Reach({domain,name,product,request,chat,sent}){
     return <button className={talk.state==="open"||(talk.state==="waiting"&&talk.incoming)?"is-main":""} onClick={()=>chat(talk.id)}><MessageSquare size={17}/>{label}</button>;
   }
   if(!now.need.length)return null;
-  const why=!now.joined?"Founder hasn’t joined yet":!now.left?"No free requests left this month":"";
+  const why=!now.joined?"Founder hasn’t joined yet":!now.left&&now.pro?"No requests left this month":"";
   return <><button className="is-main" disabled={!!why} aria-describedby={why?"reach-why":undefined} onClick={()=>ask(true)}><MessageSquare size={17}/>Send Request</button>
     {why&&<small id="reach-why">{why}</small>}
-    {asking&&<RequestSheet row={{domain,name,demand:now.need}} product={product} left={now.left} request={request} close={()=>ask(false)}
+    {asking&&!now.left?<UpgradeSheet name={name||domain} product={product} request={request} close={()=>ask(false)}/>:asking&&<RequestSheet row={{domain,name,demand:now.need}} product={product} left={now.left} pro={now.pro} request={request} close={()=>ask(false)}
       done={({id,left})=>{ask(false);sent(left);set({...now,left,talk:{id,state:"waiting",incoming:false}})}}/>}</>;
 }
 const Face=({p})=><Logo product={p} fallback={<span className="row-letter" aria-hidden="true">{p.name[0].toUpperCase()}</span>}/>;
