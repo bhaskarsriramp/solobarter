@@ -41,7 +41,7 @@ export default function Promote({product,request,admin=false}){
   const domain=product?.domain;
   const path="/api/discovery/"+(admin?"admin/promotions":"ads");
   const [data,set]=useState(null),[error,warn]=useState(""),[busy,wait]=useState(false);
-  const [guide,showGuide]=useState(null),[amount,choose]=useState(1000);
+  const [guide,showGuide]=useState(null),[amount,choose]=useState(1000),[late,setLate]=useState("");
   const help=React.useRef(null),top=React.useRef(null),paid=React.useRef(false);
   const [pro,,retry,noPro]=usePro(request,!admin),navigate=useNavigate(),[params]=useSearchParams();
   const part=!admin&&params.get("section")==="distribution"?"distribution":"advertise",ads=part==="advertise";
@@ -61,6 +61,8 @@ export default function Promote({product,request,admin=false}){
     return ()=>{current=false};
   },[domain,path,admin,request,revision]);
   // After a top-up, the next step is at the top of the page.
+  const shown=React.useRef();
+  useEffect(()=>{shown.current?.scrollIntoView({block:"center"})},[late]);
   useEffect(()=>{if(paid.current&&data){paid.current=false;top.current?.scrollIntoView({block:"center"})}},[data]);
   async function run(fn){
     wait(true);warn("");
@@ -75,7 +77,8 @@ export default function Promote({product,request,admin=false}){
       const order=await request("POST",{domain,cents:amount},path+"/order");
       await new Promise((resolve,reject)=>{
         new window.Razorpay({...order,name:"SoloSaaS",description:"Prepaid promotion balance",
-          modal:{ondismiss:resolve},handler:result=>request("POST",result,path+"/verify").then(()=>{paid.current=true;resolve()},reject)}).open();
+          modal:{ondismiss:resolve},handler:result=>request("POST",result,path+"/verify").then(r=>{if(r.paid)paid.current=true;else setLate("Your payment is being confirmed.");resolve()},
+            ()=>{setLate("Your payment went through, but we couldn’t confirm it yet.");resolve()})}).open();
       });
     });
   }
@@ -133,6 +136,7 @@ export default function Promote({product,request,admin=false}){
           <fieldset className="promo-amounts"><legend>Choose an amount</legend>{[1000,2500,5000,10000].map(n=><label key={n}>
             <input type="radio" name="amount" value={n} checked={amount===n} onChange={()=>choose(n)}/><b>{short(n)}</b><small>{clicksFor(n,d.price)}</small></label>)}</fieldset>
           <button disabled={!d.checkout}>Add {short(amount)}</button>
+          {late&&<p ref={shown} role="status" className="promo-late">{late} Don’t pay again. Refresh this page in a few minutes.</p>}
           <p>Unused wallet money is refunded after 30 days with no paid click or top-up.{d.credit&&" This doesn’t include your Pro clicks."} <a href="/refunds/" target="_blank" rel="noreferrer">Refund policy</a></p>
         </form>
         {pro&&!pro.pro&&<p className="promo-tip">Get {short(pro.credit)} of clicks every month FREE with Pro. <button type="button" onClick={()=>go({tab:"promote",section:"distribution"})}>See Pro</button></p>}

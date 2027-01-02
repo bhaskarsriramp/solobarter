@@ -5,7 +5,7 @@ import {startRefunds} from "./adRefunds.js";
 import {isOwner,ownersOf} from "./ownership.js";
 import {CREDIT} from "./pro.js";
 
-import {transaction,gateway,installCheckout,promotionDb,paymentMode} from "./adPayments.js";
+import {transaction,gateway,installCheckout,startTopupChecks,promotionDb,paymentMode} from "./adPayments.js";
 
 const base="/api/discovery";
 const today=()=>new Date().toISOString().slice(0,10);
@@ -32,7 +32,7 @@ export async function installPromotions(app,{db,digest,wrap,fail,permitted,recor
     if(!safeDomain(domain)||!req.founder?.verifiedAt||!req.founder.domains.includes(domain))return null;
     return products.findOne({domain,scannedAt:{$exists:true}},{projection:{_id:1}});
   }
-  if(client)startRefunds(db,client);
+  if(client){startRefunds(db,client);startTopupChecks(db,client)}
   installCheckout(app,{db,wrap,fail,permitted,settings,client,owned,confirmed:(req,domain)=>isOwner(db,req.founder._id,domain)});
   app.get(base+"/ads",wrap(async(req,res)=>{
     const domain=req.query.domain,p=await owned(req,domain);
