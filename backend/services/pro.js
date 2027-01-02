@@ -3,7 +3,7 @@ import config from "../config.js";
 import {isAdmin} from "./discoveryAdmin.js";
 import {isOwner} from "./ownership.js";
 import {currencyFor,detectCountry} from "./geo.js";
-import {gateway,paymentMode,promotionDb} from "./adPayments.js";
+import {gateway,payer,paymentMode,promotionDb} from "./adPayments.js";
 
 /** What everyone gets once, and what Pro gets every paid month. The plans in Razorpay must cost exactly PRICE, in cents and paise. */
 export const FREE=5,MONTHLY=25,CREDIT=500,PRICE={USD:2400,INR:197500};
@@ -95,7 +95,7 @@ export async function installPro(app,{db,wrap,fail,permitted,ads=config.ads,sett
     if(!await ready(currency))return fail(res,"Pro isn’t open yet.",503);
     if(!req.founder.domains?.length||!await isOwner(db,email,req.founder.domains[0]))return fail(res,"Add your own product first.",403);
     if(!await permitted("subscribe:"+email,10,hour))return fail(res,"Too many attempts. Try again later.",429);
-    const send=id=>res.json({key:ads.key,subscription_id:id});
+    const send=id=>res.json({key:ads.key,subscription_id:id,...payer(req.founder)});
     const already=()=>fail(res,"You already have Pro. Refresh the page to see it.",409);
     let row=await subs.findOne({email,open:true});
     if(row)row=await sync(row._id);

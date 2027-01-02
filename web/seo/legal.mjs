@@ -41,7 +41,7 @@ export const LEGAL_PAGES=[
   ["MongoDB Atlas","Stores our database."],
   ["TinyFish","Opens the public product websites we scan."],
   ["Zoho Mail","Sends and receives our email."],
-  ["Razorpay","Processes payments and refunds."]
+  ["Razorpay","Processes payments and refunds. When you open its payment window, we share your email and the name on your account, so you don’t type them again."]
  ])+"<p>This means your data may be processed outside your country, including in the United States and India. Some logos and screenshots load directly from the product’s own website.</p>"],
  ["Cookies","<p>We use two cookies, and both are needed for the site to work. One keeps you logged in for up to 30 days. The other remembers the products you scanned before logging in, for up to 180 days. Razorpay may set its own cookies when you open its payment window.</p>"],
  ["How long we keep it",list(["<b>Your account, posts, messages and the products you showed interest in:</b> until you ask us to delete them.","<b>Pages used and time spent:</b> about 13 months.","<b>Server logs:</b> about two weeks.","<b>Payment records:</b> as long as tax and accounting law requires."])],
@@ -114,7 +114,7 @@ export const LEGAL_PAGES=[
   ["Promotion","Your campaign can start once your wallet has enough money for one click. How often it is shown depends on how many founders need what you offer."]
  ])],
  ["If something doesn’t arrive",`<p>Refresh the page once. If your top-up still isn’t there, email ${mail} with the Razorpay payment ID. We reply within two working days, and we add the money to your wallet or refund it.</p>`],
- ["Where it works","<p>In any country where you can open solosaas.co and where Razorpay accepts your payment. Prices are in US dollars.</p>"]
+ ["Where it works","<p>In any country where you can open solosaas.co and where Razorpay accepts your payment. Prices are in US dollars (USD) and Indian rupees (INR). SoloSaaS Pro, when it is open, is ₹1,975 a month in India and $24 a month everywhere else. Promotion is priced in US dollars.</p>"]
  ]},
 {path:"/contact/",title:"Contact SoloSaaS",h1:"Contact us",
  description:"How to reach SoloSaaS about your account, listing, payments, privacy or security. Email hi@solosaas.co.",

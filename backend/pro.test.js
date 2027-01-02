@@ -62,6 +62,8 @@ test("Pro: prices by country, payment, limits, credit, renewal and cancelling",{
   // Two tabs make one subscription
   const both=await Promise.all([call("pro/subscribe",200,{},{ip:INDIA}),call("pro/subscribe",200,{},{ip:INDIA})]);
   assert.equal(both[0].subscription_id,both[1].subscription_id);
+  // The payment window already knows who is paying
+  assert.deepEqual(both[0].prefill,{email:"me@mail.test",name:"R"});
   const id=both[0].subscription_id;assert.equal(remote.get(id).plan_id,"plan_in");
   // Nothing but a real, paid subscription makes someone Pro
   const answer=(sub,sig)=>({razorpay_payment_id:"pay_1",razorpay_subscription_id:sub,razorpay_signature:sig||sign("pay_1|"+sub)});

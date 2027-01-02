@@ -63,6 +63,9 @@ export function installAdWebhook(app,db,settings=config.ads,client=gateway(setti
   });
 }
 
+/** Fills in the payment window, so founders don't type these again. Razorpay still asks for a phone number. */
+export const payer=founder=>({prefill:{email:founder._id,...(founder.displayName?{name:founder.displayName}:{})}});
+
 export function installCheckout(app,{db,wrap,fail,permitted,settings,client,owned,confirmed}){
   const root="/api/discovery/ads";
   app.post(root+"/order",wrap(async(req,res)=>{
@@ -74,7 +77,7 @@ export function installCheckout(app,{db,wrap,fail,permitted,settings,client,owne
     if(!await permitted("orders:"+req.founder._id,10,3600000))return fail(res,"Too many checkout attempts.",429);
     const order=await client.orders.create({amount:cents,currency:"USD",receipt:randomUUID()});
     await db.collection("adPayments").insertOne({_id:order.id,email:req.founder._id,amount:cents,paid:false,at:new Date()});
-    res.json({key:settings.key,order_id:order.id,amount:cents,currency:"USD"});
+    res.json({key:settings.key,order_id:order.id,amount:cents,currency:"USD",...payer(req.founder)});
   }));
   app.post(root+"/verify",wrap(async(req,res)=>{
     if(!client||!req.founder?.verifiedAt)return fail(res,"Checkout unavailable.",403);
