@@ -82,14 +82,17 @@ async function transportFor(mb) {
   });
 }
 
-async function imapClient(mb) {
+export async function imapClient(mb) {
   let ImapFlow;
   try {
     ({ ImapFlow } = await import("imapflow"));
   } catch {
     return null; // package not installed: reply reading is off, sending still works
   }
-  return new ImapFlow({ host: await mailAddress(mb.imapHost), tls: {servername:mb.imapHost}, port: mb.imapPort, secure: true, auth: { user: mb.email, pass: secret(mb) }, logger: false, socketTimeout: 60_000 });
+  const client = new ImapFlow({ host: await mailAddress(mb.imapHost), tls: {servername:mb.imapHost}, port: mb.imapPort, secure: true, auth: { user: mb.email, pass: secret(mb) }, logger: false, socketTimeout: 60_000 });
+  // A dropped or refused connection also arrives as an "error" event. With no listener, Node stops the whole server.
+  client.on("error", (err) => console.warn("[outreach] IMAP connection:", err.code || err.message));
+  return client;
 }
 
 /** Log in over SMTP (and IMAP when set). Returns { smtp, imap } with true or an error message. */
@@ -105,8 +108,12 @@ export async function testMailbox(mb) {
       const c = await imapClient(mb);
       if (!c) out.imap = "Reply reading isn't installed on the server";
       else {
-        await c.connect();
-        await c.logout();
+        try {
+          await c.connect();
+          await c.logout();
+        } finally {
+          c.close();
+        }
       }
     } catch (err) {
       out.imap = err.responseText || err.message;
@@ -600,6 +607,15 @@ async function researchOne(lead) {
     }
   }
   await lead.save();
+}
+
+/**
+ * At startup nothing is being worked on yet, so anything marked busy was cut off by a restart.
+ * Half-read sites go back in line. A half-sent email may have gone out, so a person decides.
+ */
+export async function recoverInterrupted() {
+  await OutreachLead.updateMany({ status: "researching" }, { $set: { status: "new" } });
+  await OutreachLead.updateMany({ status: "sending" }, { $set: { status: "failed", error: "The server restarted while sending this. Check the mailbox's Sent folder before sending again." } });
 }
 
 /** Worker: research and draft a few new leads at a time. */

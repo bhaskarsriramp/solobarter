@@ -98,6 +98,15 @@ test("admin campaign queue without delivery",{skip:!process.env.TEST_MONGO_URI},
   await call("optouts",{value:other.email});
   assert.equal((await sendLeadNow(other.id,mb.id)).status,"optout");
   assert.equal(messages.length,2);
+  const {imapClient,recoverInterrupted}=await import("./services/outreach.js");
+  const imap=await imapClient({email:"demo@example.org",imapHost:"smtp.example.org",imapPort:993,pass:mb.pass});
+  imap.emit("error",new Error("Socket timeout"));
+  imap.close();
+  await OutreachLead.updateOne({_id:lead.id},{status:"researching"});
+  await OutreachLead.updateOne({_id:other.id},{status:"sending"});
+  await recoverInterrupted();
+  assert.equal((await OutreachLead.findById(lead.id)).status,"new");
+  assert.equal((await OutreachLead.findById(other.id)).status,"failed");
   await call("mailboxes/"+mb.id,{},"DELETE");
   assert.equal((await call("mailboxes")).mailboxes.length,0);
   for(const path of ['campaigns','stats','sent','settings','leads?group=review','optouts'])await call(path);

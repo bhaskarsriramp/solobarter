@@ -1,6 +1,6 @@
 import router from "../routes/adminOutreach.js";
 import {isAdmin} from "./discoveryAdmin.js";
-import {processNewLeads,sendDue,checkReplies} from "./outreach.js";
+import {recoverInterrupted,processNewLeads,sendDue,checkReplies} from "./outreach.js";
 import {OutreachLead, OutreachMailbox, OutreachCampaign, OutreachOptout, OutreachSettings, DEFAULT_GUIDANCE, DEFAULT_FOLLOWUP} from "../models/Outreach.js";
 
 export async function installOutreach(app) {
@@ -22,6 +22,7 @@ export async function installOutreach(app) {
 
 // Single-instance systemd service. Do not overlap ticks of the same job.
 export function startOutreach(){
+  recoverInterrupted().catch(e=>console.error("[outreach] recover",e.name,e.code));
   for(const [job,delay] of [[processNewLeads,30000],[sendDue,60000],[checkReplies,600000]]){
     let busy=false;
     setInterval(async()=>{
