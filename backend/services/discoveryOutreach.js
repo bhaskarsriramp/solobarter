@@ -1,7 +1,7 @@
 import router from "../routes/adminOutreach.js";
 import {isAdmin} from "./discoveryAdmin.js";
 import {processNewLeads,sendDue,checkReplies} from "./outreach.js";
-import {OutreachLead, OutreachMailbox, OutreachCampaign, OutreachOptout, OutreachSettings} from "../models/Outreach.js";
+import {OutreachLead, OutreachMailbox, OutreachCampaign, OutreachOptout, OutreachSettings, DEFAULT_GUIDANCE, DEFAULT_FOLLOWUP} from "../models/Outreach.js";
 
 export async function installOutreach(app) {
   // The production API uses autoIndex:false. Only create indexes belonging to this module.
@@ -10,8 +10,8 @@ export async function installOutreach(app) {
   }
   await OutreachSettings.updateOne({key:"main"},{$setOnInsert:{
     key:"main",followUpEnabled:false,
-    guidance:"Write a short, specific note to another founder. Mention one real feature and explain how listing on solosaas.co can help them discover relevant products and get discovered. End with a simple invitation. No promises of traction or free access.",
-    followUpGuidance:"Write a short, friendly check-in. Ask whether the product is a fit for founder discovery. Do not imply a prior reply."
+    guidance:DEFAULT_GUIDANCE,
+    followUpGuidance:DEFAULT_FOLLOWUP
   }},{upsert:true});
   app.use("/api/discovery/admin/outreach",(req,res,next)=>{
     if(!isAdmin(req.founder))return res.status(403).json({error:"Admin access required."});

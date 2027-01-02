@@ -91,10 +91,37 @@ test("admin campaign queue without delivery",{skip:!process.env.TEST_MONGO_URI},
   await handleMessage(mb,{from:{value:[{address:lead.email}]},text:"Interested",inReplyTo:"<mock-2@example.org>"});
   assert.equal((await OutreachLead.findById(lead.id)).followUp.status,"cancelled");
   assert.equal((await call("sent")).rows[0].status,"replied");
+  assert.equal((await call("sent")).rows[0].reply.yes,false);
+  await handleMessage(mb,{from:{value:[{address:lead.email}]},text:"YES\n\nThanks,\nAnna",inReplyTo:"<mock-2@example.org>"});
+  assert.equal((await call("sent")).rows[0].reply.yes,true);
+  assert.match((await call("settings")).guidance,/reply YES or NO/);
   await call("optouts",{value:other.email});
   assert.equal((await sendLeadNow(other.id,mb.id)).status,"optout");
   assert.equal(messages.length,2);
   await call("mailboxes/"+mb.id,{},"DELETE");
   assert.equal((await call("mailboxes")).mailboxes.length,0);
   for(const path of ['campaigns','stats','sent','settings','leads?group=review','optouts'])await call(path);
+});
+
+test("pasted emails, the listing question and short answers",async()=>{
+  const {importRows,askProblems,plainAsk,quickAnswer,firstNameOf}=await import("./services/outreach.js");
+  const sites=text=>importRows(text).map(r=>r.email+">"+r.site);
+  assert.deepEqual(sites("a@one.ai, b@two.com;c@three.co.uk"),["a@one.ai>one.ai","b@two.com>two.com","c@three.co.uk>three.co.uk"]);
+  assert.deepEqual(sites("a@one.ai\tb@two.com\nC@Three.dev\t\n\t\n"),["a@one.ai>one.ai","b@two.com>two.com","c@three.dev>three.dev"]);
+  assert.deepEqual(sites("Ann <ann@one.ai>, <b@two.com>."),["ann@one.ai>one.ai","b@two.com>two.com"]);
+  assert.deepEqual(sites("one.ai, ann@gmail.com\nbob@gmail.com\nhttps://two.com x@two.com"),["ann@gmail.com>one.ai","bob@gmail.com>","x@two.com>https://two.com"]);
+  assert.deepEqual(importRows("bad@\njust-words").map(r=>r.email),["",""]);
+  for(const source of ["Product Hunt","BetaList",""]){
+    const d=plainAsk("Acme",source);
+    assert.deepEqual(askProblems(d.body,{name:"Acme",source}),[]);
+    assert.equal(/upvote/.test(d.body),source==="Product Hunt");
+  }
+  const linked=plainAsk("Acme","").body.replace("SoloSaaS","solosaas.co");
+  assert.equal(askProblems(linked,{name:"Acme"}).some(p=>p.includes("link")),true);
+  assert.ok(askProblems("Hello there",{name:"Acme",source:"Product Hunt"}).length>=5);
+  assert.equal(askProblems(plainAsk("Acme","Product Hunt").body+" Saw it today.",{name:"Acme",source:"Product Hunt"}).length,1);
+  for(const [e,n] of [["demo@a.ai",""],["dev@a.ai",""],["privacy@a.ai",""],["support@a.ai",""],["anna@a.ai","Anna"]])assert.equal(firstNameOf(e),n);
+  for(const t of ["YES","Yes please!\n\nAnna","Sure, go ahead","ok"])assert.equal(quickAnswer(t),"yes",t);
+  for(const t of ["NO\n\nBest,\nAnna","No, thanks.","no thank you\nSent from my iPhone"])assert.equal(quickAnswer(t),"no",t);
+  for(const t of ["No idea what this is, tell me more","Yes, but is it free?","What is SoloSaaS?",""])assert.equal(quickAnswer(t),"",t);
 });

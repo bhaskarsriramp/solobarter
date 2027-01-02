@@ -120,7 +120,7 @@ function CampaignForm({ initial, onSaved, onCancel }) {
         </datalist>
         <span className="mt-1 block text-[11px] text-neutral-400">
           {source.trim()
-            ? `Drafts will open with how you came across them, e.g. "Came across Rankhog on ${source.trim()}…". Leave empty for "Manual" lists you don't want mentioned.`
+            ? /product\s*hunt/i.test(source) ? "Drafts will say you saw their launch on Product Hunt, liked it and upvoted it." : `Drafts will say you found them on ${source.trim()} and liked the product.`
             : "If set, drafts mention it in the first line. Empty: the email doesn't say where you found them."}
         </span>
       </label>
@@ -361,7 +361,7 @@ function ImportBox({ onDone, campaigns, camp, onNewCampaign }) {
     }
   };
   return (
-    <Card title="Add founders" sub="One per line: website, email. We read each site, then write a draft for you to review.">
+    <Card title="Add founders" sub="Paste founders' emails, separated by commas, spaces or new lines. We get each website from the email, read it, and write a draft for you to review.">
       <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
         <span className="text-xs font-medium text-neutral-600">Into campaign</span>
         <CampaignPicker campaigns={campaigns} value={target} onChange={setTarget} withAll={false} />
@@ -370,10 +370,10 @@ function ImportBox({ onDone, campaigns, camp, onNewCampaign }) {
         </button>
         {(() => {
           const c = campaigns?.campaigns?.find((x) => x._id === target);
-          return c ? <span className="text-xs text-neutral-400">{c.source ? `Emails will mention ${c.source}` : "Source not mentioned in emails"}</span> : null;
+          return c ? <span className="text-xs text-neutral-400">{/product\s*hunt/i.test(c.source || "") ? "Emails will say you liked and upvoted their Product Hunt launch" : c.source ? `Emails will say you found them on ${c.source}` : "Source not mentioned in emails"}</span> : null;
         })()}
       </div>
-      <textarea value={text} onChange={(e) => setText(e.target.value)} rows={4} placeholder={"heyclipo.com, founder@heyclipo.com\nhttps://citecheck.ai  anna@citecheck.ai"} className={`${area} font-mono-geist`} />
+      <textarea value={text} onChange={(e) => setText(e.target.value)} rows={4} aria-label="Founder emails" placeholder={"founder@heyclipo.com, anna@citecheck.ai, hello@example.com"} className={`${area} font-mono-geist`} />
       <div className="mt-2 flex items-center gap-3">
         <button onClick={go} disabled={busy || !text.trim() || !target} className={dark}>
           {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />} Add
@@ -1013,7 +1013,7 @@ function Queue({ campaigns, camp, setCamp, reloadCampaigns }) {
 
 /* ───────────── Sent ───────────── */
 
-function Sent({ campaigns, camp, setCamp }) {
+function Sent({ campaigns, camp, setCamp, onList }) {
   const { qs, picker } = useRange();
   const [status, setStatus] = useState("all");
   const [q, setQ] = useState("");
@@ -1058,6 +1058,7 @@ function Sent({ campaigns, camp, setCamp }) {
                   </td>
                   <td className="px-3 py-2.5">
                     <StatusBadge s={l.status} />
+                    {l.reply?.yes && <span className="ml-1 inline-block whitespace-nowrap text-[11px] font-medium text-emerald-700">Said YES</span>}
                     {l.reply?.kind === "auto" && <span className="ml-1 text-[11px] text-neutral-400">auto-reply</span>}
                   </td>
                 </tr>
@@ -1088,6 +1089,11 @@ function Sent({ campaigns, camp, setCamp }) {
                             </>
                           ) : (
                             <p className="text-neutral-500">No reply yet.</p>
+                          )}
+                          {onList && l.status === "replied" && (
+                            <button onClick={(e) => { e.stopPropagation(); onList(l); }} className={`${dark} mt-3 mr-2`}>
+                              <Plus className="w-4 h-4" /> List this product
+                            </button>
                           )}
                           {!["optout", "bounced"].includes(l.status) && (
                             <button
@@ -1460,7 +1466,7 @@ function Settings() {
   );
 }
 
-export default function Outreach({direct,onDirect}) {
+export default function Outreach({direct,onDirect,onList}) {
   const [tab, setTab] = useState(() => {
     try {
       const selected = (direct && new URLSearchParams(location.search).get("tab")) || sessionStorage.getItem("outreach-tab");
@@ -1496,7 +1502,7 @@ export default function Outreach({direct,onDirect}) {
         />
       )}
       {tab === "queue" && <Queue {...shared} reloadCampaigns={reloadCampaigns} />}
-      {tab === "sent" && <Sent {...shared} />}
+      {tab === "sent" && <Sent {...shared} onList={onList} />}
       {tab === "mailboxes" && <Mailboxes />}
       {tab === "settings" && <Settings />}
     </div>

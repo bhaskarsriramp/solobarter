@@ -65,6 +65,7 @@ const leadSchema = new Schema(
       from: { type: String, default: "" },
       subject: { type: String, default: "" },
       snippet: { type: String, default: "" },
+      yes: { type: Boolean, default: false }, // answered YES to "shall I list it?"
     },
     error: { type: String, default: "" },
     tries: { type: Number, default: 0 },
@@ -117,13 +118,21 @@ const optoutSchema = new Schema(
 // Earlier defaults: settings still holding these word-for-word are moved to the new ones.
 const OLD_GUIDANCE_START = "Write a short, personal cold email from one founder to another.\n\nAbout SoloSaaS (solosaas.co): founders list seats";
 const OLD_FOLLOWUPS = [
+  "Write a short, friendly check-in with one new idea about who could use their product. Ask whether they would like to list on solosaas.co. Never imply they replied.",
+  "Write a short, friendly check-in. Ask whether the product is a fit for founder discovery. Do not imply a prior reply.",
   "A two or three sentence follow-up in the same thread. Friendly, no guilt. Add one new reason to reply (for example: listing is free and they choose how many seats and how long). End with a yes/no question.",
   `Two or three short sentences in the same thread, friendly, no guilt and no "just bumping". Add one new angle you didn't use in the first email (for example: they can start with a single seat for one month, or a founder in their space might be the first to try it). End with: "It's at solosaas.co if you want a look."`,
 ];
 
-export const DEFAULT_GUIDANCE = `Write a short personal note from one founder to another. Mention one real feature from the research. Explain how listing on solosaas.co helps founders find relevant tools and helps others discover their product. Invite them to take a look. Avoid claims about traction, payment or free access. Keep the subject short and specific.`;
+export const DEFAULT_GUIDANCE = `Write a very short, friendly and professional email from one founder to another, asking permission to list their product. Under 90 words, 3 short paragraphs:
 
-export const DEFAULT_FOLLOWUP = `Write a short, friendly check-in with one new idea about who could use their product. Ask whether they would like to list on solosaas.co. Never imply they replied.`;
+1. How I found their product and one specific thing I liked about it, in plain words. Wish them luck.
+2. I run SoloSaaS, a founders-only community where SaaS products are listed for free. Most listing sites compete on Domain Rating (DR); we're focused on helping products reach real users. One or two sentences.
+3. Ask "Shall I go ahead and list [product]?" and tell them to just reply YES or NO.
+
+Sound like a person, not marketing. Simple words, no buzzwords, no bullet points, no emojis, no links or website addresses anywhere: write the name "SoloSaaS", never its address. Subject: under 8 words, specific to their product, honest, with no "Re:".`;
+
+export const DEFAULT_FOLLOWUP = `Two short, friendly sentences. Ask again whether I should list their product on SoloSaaS for free, and say a quick YES or NO is enough. No guilt, and never imply they replied.`;
 
 const settingsSchema = new Schema(
   {
@@ -150,7 +159,7 @@ export async function outreachSettings() {
   // Move untouched old defaults to the current ones.
   const set = {};
   // Untouched earlier defaults (matched by hash) move to the current instructions too.
-  const PREV_GUIDANCE = ["a3e3d8a3b81d0ec50237e0d9238b0d277047178b", "885b606b5eeeb183749331e0613abc2ca66caaf3", "19bb1fdd63943ae593a5c6bdcb3741c3cec63292", "c9ec5d2ba3dd6c94a3a748cd8a5b99c180fb1dff"];
+  const PREV_GUIDANCE = ["54c9a08d79d6d0b792b9d089f2f74976579fa5dc", "a9d2ffc1e6f211b8cbefe4b56b20bb1cca42a1fe", "a3e3d8a3b81d0ec50237e0d9238b0d277047178b", "885b606b5eeeb183749331e0613abc2ca66caaf3", "19bb1fdd63943ae593a5c6bdcb3741c3cec63292", "c9ec5d2ba3dd6c94a3a748cd8a5b99c180fb1dff"];
   const sha = (t) => crypto.createHash("sha1").update(String(t || "")).digest("hex");
   if (String(s.guidance || "").startsWith(OLD_GUIDANCE_START) || PREV_GUIDANCE.includes(sha(s.guidance))) set.guidance = DEFAULT_GUIDANCE;
   if (OLD_FOLLOWUPS.includes(s.followUpGuidance)) set.followUpGuidance = DEFAULT_FOLLOWUP;

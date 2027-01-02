@@ -101,6 +101,7 @@ export default function Admin({account,request,login,logout}){
     fill({url:"",email:"",permission:false});window.scrollTo(0,0)
   }
   function compose(i){sessionStorage.setItem("outreach-tab","direct");go("Outreach");fill({url:i.domain,email:i.email,permission:false})}
+  function listProduct(lead){go("Submit product");fill({url:lead.domain,email:lead.email,permission:false})}
   async function run(path,body,success){
     if(busy)return;
     wait(true);warn("");notice("");
@@ -131,7 +132,7 @@ export default function Admin({account,request,login,logout}){
   const currentLink=draft&&links.find(i=>i._id===draft.inviteId);
   if(page==="Outreach")return <div className="campaign-layout">
     <div className="oa campaign-sidebar">{sidebar}</div>
-    <main className="campaign-pane"><Outreach onDirect={()=>refresh().catch(e=>warn(e.message))} direct={<div className="oa direct-compose">
+    <main className="campaign-pane"><Outreach onList={listProduct} onDirect={()=>refresh().catch(e=>warn(e.message))} direct={<div className="oa direct-compose">
       {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
 
       {draft?<div className="oa-card oa-form"><div className="oa-line"><h2>{draft.domain} · {draft.state}</h2><button onClick={()=>write(null)}>Close</button></div>
