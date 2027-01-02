@@ -1,7 +1,7 @@
 import React,{useEffect,useState} from "react";
 import {useNavigate,useSearchParams} from "react-router-dom";
 import {HelpCircle} from "lucide-react";
-import {PromoteGuide} from "./PromoteGuide";
+import {DistributionGuide,PromoteGuide} from "./PromoteGuide";
 import {ProAdmin,loadCheckout,priceOf,usePro} from "./Pro";
 import {Bar,DistributionSkeleton,LinesSkeleton,PromoteSkeleton} from "./skeletons";
 import "./promote.css";
@@ -15,13 +15,16 @@ export const parts={advertise:["Advertise","Bring users to your website"],distri
 
 /** Requests: how many are left, and the plan that gives more. */
 function Distribution({product,request,pro,failed,retry,go}){
-  const [quota,set]=useState(null);
+  const [quota,set]=useState(null),[guide,showGuide]=useState(false),help=React.useRef(null);
+  const close=()=>{showGuide(false);setTimeout(()=>help.current?.focus({preventScroll:true}))};
   useEffect(()=>{request("GET",undefined,"/api/discovery/messages").then(set).catch(()=>set({}))},[request]);
   if(!pro)return failed?<div role="alert"><p>{failed}</p><button onClick={retry}>Try again</button></div>:<DistributionSkeleton/>;
   const {left,total}=quota||{};
   return <>
+    {guide&&<DistributionGuide product={product} pro={pro} onDismiss={close} onSee={()=>go({tab:"demand"})} onUpgrade={()=>go({tab:"pricing"},true)}/>}
     <section className="promo-card">
-      <div className="promo-head"><div><h3>{left===0&&!pro.pro?"You’ve used your free requests":"Write to users who may need you"}</h3><p>A request is your first message to someone. If they reply, you can chat.</p></div>
+      <div className="promo-head"><div><h3>{left===0&&!pro.pro?"You’ve used your free requests":"Write to users who may need you"}</h3><p>A request is your first message to someone. If they reply, you can chat.</p>
+        <button ref={help} type="button" className="promo-link promo-help" aria-haspopup="dialog" onClick={()=>showGuide(true)}><HelpCircle size={16}/>How it works</button></div>
         {(!quota||total>0)&&<div className="promo-balance"><small>{pro.pro?"Left this month":"Free requests left"}</small><b>{quota?left+" of "+total:<Bar w={64}/>}</b></div>}</div>
       <div className="promo-act"><button type="button" className={pro.pro?"":"is-plain"} onClick={()=>go({tab:"demand"})}>See who needs you</button></div>
     </section>

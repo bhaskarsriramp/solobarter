@@ -1,19 +1,16 @@
 import React from "react";
 import {ArrowRight,ArrowUpRight,Bookmark,Check,Eye,FileText,X} from "lucide-react";
 import {Logo} from "./ProductDetails";
+import {AdvertiseStory,DistributionStory} from "./PromoteStory";
+import {priceOf} from "./Pro";
 
 const usd=cents=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(cents/100);
 const Letter=({l,tone})=><span className={"pg-face is-"+tone} aria-hidden="true">{l}</span>;
 // Made-up products, always shown as an example.
 const others=[["Adbloom","Ad copy for small teams","Marketing","a"],["Kitebase","Help desk for SaaS","Customer support","k"],["Docbase","Docs for developer tools","Docs","d"]];
 
-/** How Promote works, in pictures, with the founder's own product in them. */
-export function PromoteGuide({product,data,onDismiss}){
+function Guide({title,onDismiss,children}){
   const ref=React.useRef(null),body=React.useRef(null);
-  const budget=[1000,2500,5000,10000].find(n=>n>=data.price)||10000;
-  const clicks=Math.floor(budget/data.price),dots=Math.min(40,clicks),used=Math.round(dots*.3);
-  const offer=product.offers?.[0]||"";
-  const face=<Logo product={product} className="pg-face" fallback={<Letter l={product.name[0].toUpperCase()} tone="b"/>}/>;
   React.useLayoutEffect(()=>{
     const dialog=ref.current;
     dialog.showModal();
@@ -21,16 +18,34 @@ export function PromoteGuide({product,data,onDismiss}){
     body.current.focus({preventScroll:true});
     return ()=>dialog.close();
   },[]);
-  const go=<button className="guide-done" onClick={onDismiss}>Go to Promote <ArrowRight size={17}/></button>;
   return <dialog className="promo-guide" ref={ref} aria-labelledby="guide-title" onCancel={e=>{e.preventDefault();onDismiss()}}>
-    <div className="guide-bar"><span>How Promote works</span><button aria-label="Close guide" onClick={onDismiss}><X size={21}/></button></div>
-    <div className="guide-body" ref={body} tabIndex={-1}>
+    <div className="guide-bar"><span>{title}</span><button aria-label="Close guide" onClick={onDismiss}><X size={21}/></button></div>
+    <div className="guide-body" ref={body} tabIndex={-1}>{children}</div>
+  </dialog>;
+}
+
+/** How Distribution works: one moving picture that ends on the plans. */
+export function DistributionGuide({product,pro,onDismiss,onUpgrade,onSee}){
+  return <Guide title="How Distribution works" onDismiss={onDismiss}>
+    <section className="pg-row"><div><h2 id="guide-title" className="pg-title">Write to users who need you</h2>
+      <p>{pro.pro?"Your Pro plan gives you "+pro.monthly+" requests every month.":"Your first "+pro.free+" requests are free."}</p>
+      <div className="guide-acts"><button className="guide-done" onClick={onSee}>See who needs you <ArrowRight size={17}/></button>
+        {!pro.pro&&pro.open&&<button className="guide-done is-plain" onClick={onUpgrade}>Upgrade to Pro</button>}</div></div>
+      <DistributionStory product={product} pro={pro} price={priceOf(pro)}/></section>
+  </Guide>;
+}
+
+/** How Promote works, in pictures, with the founder's own product in them. */
+export function PromoteGuide({product,data,onDismiss}){
+  const budget=[1000,2500,5000,10000].find(n=>n>=data.price)||10000;
+  const clicks=Math.floor(budget/data.price),dots=Math.min(40,clicks),used=Math.round(dots*.3);
+  const offer=product.offers?.[0]||"";
+  const face=<Logo product={product} className="pg-face" fallback={<Letter l={product.name[0].toUpperCase()} tone="b"/>}/>;
+  const go=<button className="guide-done" onClick={onDismiss}>Go to Promote <ArrowRight size={17}/></button>;
+  return <Guide title="How Advertise works" onDismiss={onDismiss}>
       <section className="pg-row">
         <div><h2 id="guide-title" className="pg-title">Be the first tool they see</h2><p>Promote puts {product.name} in the top spots of Tools for you, for users who need {offer?<b>{offer}</b>:"what you offer"}.</p>{go}</div>
-        <figure><div className="pg-card"><strong className="pg-head">Tools for you</strong>
-          <div className="pg-item is-me">{face}<div><b>{product.name}</b><small>{product.tagline||product.domain}</small>{offer&&<i>Matches: {offer}</i>}</div><span>Visit</span></div>
-          {others.map(([n,t,m,c])=><div className="pg-item" key={n}><Letter l={n[0]} tone={c}/><div><b>{n}</b><small>{t}</small><i>Matches: {m}</i></div><span>Visit</span></div>)}
-        </div><figcaption>Example of what a user sees</figcaption></figure>
+        <AdvertiseStory product={product} price={data.price}/>
       </section>
       <section className="pg-row is-flipped">
         <div><em>1. Match</em><h2>Only shown to users who need you</h2><p>We read both websites. If what you offer fits what they need, you can appear.</p></div>
@@ -54,6 +69,5 @@ export function PromoteGuide({product,data,onDismiss}){
       </section>
       <section className="pg-end"><h2>Ready to show up first?</h2>{go}<p>Clicks depend on how many matching users are on SoloSaaS.</p>
         {!data.checkout?<p>Wallet top-ups are currently unavailable.</p>:data.mode==="test"&&<p>Test mode · No real charges</p>}</section>
-    </div>
-  </dialog>;
+  </Guide>;
 }

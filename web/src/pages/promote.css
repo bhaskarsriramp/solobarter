@@ -25,6 +25,7 @@ body:has(.promo-guide[open]){overflow:hidden}
 .guide-body:focus{outline:none}
 .ppc .guide-done{background:#343aff;color:white;font-weight:600;font-size:16px;padding:14px 22px;border:none;margin-top:26px}
 .ppc .guide-done:hover{background:#262be0}
+.guide-acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px}.ppc .guide-acts .guide-done{margin:0}.ppc .guide-done.is-plain{background:white;color:#182036;border:1px solid #cdd3df}.ppc .guide-done.is-plain:hover{background:#f5f6ff}.pg-row:last-child{border:0}
 .pg-row{display:grid;grid-template-columns:1fr 1.08fr;gap:72px;align-items:center;padding:60px 0;border-bottom:1px solid var(--line)}
 .pg-row.is-flipped{grid-template-columns:1.08fr 1fr}.pg-row.is-flipped>:first-child{order:2}
 .pg-row>*{min-width:0;margin:0}
@@ -55,7 +56,7 @@ body:has(.promo-guide[open]){overflow:hidden}
 .ppc .promo-wallet .promo-late{margin:14px 0 0;color:#182036;font-weight:550}
 .ppc .promo-parts [aria-pressed=true]{background:var(--blue);color:white}.promo-parts [aria-pressed=true] small{color:#e6e7ff}.ppc .promo-parts [aria-pressed=false]:hover{background:#f5f6ff}
 .ppc .promo-card>p{font-size:15px;margin:4px 0 0}.ppc .promo-head+.promo-act{margin-top:18px}.ppc .promo-act .is-plain.is-plain{background:white;color:#182036;border-color:#cdd3df}
-.ppc .promo-run .promo-help{font-size:15px;display:inline-flex;align-items:center;gap:7px;border:0;padding:0;min-height:44px;margin-bottom:-12px;color:var(--blue);font-weight:500}
+.ppc :is(.promo-run,.promo-card) .promo-help.promo-help{font-size:15px;display:inline-flex;align-items:center;gap:7px;border:0;padding:0;min-height:44px;margin-bottom:-12px;color:var(--blue);font-weight:500}
 .ppc .promo-tip{font-size:15px;margin:18px 2px 0}.ppc .promo-tip button{border:0;padding:10px 0;color:var(--blue);font-weight:600;font-size:15px}
 /* One column of cards in each part. */
 .promo-run,.promo-card{border:1px solid #e2e6ee;border-radius:18px;padding:24px 26px;margin:16px 0}

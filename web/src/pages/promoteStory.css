@@ -1,0 +1,64 @@
+/* The moving pictures in "How it works". Plain styles are the end of each scene; animations only lead there. */
+.ps{min-width:0;margin:0}
+.ps-stage{position:relative;height:366px;overflow:hidden;border:1px solid var(--line);border-radius:20px;background:white;box-shadow:0 22px 60px #20264a14}
+.ps-stage.is-held *{animation-play-state:paused}
+.ps-screen{position:absolute;inset:0 0 62px;overflow:hidden}
+.ps-screen>strong{position:absolute;left:20px;top:15px;font-size:16px}
+.ps-row{position:absolute;left:12px;right:12px;height:56px;display:flex;align-items:center;gap:12px;padding:0 11px;border:2px solid transparent;border-radius:13px;background:white}
+.ps-row>div{flex:1;min-width:0}.ps b{font-weight:600}
+.ps-row b,.ps-row small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ps-row b{font-size:15px;line-height:1.35}.ps-row small{font-size:13px;color:#56647a}
+.ppc .ps .pg-face{width:36px;height:36px;border-radius:10px;font-size:15px}
+.ps-visit{flex:none;border:1px solid var(--line);border-radius:9px;padding:6px 12px;font-size:13px;font-weight:600}
+.ps-row.is-me{top:46px;z-index:1;border-color:var(--blue);background:#f7f8ff}.is-me .ps-visit{background:var(--blue);border-color:var(--blue);color:white}
+.ps-row.n1,.ps-row.r0{top:46px}.ps-row.n1{top:108px}.ps-row.n2{top:170px}.ps-row.n3{top:232px}.ps-row.r1{top:108px}.ps-row.r2{top:170px}.ps-row.r3{top:232px}
+.at-0 .is-me{animation:ps-climb 1.1s .9s cubic-bezier(.6,0,.2,1) both}.at-0 :is(.n1,.n2,.n3){animation:ps-down .9s 1.05s cubic-bezier(.6,0,.2,1) both}
+@keyframes ps-climb{from{transform:translateY(186px);border-color:transparent;background:white}45%{box-shadow:0 14px 30px #20264a26}}
+@keyframes ps-down{from{transform:translateY(-62px)}}
+.ps-mouse{position:absolute;z-index:3;right:20px;top:76px;fill:#182036;color:white;stroke-width:1.6;filter:drop-shadow(0 3px 5px #20264a40)}
+.at-0 .ps-mouse{opacity:0}.at-1 .ps-mouse{animation:ps-go 1.3s .2s cubic-bezier(.5,0,.2,1) both,ps-tap .3s 1.65s}.at-2 .ps-mouse{opacity:0;animation:ps-out .4s}
+@keyframes ps-go{from{transform:translate(-120px,190px);opacity:0}25%{opacity:1}}
+@keyframes ps-tap{50%{scale:.78}}
+@keyframes ps-out{from{opacity:1}}
+.at-1 .is-me .ps-visit{animation:ps-press .5s 1.7s}
+@keyframes ps-press{35%{transform:scale(.9);box-shadow:0 0 0 7px #343aff33}}
+.ps-site{position:absolute;inset:0;z-index:2;background:white;display:flex;flex-direction:column}
+.at-2 .ps-site{animation:ps-rise .7s .15s cubic-bezier(.2,.8,.2,1) both}
+@keyframes ps-rise{from{transform:translateY(100%)}}
+.ps-url{display:flex;align-items:center;gap:6px;padding:12px 14px;background:#f5f6fa;border-bottom:1px solid var(--line)}.ps-url i{width:9px;height:9px;border-radius:50%;background:#cdd3df}
+.ps-url span{flex:1;min-width:0;margin-left:8px;background:white;border:1px solid var(--line);border-radius:8px;padding:5px 12px;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ps-page{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:10px 24px}.ppc .ps-page .pg-face{width:58px;height:58px;border-radius:16px;font-size:24px}
+.ps-page b{font-size:22px;letter-spacing:-.03em;margin-top:12px}.ps-page small{font-size:14px;color:#56647a;margin-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.ps .ps-page em{width:120px;height:34px;border-radius:10px;background:var(--blue);margin:18px 0 0}
+.at-2 .ps-page>*{animation:ps-in .5s .75s both}
+@keyframes ps-in{from{opacity:0;transform:translateY(10px)}}
+.ps-foot{position:absolute;inset:auto 0 0;z-index:4;height:62px;display:flex;align-items:center;gap:10px;padding:0 20px;background:#f7f8ff;border-top:1px solid var(--line);font-size:15px;font-weight:600}
+.ps-foot small{display:block;font-size:12px;font-weight:400;color:#56647a}.ps-num{position:relative;margin-left:auto;font-size:22px;letter-spacing:-.03em;white-space:nowrap}.ps-num i{position:absolute;right:0;font-style:normal;opacity:0}.ps-num b{display:block}
+.ps .ps-foot em{margin:0 0 0 auto;font-style:normal;font-size:14px;color:white;background:var(--blue);border-radius:99px;padding:3px 11px}.ps-foot em+.ps-num{margin-left:0}
+.at-3 .ps-foot em{animation:ps-in .5s .5s both}.at-3 .ps-num b{animation:ps-count .5s .9s both}.at-3 .ps-num i{animation:ps-leave .9s both}
+@keyframes ps-leave{0%,90%{opacity:1}}
+@keyframes ps-count{from{opacity:0;transform:translateY(-12px)}}
+.at-0 :is(.r0,.r1,.r2,.r3){animation:ps-row .55s .35s both}.at-0 .r1{animation-delay:.65s}.at-0 .r2{animation-delay:.95s}.at-0 .r3{animation-delay:1.25s}
+@keyframes ps-row{from{opacity:.3;transform:translateY(14px)}}
+.ps-row.r0{border-color:var(--blue);background:#f7f8ff}
+.ps-chat{position:absolute;inset:0;z-index:2;background:white}.at-1 .ps-chat{animation:ps-rise .6s .2s cubic-bezier(.2,.8,.2,1) both}
+.ps-to{display:flex;align-items:center;gap:10px;padding:11px 18px;border-bottom:1px solid var(--line);font-size:15px}
+.ps-mine,.ps-theirs{display:flex;align-items:flex-end;gap:8px;padding:0 16px}.ps-mine{justify-content:flex-end;margin-top:16px}.ps-theirs{position:absolute;left:0;bottom:40px}
+.ppc .ps-chat p{max-width:min(280px,76%);margin:0;padding:10px 14px;border-radius:16px 16px 4px 16px;background:var(--blue);color:white;font-size:14px;line-height:1.45}.ppc .ps-chat .ps-theirs p{max-width:none;border-radius:16px 16px 16px 4px;background:#eef0f6;color:#182036}
+.at-1 .ps-mine{animation:ps-in .5s .9s both}
+.ps-send{position:absolute;right:18px;bottom:24px;background:var(--blue);color:white;border-radius:10px;padding:10px 18px;font-size:14px;font-weight:600;animation:ps-press .5s 2s}
+.at-1 .ps-foot em{animation:ps-in .5s 2.3s both}.at-1 .ps-num:has(i) b{animation:ps-count .5s 2.6s both}.at-1 .ps-num i{animation:ps-leave 2.6s both}
+.ps-typing{position:absolute;left:60px;bottom:46px;display:flex;gap:5px;padding:13px 15px;border-radius:16px;background:#eef0f6;opacity:0;animation:ps-typing 1.5s .4s}.ps-typing i{width:7px;height:7px;border-radius:50%;background:#7a8599;animation:ps-dot .6s infinite alternate}.ps-typing i:nth-child(2){animation-delay:.2s}.ps-typing i:nth-child(3){animation-delay:.4s}
+@keyframes ps-typing{0%,90%{opacity:1}}
+@keyframes ps-dot{to{opacity:.3;transform:translateY(-3px)}}
+.ps-theirs{animation:ps-in .45s 1.9s both}
+.ps-plans{height:100%;display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:1fr 1.25fr;gap:12px;padding:16px}.ps-plans>div{min-width:0;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:15px;padding:14px;animation:ps-in .5s both}.ps-plans>.is-pro{border:2px solid var(--blue);background:#f7f8ff;animation-delay:.4s}
+.ps-plans strong{font-size:18px}.ps-plans small{font-size:14px;color:#56647a}.ps-plans b{font-size:32px;line-height:1.1;letter-spacing:-.04em;margin-top:auto}.ps-plans span{font-size:14px;line-height:1.35}
+.ps-dots{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;max-width:112px;margin-top:14px}.ps-dots i{aspect-ratio:1;border-radius:50%;background:#a9b1c2;animation:ps-pop .3s both}.is-pro .ps-dots i{background:var(--blue)}
+@keyframes ps-pop{from{opacity:0;scale:.2}}
+.ps .ps-plans em{display:flex;gap:6px;align-items:flex-start;font-style:normal;font-size:13px;line-height:1.35;font-weight:600;color:#08705c;margin:8px 0 0;animation:ps-in .5s 2.1s both}.ps-plans em svg{flex:none;margin-top:1px}
+/* Two lines always have room, so the buttons below never move between scenes. */
+.ps-say{min-height:84px;margin-top:16px}.ps-say b{color:#182036;font-size:19px;letter-spacing:-.025em}.ppc .ps-say p{font-size:16px;margin:3px 0 0}
+.ps-bar{display:flex;align-items:center;gap:6px;margin-top:4px}
+.ppc .ps-bar button{flex:1;min-width:0;height:44px;padding:0;border:0;background:none;display:flex;align-items:center;border-radius:8px}.ps-bar i{display:block;position:relative;width:100%;height:5px;border-radius:9px;background:#dfe2fb;overflow:hidden}
+.ps-bar i:after{content:"";position:absolute;inset:0;background:var(--blue);border-radius:9px;transform:translateX(-101%)}.ps-bar :is(.is-done,[aria-current]) i:after{transform:none}.ps-bar i.is-filling:after{animation:ps-fill linear;animation-duration:inherit}
+@keyframes ps-fill{from{transform:translateX(-101%)}}
+.ppc .ps-bar .ps-play{flex:none;width:44px;justify-content:center;border:1px solid var(--line);border-radius:50%;margin-left:8px}
