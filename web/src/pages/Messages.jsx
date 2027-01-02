@@ -167,7 +167,17 @@ function Chat({id,request,leave,refresh,view,typing}){
     if(!count.current||pending||(n>count.current&&!typing&&talk.messages.at(-1).mine)||box.scrollHeight-box.scrollTop-box.clientHeight<260)box.scrollTop=box.scrollHeight;
     count.current=n;
   },[talk,pending,typing]);
-  useLayoutEffect(()=>{const t=input.current;if(t){t.style.height="auto";t.style.height=Math.min(t.scrollHeight,140)+"px"}},[body]);
+  // The keyboard opening, or a longer message, makes the list shorter. Keep its end in view for anyone reading it.
+  const ready=!!talk;
+  useEffect(()=>{
+    const box=scroll.current;
+    if(!box||!window.ResizeObserver)return;
+    let end=true;
+    const note=()=>{end=box.scrollHeight-box.scrollTop-box.clientHeight<80};
+    const watch=new ResizeObserver(()=>{if(end)box.scrollTop=box.scrollHeight});
+    note();box.addEventListener("scroll",note,{passive:true});watch.observe(box);
+    return ()=>{box.removeEventListener("scroll",note);watch.disconnect()};
+  },[ready]);
   if(!talk)return <section className="ms-chat"><div className="ms-empty">{lost?<><p role="alert">{lost}</p><button className="ds-btn" onClick={leave}>Back to Messages</button></>:<LoaderCircle className="animate-spin"/>}</div></section>;
   const who=personOf(talk),p=talk.with.product;
   const act=async(path,data)=>{
@@ -220,7 +230,7 @@ function Chat({id,request,leave,refresh,view,typing}){
       {!!shots.length&&!body.trim()&&<p className="ms-hint">Write a message to go with {shots.length>1?"these images":"this image"}.</p>}
       <label>{attach&&<><input ref={files} type="file" accept={ACCEPT} multiple hidden onChange={e=>{const list=[...e.target.files];e.target.value="";add(list)}}/>
         <button type="button" className="ms-attach" aria-label="Add images" title={"Add images, up to "+MAX_IMAGES} disabled={picking||shots.length>=MAX_IMAGES} onClick={()=>files.current.click()}>{picking?<LoaderCircle size={20} className="animate-spin"/>:<ImagePlus size={21}/>}</button></>}
-        <textarea ref={input} rows={1} aria-label={"Message to "+who} placeholder={state==="waiting"?"Write a reply":"Write a message"} maxLength={2000} value={body} onChange={e=>type(e.target.value)} onKeyDown={keys} onPaste={paste}/>
+        <span className="ms-grow" data-text={body}><textarea ref={input} rows={1} aria-label={"Message to "+who} placeholder={state==="waiting"?"Write a reply":"Write a message"} maxLength={2000} value={body} onChange={e=>type(e.target.value)} onKeyDown={keys} onPaste={paste}/></span>
         <button aria-label="Send message" disabled={sending||picking||!body.trim()}><ArrowUp size={20}/></button></label>
       {state==="waiting"&&<p className="ms-once">{who} can’t write again unless you reply.</p>}
     </form>;

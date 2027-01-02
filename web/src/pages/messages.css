@@ -58,7 +58,10 @@
 .ms-foot{border-top:1px solid var(--line);padding:12px 20px 16px}
 .ms-write label{display:flex;align-items:flex-end;gap:8px;border:1px solid #b9bed3;border-radius:14px;padding:6px 6px 6px 14px}
 .ms-write label:focus-within{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue)}
-.ms-write textarea{flex:1;min-width:0;border:0;outline:none;resize:none;font-size:16px;line-height:1.5;padding:7px 0;background:none}
+/* A hidden copy of the text sets the height, so the box never collapses and reopens while typing. */
+.ms-grow{flex:1;min-width:0;display:grid}.ms-grow::after{content:attr(data-text) " ";visibility:hidden;white-space:pre-wrap;overflow-wrap:anywhere;overflow:hidden}
+.ms-grow::after,.ms-write textarea{grid-area:1/1;min-width:0;width:100%;max-height:140px;font:inherit;font-size:16px;line-height:1.5;padding:7px 0;margin:0}
+.ms-write textarea{border:0;outline:none;resize:none;background:none;overflow-wrap:anywhere}
 .ms-write textarea::placeholder{color:#656b80}
 .ms .ms-write label .ms-attach{background:none;color:#4b5163;margin-left:-8px}.ms .ms-write label .ms-attach:hover{background:#f2f3ff;color:var(--blue)}
 .ms-shots{list-style:none;display:flex;flex-wrap:wrap;gap:10px;margin:0 0 10px;padding:0}.ms-shots li{position:relative}.ms-shots img{width:62px;height:62px;object-fit:cover;border-radius:10px;border:1px solid #dfe2ec}
@@ -112,6 +115,8 @@
  .ms-blank{display:none}
  .ms.has-chat .ms-list{display:none}
  .ms.has-chat .ms-chat{position:fixed;inset:0;height:100dvh;z-index:30;background:white}
+ html.is-typing .ms.has-chat .ms-chat{top:var(--view-top);bottom:auto;height:var(--view-height)}
+ html.is-typing .ms-foot{padding:10px 16px calc(10px + var(--key-bar,0px))}
  html.ms-open{overflow:hidden}html.ms-open .ds header:not(.ms-chat header){visibility:hidden}
  .ds .ms-chat header{padding:8px 6px 8px 4px;gap:2px}.ds .ms-chat header>.ms-back{display:grid}.ms-chat header .row-letter,.ms-chat header img{width:40px;height:40px}
  .ms-log{padding:14px 16px}.ms-message{max-width:86%}.ms-foot{padding:12px 16px calc(14px + env(safe-area-inset-bottom))}

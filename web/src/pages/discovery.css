@@ -291,9 +291,15 @@ html:has(.listing-dialog[open]){overflow:hidden}
 
 /* On phones, small windows slide up from the bottom and use the full width. */
 @media(max-width:600px){
- dialog.founder-dialog[open]{width:100%;max-width:none;margin:auto 0 var(--keyboard,0px);border-radius:22px 22px 0 0;max-height:calc(94dvh - var(--keyboard,0px));overflow-y:auto;overscroll-behavior:contain;box-shadow:0 -12px 50px #10122233;animation:sheet-up .26s cubic-bezier(.2,.8,.2,1)}
+ dialog.founder-dialog[open]{width:100%;max-width:none;margin:auto 0 var(--keyboard,0px);border-radius:22px 22px 0 0;max-height:calc(var(--view-height,100dvh)*.94);overflow-y:auto;overscroll-behavior:contain;box-shadow:0 -12px 50px #10122233;animation:sheet-up .26s cubic-bezier(.2,.8,.2,1)}
  .founder-dialog:not(.ms-sheet),.ms-sheet>div{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
 }
+/* With the keyboard open, windows fit the part of the screen that can be seen. See keyboardSpace.js. */
+@media(min-width:601px){html.is-typing dialog.founder-dialog[open]{margin:auto auto calc(var(--keyboard) + 10px);max-height:calc(var(--view-height) - 20px);overflow-y:auto}}
+html.is-typing .founder-dialog:not(.ms-sheet),html.is-typing .ms-sheet>div{padding-bottom:calc(18px + var(--key-bar,0px))}
+html.is-typing .founder-dialog,html.is-typing .listing-panel{scroll-padding-bottom:calc(18px + var(--key-bar,0px))}
+html.is-typing .listing-dialog{inset:var(--view-top) 0 auto;margin:0 auto;height:var(--view-height);max-height:none}
+html.is-typing .listing-panel{padding-bottom:calc(18px + var(--key-bar,0px))}
 @keyframes sheet-up{from{transform:translateY(100%)}}
 @media(prefers-reduced-motion:reduce){dialog.founder-dialog[open]{animation:none}}
 

@@ -77,7 +77,7 @@ export default function Promote({product,request,admin=false}){
           <div><h3>Your Pro credit this month</h3><b>{usd(d.credit.left)} left</b></div>
           <progress max={d.credit.total} value={d.credit.left} aria-label="Credit left"/>
           <p>Your credit is spent first, then your wallet. It ends on {new Date(d.credit.until).toLocaleDateString([],{day:"numeric",month:"long"})}.</p>
-        </div>:pro&&!pro.pro&&<div className="ppc-offer"><div><h3>{"Get "+usd(pro.credit).replace(".00","")+" of clicks every month with Pro"}</h3><p>Plus {pro.monthly} requests a month, for {priceOf(pro)}.</p></div>
+        </div>:pro&&!pro.pro&&<div className="ppc-offer"><div><h3>{"Get "+usd(pro.credit).replace(".00","")+" of clicks every month FREE with Pro"}</h3><p>Plus {pro.monthly} requests a month, for {priceOf(pro)}.</p></div>
           <button type="button" onClick={()=>navigate("?"+new URLSearchParams({discover:domain,tab:"pricing"}))}>See Pro</button></div>}
         <div className="ppc-summary">{[["Wallet balance",usd(d.balance)],["Spent today",usd(d.spent)],["Paid clicks",d.clicks],["Total spend",usd(d.cost)]].map(([label,value])=><div key={label}>{label}<b>{value}</b></div>)}</div>
         <form onSubmit={checkout}><label>Add money to your wallet<select name="amount">{[1000,2500,5000,10000].map(n=><option key={n} value={n}>{usd(n)}</option>)}</select></label>
