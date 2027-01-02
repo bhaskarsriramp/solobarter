@@ -3,6 +3,7 @@ import {useNavigate} from "react-router-dom";
 import {HelpCircle} from "lucide-react";
 import {PromoteGuide} from "./PromoteGuide";
 import {ProAdmin,loadCheckout,priceOf,usePro} from "./Pro";
+import {LinesSkeleton,OfferSkeleton,PromoteSkeleton} from "./skeletons";
 import "./promote.css";
 
 const usd=cents=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(cents/100);
@@ -13,7 +14,7 @@ export default function Promote({product,request,admin=false}){
   const [data,set]=useState(null),[error,warn]=useState(""),[busy,wait]=useState(false);
   const [guide,showGuide]=useState(null);
   const help=React.useRef(null);
-  const [pro]=usePro(request,!admin),navigate=useNavigate();
+  const [pro,,,noPro]=usePro(request,!admin),navigate=useNavigate();
   function dismiss(){
     showGuide(false);
     help.current?.focus();
@@ -58,7 +59,7 @@ export default function Promote({product,request,admin=false}){
     {!admin&&d&&(guide??!d.guideSeen)&&<PromoteGuide product={product} data={d} onDismiss={dismiss}/>}
     {d&&(!d.checkout||d.mode==="test")&&<p>{!d.checkout?"Wallet top-ups are currently unavailable.":"Test mode · No real charges"}</p>}
     {error&&<p role="alert">{error}</p>}
-    {!d&&!error&&<p>Loading…</p>}
+    {!d&&!error&&(admin?<LinesSkeleton/>:<PromoteSkeleton/>)}
     {admin&&<ProAdmin request={request}/>}
     {d&&<fieldset disabled={busy} key={revision}>
       {admin?<><form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);update({price:cents(f.get("price")),paused:f.has("paused")})}}>
@@ -77,7 +78,7 @@ export default function Promote({product,request,admin=false}){
           <div><h3>Your Pro credit this month</h3><b>{usd(d.credit.left)} left</b></div>
           <progress max={d.credit.total} value={d.credit.left} aria-label="Credit left"/>
           <p>Your credit is spent first, then your wallet. It ends on {new Date(d.credit.until).toLocaleDateString([],{day:"numeric",month:"long"})}.</p>
-        </div>:pro&&!pro.pro&&<div className="ppc-offer"><div><h3>{"Get "+usd(pro.credit).replace(".00","")+" of clicks every month FREE with Pro"}</h3><p>Plus {pro.monthly} requests a month, for {priceOf(pro)}.</p></div>
+        </div>:!pro&&!noPro?<OfferSkeleton/>:pro&&!pro.pro&&<div className="ppc-offer"><div><h3>{"Get "+usd(pro.credit).replace(".00","")+" of clicks every month FREE with Pro"}</h3><p>Plus {pro.monthly} requests a month, for {priceOf(pro)}.</p></div>
           <button type="button" onClick={()=>navigate("?"+new URLSearchParams({discover:domain,tab:"pricing"}))}>See Pro</button></div>}
         <div className="ppc-summary">{[["Wallet balance",usd(d.balance)],["Spent today",usd(d.spent)],["Paid clicks",d.clicks],["Total spend",usd(d.cost)]].map(([label,value])=><div key={label}>{label}<b>{value}</b></div>)}</div>
         <form onSubmit={checkout}><label>Add money to your wallet<select name="amount">{[1000,2500,5000,10000].map(n=><option key={n} value={n}>{usd(n)}</option>)}</select></label>

@@ -7,6 +7,7 @@ import FounderInsights,{useInsights,place,spent} from "./FounderInsights";
 import Outreach from "./admin/Outreach";
 import React,{useEffect,useState} from "react";
 import {Activity,ArrowUpRight,Boxes,Check,Copy,Flag,LayoutDashboard,Link2,Mail,MessageSquare,Plus,RefreshCw,Search,Users,X} from "lucide-react";
+import {AdminSkeleton,Bar} from "./skeletons";
 import "./adminDiscovery.css";
 
 const root="/api/discovery/admin";
@@ -55,6 +56,7 @@ export function Claim({code,account,request,login,logout}){
   }
   return <main className="oa-gate"><a href="/">SoloSaaS</a><section>
     <Link2/><h1>{item?"Connect "+item.name:error?"Invitation unavailable":"Opening invitation…"}</h1>
+    {!item&&!error&&<div aria-hidden="true"><p><Bar w="60%"/></p><p><Bar w="90%"/></p><p><Bar w="74%"/></p></div>}
     {item&&<><p>{item.domain} · Expires {stamp(item.expiresAt)}</p>
     <p>Use the email address that received this link. Only that verified account can connect the product.</p>
     {account?<><p>Signed in as {account.email}</p><button disabled={busy} className="ds-btn" onClick={accept}>Connect product & open Discovery</button>
@@ -81,7 +83,10 @@ export default function Admin({account,request,login,logout}){
   useEffect(()=>{if(account?.admin)refresh().catch(e=>warn(e.message))},[account]);
   if(!account?.admin)return <main className="oa-gate"><a href="/">SoloSaaS</a><section><h1>Admin dashboard</h1><p>{account?"This account does not have admin access.":"Sign in with your verified admin account."}</p>
     {account?<button onClick={logout}>Log out</button>:<><button className="ds-btn" onClick={()=>login("login")}>Log in</button><button onClick={()=>login("signup")}>Create account</button></>}</section></main>;
-  if(!data)return <main className="oa-gate">{error||"Loading dashboard…"}</main>;
+  const sidebar=<aside><a className="oa-logo" href="/"><img src="/logo-128.png" alt=""/>SoloSaaS</a><small>Administration</small>
+    <nav aria-label="Admin sections">{sections.map(([name,Icon])=><button key={name} aria-current={name===page?"page":undefined} onClick={()=>go(name)} disabled={busy}><Icon/>{name}</button>)}</nav>
+    <div><small>{account.email}</small><button onClick={logout}>Log out</button></div></aside>;
+  if(!data)return error?<main className="oa-gate">{error}</main>:<AdminSkeleton sidebar={sidebar} title={page}/>;
   const {products,founders,links,messages}=data;
   const seeded=products.filter(p=>p.seededAt);
   const linked=links.filter(i=>i.usedAt&&!i.deletedAt);
@@ -123,9 +128,6 @@ export default function Admin({account,request,login,logout}){
   const actions=i=><button onClick={()=>{go("Founder links");pick(i._id)}}>Details</button>;
   const activity=[...products.map(p=>[p.createdAt,"Listed",p.domain]),...founders.map(f=>[f.verifiedAt,"Verified",f._id]),...linked.map(i=>[i.usedAt,"Linked",i.domain]),...messages.map(m=>[m.sentAt||m.createdAt,m.state,m.email])].filter(a=>recent(a[0])).sort((a,b)=>new Date(b[0])-new Date(a[0]));
   const currentLink=draft&&links.find(i=>i._id===draft.inviteId);
-  const sidebar=<aside><a className="oa-logo" href="/"><img src="/logo-128.png" alt=""/>SoloSaaS</a><small>Administration</small>
-    <nav aria-label="Admin sections">{sections.map(([name,Icon])=><button key={name} aria-current={name===page?"page":undefined} onClick={()=>go(name)} disabled={busy}><Icon/>{name}</button>)}</nav>
-    <div><small>{account.email}</small><button onClick={logout}>Log out</button></div></aside>;
   if(page==="Outreach")return <div className="campaign-layout">
     <div className="oa campaign-sidebar">{sidebar}</div>
     <main className="campaign-pane"><Outreach onDirect={()=>refresh().catch(e=>warn(e.message))} direct={<div className="oa direct-compose">
@@ -179,6 +181,6 @@ export default function Admin({account,request,login,logout}){
       {founder&&<FounderInsights email={founder} request={request} close={()=>showFounder("")} {...{stamp,Stats,Table}}/>}
       {insights.error&&<p role="alert">{insights.error}</p>}
       {controls()}<Table headers={["Verified account","Activity","Interested in","Time, 30 days","Visits, 30 days","Last active","Location","Signed up","Last login","Products","Claimed with invite"]} rows={founders.filter(f=>match(f._id,...f.domains)).map(f=>[f,insights.founders[f._id]||{}]).map(([f,t])=>[f._id,f._id,<button onClick={()=>{showFounder(f._id);window.scrollTo(0,0)}}>View</button>,
-        t.interests?.join(", ")||"—",spent(t.seconds),t.sessions||0,stamp(t.last),place(t),stamp(f.verifiedAt),stamp(f.lastLogin),f.domains.join(", ")||"—",linked.filter(i=>i.linkedTo===f._id).map(i=>i.domain).join(", ")||"—"])}/></>}
+        ...(insights.ready?[t.interests?.join(", ")||"—",spent(t.seconds),t.sessions||0,stamp(t.last),place(t)]:[90,40,24,110,80].map(w=><Bar w={w}/>)),stamp(f.verifiedAt),stamp(f.lastLogin),f.domains.join(", ")||"—",linked.filter(i=>i.linkedTo===f._id).map(i=>i.domain).join(", ")||"—"])}/></>}
     </main></div>
 }

@@ -2,6 +2,7 @@ import React,{useCallback,useEffect,useRef,useState} from "react";
 import {useLocation,useNavigate,useSearchParams} from "react-router-dom";
 import {Check,LoaderCircle} from "lucide-react";
 import {Sheet} from "./Messages";
+import {LinesSkeleton,PlanSkeleton,PricingSkeleton} from "./skeletons";
 import "./pro.css";
 
 const root="/api/discovery/pro";
@@ -41,7 +42,7 @@ export function UpgradeSheet({name,product,request,close}){
   const navigate=useNavigate();
   const want=async()=>{wait(true);warn("");try{set(await request("POST",{},root+"/want"))}catch(e){warn(e.message)}finally{wait(false)}};
   return <Sheet title="You’ve used your free requests" close={close} busy={busy}>
-    {!pro?<p role={failed?"alert":"status"}>{failed||"Loading…"}</p>:<>
+    {!pro?failed?<p role="alert">{failed}</p>:<PlanSkeleton/>:<>
       <p>{pro.open?"Upgrade to send your request to "+name+" and reach more founders.":"Pro is coming soon."}</p>
       <div className="pro-box"><div><b>Pro</b><b>{priceOf(pro)} a month</b></div><Ticks items={gains(pro)}/></div>
       {(error||failed)&&<p role="alert">{error||failed}</p>}
@@ -80,7 +81,7 @@ export function Pricing({product,request}){
     navigate("?"+params,{replace:true,state:null});
     if(pro.open&&!pro.pro)upgrade();
   },[pro]);
-  if(!pro)return <section className="reading" role="status"><p>{failed||"Loading…"}</p>{failed&&<button className="ds-btn" onClick={load}>Try again</button>}</section>;
+  if(!pro)return failed?<section className="reading" role="alert"><p>{failed}</p><button className="ds-btn" onClick={load}>Try again</button></section>:<PricingSkeleton/>;
   const clicks=pro.credit;
   return <section className="pro-page">
     <div className="pro-top"><h1>{pro.pro?"You’re on Pro":"Start free. Upgrade when it works."}</h1><p>{pro.pro?(pro.cancelling?"Pro ends on ":"Your next payment is on ")+longDate(pro.until)+".":"Replying to founders is always free."}</p>
@@ -110,9 +111,9 @@ export function Pricing({product,request}){
   </section>;
 }
 export function ProAdmin({request}){
-  const [data,set]=useState(null);
-  useEffect(()=>{request("GET",undefined,"/api/discovery/admin/pro").then(set).catch(()=>{})},[request]);
-  if(!data)return null;
+  const [data,set]=useState(null),[off,fail]=useState(false);
+  useEffect(()=>{request("GET",undefined,"/api/discovery/admin/pro").then(set).catch(()=>fail(true))},[request]);
+  if(!data)return off?null:<><h3>Pro</h3><LinesSkeleton n={2}/></>;
   return <><h3>Pro</h3><p>Outside India: {data.open.USD?"open":"closed"} · India: {data.open.INR?"open":"closed"}</p>
     {!data.members.length&&<p>No Pro members yet.</p>}
     {data.members.map(m=><div className="ppc-line" key={m.email}><div><b>{m.email}</b><p>{m.cancelling?"Ends":"Renews"} {longDate(m.until)} · {m.currency} · {m.status}</p></div></div>)}

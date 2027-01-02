@@ -5,6 +5,7 @@ import {Logo} from "./ProductDetails";
 import {isLive,refreshUnread,useLive} from "./founderActivity";
 import {ACCEPT,MAX_IMAGES,Pictures,Shots,prepareImages,uploadImages} from "./messageImages";
 import {UpgradeSheet} from "./Pro";
+import {Box,CardsSkeleton,ChatSkeleton,MessagesSkeleton} from "./skeletons";
 import "./messages.css";
 
 const root="/api/discovery/messages";
@@ -59,13 +60,14 @@ export function RequestSheet({row,product,left,pro,request,close,done}){
   </Sheet>;
 }
 /** "Send Request" in the product details, for a founder who may need what you make. */
-export function Reach({domain,name,product,request,chat,sent}){
-  const [now,set]=useState(null),[asking,ask]=useState(false);
-  const load=useCallback(()=>request("GET",undefined,root+"/with?"+new URLSearchParams({from:product.domain,domain})).then(set).catch(()=>{}),[request,product.domain,domain]);
+export function Reach({domain,name,product,request,chat,sent,likely}){
+  const [now,set]=useState(null),[off,fail]=useState(false),[asking,ask]=useState(false);
+  const load=useCallback(()=>request("GET",undefined,root+"/with?"+new URLSearchParams({from:product.domain,domain})).then(set).catch(()=>fail(true)),[request,product.domain,domain]);
   useEffect(()=>{load()},[load]);
   // An answer, or their own request, changes the button at once.
   useLive(e=>{if(e.type==="state"||e.type==="news")load()});
-  if(!now)return null;
+  // Keeps the button's place, so Save and Visit don't move when it comes.
+  if(!now)return likely&&!off?<Box w={146} h={44} r={10}/>:null;
   const {talk}=now;
   if(talk){
     const label=talk.state==="open"?"Open Chat":talk.state!=="waiting"?"View Chat":talk.incoming?"Reply to Request":"Request Sent";
@@ -178,7 +180,8 @@ function Chat({id,request,leave,refresh,view,typing}){
     note();box.addEventListener("scroll",note,{passive:true});watch.observe(box);
     return ()=>{box.removeEventListener("scroll",note);watch.disconnect()};
   },[ready]);
-  if(!talk)return <section className="ms-chat"><div className="ms-empty">{lost?<><p role="alert">{lost}</p><button className="ds-btn" onClick={leave}>Back to Messages</button></>:<LoaderCircle className="animate-spin"/>}</div></section>;
+  if(!talk)return lost?<section className="ms-chat"><div className="ms-empty"><p role="alert">{lost}</p><button className="ds-btn" onClick={leave}>Back to Messages</button></div></section>:
+    <ChatSkeleton back={<button className="ms-back" aria-label="Back to all messages" onClick={leave}><ChevronLeft size={24}/></button>}/>;
   const who=personOf(talk),p=talk.with.product;
   const act=async(path,data)=>{
     const before=turn.current;
@@ -277,7 +280,7 @@ export default function Messages({request,product,view}){
   useEffect(()=>{if(!id)return;document.documentElement.classList.add("ms-open");return ()=>document.documentElement.classList.remove("ms-open")},[id]);
   const open=chat=>setParams({discover:product.domain,tab:"messages",chat},{replace:!!id});
   const leave=()=>setParams({discover:product.domain,tab:"messages"},{replace:true});
-  if(!data)return error?<p role="alert">{error}</p>:<LoaderCircle className="animate-spin"/>;
+  if(!data)return error?<p role="alert">{error}</p>:<MessagesSkeleton chat={!!id}/>;
   const asks=t=>t.state==="waiting"&&t.incoming,unread=data.rows.filter(t=>t.unread&&!t.archived);
   const sets={all:data.rows.filter(t=>!t.archived),unread,starred:data.rows.filter(t=>t.star),archived:data.rows.filter(t=>t.archived)};
   const pills=[["all","All"],["unread","Unread"],["starred","Starred"],...(sets.archived.length?[["archived","Archived"]]:[])];
@@ -304,6 +307,7 @@ export function MessageReports({request,stamp,version}){
   const act=(r,data)=>run(async()=>{await request("POST",{id:r.id,...data},path);await load()});
   return <>{error}
     <p>Conversations are private. You see one only after a founder reports it, and only up to the time of the report.</p>
+    {!rows&&!error&&<CardsSkeleton/>}
     {rows&&!rows.length&&<p className="oa-empty">No open reports.</p>}
     {rows?.map(r=><section className="oa-card" key={r.id}><div className="oa-line"><h2>{r.people.map(p=>p.product).join(" and ")}</h2><span>{r.state==="closed"?"Closed":"Reported "+stamp(r.at)}</span></div>
       {r.reports.map(x=><p key={x.email}><b>{x.reason}</b> · reported by {x.email}</p>)}

@@ -1,5 +1,6 @@
 import React,{useEffect,useState} from "react";
 import {X} from "lucide-react";
+import {StatsSkeleton,TableSkeleton} from "./skeletons";
 
 const root="/api/discovery/admin/insights";
 const pageNames={tools:"Discover · Tools for you",needs:"Discover · Who needs you",saved:"Discover · Saved",analytics:"Analytics",promote:"Promote",listing:"Product page",messages:"Messages"};
@@ -13,12 +14,12 @@ export function spent(seconds){
 }
 
 export function useInsights(request,on){
-  const [data,set]=useState({founders:{},error:""});
+  const [data,set]=useState({founders:{},error:"",ready:false});
   useEffect(()=>{
     if(!on)return;
     let current=true;
-    request("GET",undefined,root).then(r=>{if(current)set({founders:r.founders,error:""})})
-      .catch(e=>{if(current)set({founders:{},error:e.message})});
+    request("GET",undefined,root).then(r=>{if(current)set({founders:r.founders,error:"",ready:true})})
+      .catch(e=>{if(current)set({founders:{},error:e.message,ready:true})});
     return ()=>{current=false};
   },[request,on]);
   return data;
@@ -36,7 +37,7 @@ export default function FounderInsights({email,request,close,stamp,Stats,Table})
   return <section className="oa-card" aria-label={"Activity for "+email}>
     <div className="oa-line"><h2>{email}</h2><button aria-label="Close founder details" onClick={close}><X/></button></div>
     {error&&<p role="alert">{error}</p>}
-    {!d&&!error&&<p>Loading activity…</p>}
+    {!d&&!error&&<><StatsSkeleton/><TableSkeleton rows={4}/></>}
     {d&&<>
       <Stats values={[["Time spent, 30 days",spent(d.seconds)],["Visits, 30 days",d.sessions],["Products opened",d.products.filter(p=>p.view).length],["Website clicks",sum("visit")]]}/>
       <h2>Interests</h2>

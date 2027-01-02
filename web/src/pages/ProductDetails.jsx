@@ -14,11 +14,11 @@ export function trackProduct(domain,action){
 }
 /** Our cached copy first, then the original address, then `fallback`. */
 export function Logo({product:p,fallback=null,...rest}){
-  const [failed,fail]=React.useState(0);
+  const [failed,fail]=React.useState(0),[ready,arrive]=React.useState("");
   React.useEffect(()=>fail(0),[p.domain,p.logoUrl]);
   if(!p.logoUrl||failed>1)return fallback;
   const src=failed?p.logoUrl:"/api/discovery/logo?"+new URLSearchParams({domain:p.domain,v:Date.parse(p.updatedAt)||0});
-  return <img key={src} src={src} alt="" referrerPolicy="no-referrer" onError={()=>fail(n=>n+1)} {...rest}/>;
+  return <img key={src} src={src} alt="" referrerPolicy="no-referrer" className={ready===src?undefined:"sk"} onLoad={()=>arrive(src)} onError={()=>fail(n=>n+1)} {...rest}/>;
 }
 function useProductView(domain){
   React.useEffect(()=>{if(domain)trackProduct(domain,"view")},[domain]);

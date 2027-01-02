@@ -1,5 +1,6 @@
 import React,{useState,useEffect} from "react";
 import {X,Trash2,Plus} from "lucide-react";
+import {FormSkeleton} from "./skeletons";
 
 export default function ProductManager({domain,deleting,request,close,saved}){
   const [p,set]=useState(null),[categories,tags]=useState([]),[confirm,type]=useState(""),[error,warn]=useState(""),[busy,wait]=useState(false);
@@ -39,7 +40,7 @@ export default function ProductManager({domain,deleting,request,close,saved}){
   }
   return <form className="oa-card oa-form pm" onSubmit={submit}>
     <div className="oa-line"><h2>{deleting?"Delete product":"Edit product"} · {domain}</h2><button type="button" onClick={close} aria-label="Close"><X/></button></div>
-    {!p&&!error&&<p>Loading product…</p>}
+    {!p&&!error&&<FormSkeleton/>}
     {p&&(deleting?<><p>This permanently removes {p.name} from discovery and founder accounts. Invitations become invalid and pending outreach for this domain is cancelled. Past messages and link history stay in the audit trail.</p>
       <label>Type {domain} to confirm<input autoComplete="off" value={confirm} onChange={e=>type(e.target.value)} required/></label></>:<>
       <p>The website address identifies the product and stays fixed. Changes are public when saved.</p>

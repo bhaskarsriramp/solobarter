@@ -1,5 +1,6 @@
 import React,{useCallback,useEffect,useState} from "react";
-import {ArrowUp,BadgeCheck,Flag,LoaderCircle,MessageSquare,Star,Trash2} from "lucide-react";
+import {ArrowUp,BadgeCheck,Flag,MessageSquare,Star,Trash2} from "lucide-react";
+import {PostsSkeleton,TableSkeleton} from "./skeletons";
 import "./community.css";
 
 const root="/api/discovery/community";
@@ -133,7 +134,7 @@ function Comments({community:{data,post,domain}}){
 export function CommunityPanel({tab,community,name}){
   const {data,error,retry}=community;
   return <section className="cm" aria-label={tab==="reviews"?"Reviews":"Comments"}>
-    {!data?error?<p role="alert">{error} <button type="button" onClick={retry}>Try again</button></p>:<LoaderCircle className="animate-spin"/>:
+    {!data?error?<p role="alert">{error} <button type="button" onClick={retry}>Try again</button></p>:<PostsSkeleton tab={tab}/>:
       tab==="reviews"?<Reviews community={community} name={name}/>:<Comments community={community}/>}
   </section>;
 }
@@ -153,7 +154,7 @@ export function CommunityAdmin({request,stamp,Table,version}){
     {error&&<p role="alert">{error}</p>}
     <p>Reported posts come first. Hiding a post removes it from the site for everyone. Showing it again clears its reports.</p>
     <div className="oa-controls"><select aria-label="Filter posts" value={filter} onChange={e=>choose(e.target.value)}>{["All","Reported","Reviews","Comments","Hidden"].map(f=><option key={f}>{f}</option>)}</select></div>
-    {!rows&&!error&&<p>Loading…</p>}
+    {!rows&&!error&&<TableSkeleton headers={["Product","Action","Type","Text","Author","Reports","Votes","Posted"]}/>}
     {rows&&<Table headers={["Product","Action","Type","Text","Author","Reports","Votes","Posted"]} rows={rows.filter(test).map(r=>[r.id,r.domain,<button disabled={busy} onClick={()=>show(r)}>{r.hidden?"Show":"Hide"}</button>,
       r.type==="review"?"Review · "+r.rating+"★":"Comment",<span style={{whiteSpace:"pre-wrap"}}>{r.body}</span>,r.email,r.reports,r.votes,stamp(r.at)])}/>}
   </>;

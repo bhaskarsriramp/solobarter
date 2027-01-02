@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from "react";
 import {ArrowUpRight,Eye,MapPin,RefreshCw,Layers} from "lucide-react";
+import {AnalyticsSkeleton} from "./skeletons";
 import "./productAnalytics.css";
 
 const regions=new Intl.DisplayNames(["en"],{type:"region"});
@@ -113,7 +114,7 @@ export default function ProductAnalytics({request,product,products,founders=[]})
       {Object.entries(ranges).map(([id,label])=><button key={id} aria-pressed={range===id} onClick={()=>setRange(id)}>{label}</button>)}
     </div>
     {error&&<p role="alert">{error}</p>}
-    {!data&&!error&&<p role="status">Loading analytics…</p>}
+    {!data&&!error&&<AnalyticsSkeleton/>}
     {data&&<>
       <div className="pa-cards">
         {[[Layers,"Impressions",data.totals.impression,"Half the listing visible for 1 second"],

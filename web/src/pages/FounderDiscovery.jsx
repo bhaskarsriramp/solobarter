@@ -6,6 +6,7 @@ import ProductAnalytics from "./ProductAnalytics";
 import Promote from "./Promote";
 import {Pricing} from "./Pro";
 import Messages,{Reach} from "./Messages";
+import {LeadSkeleton,OverviewSkeleton,ProfileSkeleton,RowsSkeleton} from "./skeletons";
 import {ArrowUpRight,BadgeCheck,CircleAlert,Bookmark,Tag,LoaderCircle,Mail,Search,X} from "lucide-react";
 
 /** True for an address on the product's domain, or on the main domain of a product like app.example.com. */
@@ -100,15 +101,15 @@ function ProfileDialog({row,start,request,close,onSave,pending,saveError,product
   const saved=row.saved??profile?.saved;
   // The list already holds the name, logo and pitch, so show them while the rest loads.
   const shown=profile||(row.name?row:null);
+  const failed=error&&<p role="alert">{error} <button onClick={()=>setRetry(n=>n+1)}>Try again</button></p>;
   return <dialog ref={ref} className="listing-dialog" aria-label={(row.name||row.domain)+" product details"}
     onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===e.currentTarget)close()}}>
     <div className="listing-panel" ref={panel} tabIndex={-1}>
       <div className="listing-bar"><button type="button" aria-label="Close product details" onClick={close}><X size={22}/></button></div>
-      {shown&&<OverviewAndFacts product={shown} go={row.go} saved={!!saved} pending={pending} error={saveError} reach={<Reach domain={row.domain} name={shown.name} {...{product,request,chat,sent}}/>} onSave={()=>onSave({...row,saved:!!saved})}
+      {shown&&<OverviewAndFacts product={shown} go={row.go} saved={!!saved} pending={pending} error={saveError} reach={<Reach domain={row.domain} name={shown.name} likely={!!row.demand?.length} {...{product,request,chat,sent}}/>} onSave={()=>onSave({...row,saved:!!saved})}
         tabs={<CommunityTabs tab={section} select={setSection} data={community.data}/>}
-        panel={section!=="overview"&&<CommunityPanel tab={section} community={community} name={shown.name||row.domain}/>}/>}
-      {!profile&&section==="overview"&&(error?<p role="alert">{error} <button onClick={()=>setRetry(n=>n+1)}>Try again</button></p>:
-        <p role="status">{shown?"Loading more details…":"Loading "+row.domain+"…"}</p>)}
+        panel={section!=="overview"?<CommunityPanel tab={section} community={community} name={shown.name||row.domain}/>:!profile&&(failed||<OverviewSkeleton/>)}/>}
+      {!shown&&(failed||<ProfileSkeleton tab={section}/>)}
     </div>
   </dialog>
 }
@@ -243,6 +244,7 @@ export function Feed({account,product,request,navigate,tab,prove}){
         <button key={t} disabled={!!saving} aria-pressed={t===tab} onClick={()=>navigate({discover:product.domain,tab:t})}>{label}</button>)}
       <span>Exploring for <a href={"?product="+encodeURIComponent(product.domain)}>{product.name}</a></span>
     </div>}
+    {tab==="demand"&&!data&&busy&&<LeadSkeleton/>}
     {tab==="demand"&&data?.canRequest&&<p className="lead-left">{data.left} of {data.total} {data.pro?"requests left this month":"free requests left"} <button onClick={()=>navigate({discover:product.domain,tab:"pricing"})}>{data.pro?"Your plan":"See Pro"}</button></p>}
     {account.domains.length>1&&tab!=="messages"&&<div className="personal-products">{account.domains.map(d=><button key={d} aria-pressed={d===product.domain} onClick={()=>navigate({discover:d,tab})}>{d}</button>)}</div>}
     {tab==="analytics"&&<PublicPage product={product}/>}
@@ -258,6 +260,6 @@ export function Feed({account,product,request,navigate,tab,prove}){
     </React.Fragment>)}
     {opened&&<ProfileDialog key={opened.domain} row={opened} start={params.get("section")} request={request} close={close} onSave={toggle} pending={!!saving||busy} saveError={saveError} product={product} chat={id=>params.get("chat")===id?close():navigate({discover:product.domain,tab:"messages",chat:id})} sent={left=>setData(prev=>prev&&{...prev,left})}/>}
     {error&&<p role="alert">{error} <button onClick={()=>setRetry(n=>n+1)}>Try again</button></p>}
-    {busy?<LoaderCircle className="animate-spin"/>:!error&&data?.nextOffset!=null&&<button className="ds-btn" disabled={!!saving} onClick={()=>data.nextOffset===offset?setRetry(n=>n+1):setOffset(data.nextOffset)}>Show more products</button>}
+    {busy&&exploring?<RowsSkeleton n={data?3:6}/>:!error&&data?.nextOffset!=null&&<button className="ds-btn" disabled={!!saving} onClick={()=>data.nextOffset===offset?setRetry(n=>n+1):setOffset(data.nextOffset)}>Show more products</button>}
   </section>
 }

@@ -1,13 +1,15 @@
 import React, { useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
-import {LoaderCircle, LogOut, Compass, Menu, MessageSquare, X, BarChart3, Megaphone, Shield} from "lucide-react";
+import {LogOut, Compass, Menu, MessageSquare, X, BarChart3, Megaphone, Shield} from "lucide-react";
 import {useTimeSpent,useUnread,useNewVersion,BackToTop,LiveNotice} from "./founderActivity";
 import LandingV2,{landingEvent} from "./LandingV2";
 import {TITLE} from "../../seo/site.mjs";
+import {AdminSkeleton,MenuSkeleton,PageSkeleton,ProductSkeleton} from "./skeletons";
+const waiting={Feed:p=><PageSkeleton tab={p.tab}/>,Admin:()=><AdminSkeleton/>,ProductDetails:()=><ProductSkeleton/>};
 /** Loaded after the landing page, see launch.jsx. */
 function part(name){
   const Part=React.lazy(()=>import("./discoveryParts").then(m=>({default:m[name]})));
-  return props=><React.Suspense fallback={null}><Part {...props}/></React.Suspense>;
+  return props=><React.Suspense fallback={waiting[name]?.(props)||null}><Part {...props}/></React.Suspense>;
 }
 const [AccountDialog,Feed,Admin,Claim,ProductDetails,NameDialog]=["AccountDialog","Feed","Admin","Claim","ProductDetails","NameDialog"].map(part);
 /** Only a hint for the next visit's first screen. The server decides who is logged in. */
@@ -178,21 +180,21 @@ export default function Discovery(){
   React.useEffect(()=>{
     if(domain && (!target||connected) && product && !product.scannedAt && !busy && !error)scan(domain);
   },[domain,product,busy,error,feed,target,connected]);
-  if(admin || claim)return <div className={admin && account?.admin && !claim?"":"ds"}>{dialog}
-    {loading?<div className="oa-gate">Loading…</div>:claim?
+  if(admin || claim)return <div className={admin && (loading||account?.admin) && !claim?"":"ds"}>{dialog}
+    {loading?claim?<main className="oa-gate"/>:<AdminSkeleton/>:claim?
       <Claim code={claim} account={account} request={request} login={show} logout={logout}/>:
       <Admin account={account} request={request} login={show} logout={logout}/>}
     {error&&<p role="alert">{error}</p>}
   </div>;
-  if(!feed&&!domain){
-    if(loading&&wasLoggedIn())return <div className="ds reading" role="status">Opening SoloSaaS…</div>;
+  const opening=loading&&!feed&&!domain&&wasLoggedIn();
+  if(!feed&&!domain&&!opening){
     if(account)return <Navigate replace to={"?"+new URLSearchParams({discover:target||""})}/>;
   }
-  if(feed || domain) return <div className={feed?"ds detail open-feed":"ds detail"}>
+  if(feed || domain || opening) return <div className={feed||opening?"ds detail open-feed":"ds detail"}>
     {dialog}{nameless&&<NameDialog request={request} done={setAccount}/>}
     <header><nav className="ds-width"><a href="/" className="ds-logo"><img src="/logo-128.png" alt=""/>SoloSaaS</a>
-      {session}
-      {!feed&&(back?<a className="ds-library" href={back}>Discovery</a>:
+      {loading?!account&&<MenuSkeleton/>:session}
+      {!feed&&!loading&&(back?<a className="ds-library" href={back}>Discovery</a>:
        product?.scannedAt?<button className="ds-btn" disabled={submitting||busy} onClick={()=>connect(account)}>{connected?"Go to Discovery":"Submit Product"}</button>:<button onClick={()=>navigate({})}>Back home</button>)}
       {account&&<AccountMenu unread={unread} account={account} target={target} tab={feed?tab:null} logout={logout}/>}
     </nav></header>
@@ -202,9 +204,9 @@ export default function Discovery(){
         <p>Enter your product website to find relevant tools and potential customers.</p>
         <form onSubmit={submit}><input aria-label="Product website" placeholder="yourproduct.com" required maxLength={500} inputMode="url" value={url} onChange={e=>type(e.target.value)}/>
           <button className="ds-btn" disabled={busy}>Scan website</button></form>
-      </section>:hold?null:account?<Feed key={target+tab} tab={tab} account={account} product={items.find(p=>p.domain===target)} request={request} navigate={navigate}/>:
+      </section>:hold?<PageSkeleton tab={tab}/>:account?<Feed key={target+tab} tab={tab} account={account} product={items.find(p=>p.domain===target)} request={request} navigate={navigate}/>:
         <section className="reading"><h2>Personalized discovery</h2><p>Log in to see recommendations for your products.</p><button className="ds-btn" onClick={()=>show("login")}>Log in</button></section>)}
-      {(loading || (busy && scanning===domain)) && <section className="reading" role="status"><LoaderCircle className="animate-spin"/><h2>{loading?"Opening listing":"Reading "+domain}</h2><p>Checking product details, features, pricing and social profiles…</p></section>}
+      {loading?feed||opening?<PageSkeleton tab={tab} chat={params.has("chat")}/>:<ProductSkeleton/>:busy&&scanning===domain&&<><section className="reading is-scan" role="status"><h2>Reading {domain}</h2><p>Checking product details, features, pricing and social profiles…</p></section>{!product&&<ProductSkeleton/>}</>}
       {error && <p role="alert">{error}</p>}
       {domain && !busy && !loading && !product && <section className="reading"><h2>{domain}</h2><p>This listing isn’t available in this browser.</p>{(!target||connected)&&<button className="ds-btn" onClick={()=>scan(domain)}>Scan website</button>}</section>}
       {domain && product && <><ProductDetails product={product}/>

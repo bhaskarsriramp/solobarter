@@ -1,0 +1,46 @@
+/* Loading skeletons. `.sk` (the colour and the sweep) is in index.css; `.sk.sk` wins from the real content's own background. */
+.sk.sk,.sk-bar:after{background:linear-gradient(90deg,#e9ebf1 0%,#f5f6f9 40%,#e9ebf1 80%) 0 0/300% 100%;border-color:transparent}
+/* As tall as a line of its text, with the grey bar in the middle. */
+.sk-bar.sk-bar{display:inline-block;position:relative;max-width:100%;padding:0;margin:0}
+.sk-bar.sk-bar.sk-bar.sk-bar{font-size:inherit}
+.sk-bar.sk-bar:before{content:"\200b";visibility:hidden;margin:0}
+.sk-bar:after{content:"";position:absolute;left:0;right:0;top:50%;height:.72em;transform:translateY(-50%);border-radius:6px;animation:sk-sweep 1.4s ease-in-out infinite}
+.sk-phone.sk-phone.sk-phone{display:none}
+.sk-box{display:block;flex:none;max-width:100%}
+.sk-line{display:block}
+.sk-same{display:contents}
+.sk-grow{flex:1;min-width:0}
+.sk-inline{display:flex;gap:12px;align-items:center}
+.sk-logo{width:80px;height:80px;border-radius:20px;flex:none}
+.listing-dialog .sk-logo{width:64px;height:64px;border-radius:14px}
+.sk-menu{display:flex;align-items:center;gap:8px;height:44px}
+.sk-bubble{min-width:0}.cm-item>.cm-avatar.sk,.cm-compose>.cm-avatar.sk{flex:none}
+.sk-chart{width:100%;height:296px;border-radius:12px}.sk-link{width:104px;height:44px;margin:12px 0;border-radius:10px}
+.sk-side{display:grid;grid-auto-rows:38px;align-items:center;padding:24px 10px 0}
+.row-tags span:has(>.sk-bar)+span:before{visibility:hidden}
+.ms-chat header>span.ms-back{width:44px}
+.detail main .personal :is(.feed-tabs,.cm-tabs)[aria-hidden] button{pointer-events:none}
+@media(max-width:1000px){.sk-menu .sk{width:36px!important}.sk-menu .sk:nth-child(n+3){display:none}}
+@media(max-width:760px){.identity .sk-logo{width:60px;height:60px}.listing-dialog .identity .sk-logo{width:44px;height:44px;border-radius:11px}}
+@media(max-width:600px){.sk-phone.sk-phone.sk-phone{display:block}}
+@media(max-width:760px){.cm-summary>.sk{grid-column:1/-1}}
+@media(max-width:900px){.sk-side{grid-template-columns:1fr 1fr;padding:0;grid-auto-rows:32px}}
+@media(max-width:540px){.sk-chart{height:344px}.pa-ranges .sk{width:100%!important}}
+@media(prefers-reduced-motion:reduce){.sk.sk,.sk-bar:after{background:#e9ebf1;animation:none}}
+
+/* In index.html, before any script has loaded (vite.config.js). The same sizes as the header and the list. */
+.boot{display:none}
+.app .boot{display:block;color:#101d35;font-size:16px}
+.boot>header{border-bottom:1px solid #e4e5eb}
+.boot-in{width:min(90%,1120px);margin:auto}
+.boot>header>.boot-in{display:flex;align-items:center;justify-content:space-between;width:min(90%,1190px);height:78px}
+.boot b{display:flex;align-items:center;gap:9px;font-size:24px;letter-spacing:-1.2px;font-weight:700}.boot b img{width:36px}
+.boot-list{display:none}.app.is-feed .boot-list{display:block}
+.boot-tabs{display:flex;gap:26px;padding:6px 0 0;border-bottom:1px solid #e4e5eb;margin-bottom:12px;font-size:15px;font-weight:600}
+.boot-tabs span{padding:18px 0}
+.boot-row{display:flex;gap:18px;padding:20px 0}
+.boot-row>.sk{width:52px;height:52px;border-radius:11px;flex:none}
+.boot-row div{flex:1;font-size:16px;line-height:27px}
+@media(max-width:760px){.boot>header>.boot-in{height:66px}.boot b{font-size:18px;gap:4px}.boot b img{width:25px}.boot-tabs{gap:16px;font-size:14px}.boot-tabs span{padding:12px 0}.boot-row{gap:10px}.boot-row>.sk{width:36px;height:36px}.boot-row div{line-height:24px}}
+@media(max-width:400px){.boot b img{display:none}}
+.oa-form .sk-same{display:grid;gap:18px}
