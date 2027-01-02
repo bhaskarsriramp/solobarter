@@ -6,6 +6,7 @@
 .sk-bar.sk-bar:before{content:"\200b";visibility:hidden;margin:0}
 .sk-bar:after{content:"";position:absolute;left:0;right:0;top:50%;height:.72em;transform:translateY(-50%);border-radius:6px;animation:sk-sweep 1.4s ease-in-out infinite}
 .sk-phone.sk-phone.sk-phone{display:none}
+.sk-up{width:150px;height:46px;border-radius:10px}
 .sk-box{display:block;flex:none;max-width:100%}
 .sk-line{display:block}
 .sk-same{display:contents}
@@ -22,7 +23,7 @@
 .detail main .personal :is(.feed-tabs,.cm-tabs)[aria-hidden] button{pointer-events:none}
 @media(max-width:1000px){.sk-menu .sk{width:36px!important}.sk-menu .sk:nth-child(n+3){display:none}}
 @media(max-width:760px){.identity .sk-logo{width:60px;height:60px}.listing-dialog .identity .sk-logo{width:44px;height:44px;border-radius:11px}}
-@media(max-width:600px){.sk-phone.sk-phone.sk-phone{display:block}}
+@media(max-width:600px){.sk-up{width:100%}.sk-phone.sk-phone.sk-phone{display:block}}
 @media(max-width:760px){.cm-summary>.sk{grid-column:1/-1}}
 @media(max-width:900px){.sk-side{grid-template-columns:1fr 1fr;padding:0;grid-auto-rows:32px}}
 @media(max-width:540px){.sk-chart{height:344px}.pa-ranges .sk{width:100%!important}}

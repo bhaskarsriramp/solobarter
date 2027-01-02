@@ -51,11 +51,17 @@ const AnalyticsPage=()=><><div className="public-page" aria-hidden="true"><div><
   <section className="product-analytics"><div className="pa-row" aria-hidden="true"><h2><Bar w={180}/></h2><Box w={104} h={40} r={9}/></div><div className="pa-ranges" aria-hidden="true">{[70,88,96,84].map(w=><Box key={w} w={w} h={40} r={9}/>)}</div><AnalyticsSkeleton/></section></>;
 
 export const LinesSkeleton=({n=3})=><Loading>{list(n).map(i=><div className="ppc-line" key={i}><div className="sk-grow"><Bar w={names[i%6]+30}/><p><Bar w={pitches[i%6]}/></p></div><Bar w={60}/></div>)}</Loading>;
-export const OfferSkeleton=()=><div className="ppc-offer" aria-hidden="true"><div className="sk-grow"><h3><Bar w="80%"/></h3><p><Bar w="52%"/></p></div><Box w={92} h={42} r={10}/></div>;
-export const PromoteSkeleton=()=><Loading><div className="ppc-line"><Bar w={110}/><Bar w={120}/></div><OfferSkeleton/>
-  <div className="ppc-summary">{[92,80,76,84].map((w,i)=><div key={i}><Bar w={w}/><b><Bar w={70}/></b></div>)}</div><p><Bar w={170}/></p><div className="sk-inline"><Box w={130} h={44} r={10}/><Box w={92} h={44} r={10}/></div>
+const Offer=()=><section className="promo-card is-pro" aria-hidden="true"><h3><Bar w="min(440px,90%)"/><span className="sk-phone"><Bar w="40%"/></span></h3>
+  <table className="promo-plans"><thead><tr><td/><th><Bar w={40}/><small><Bar w={60}/></small></th><th><Bar w={36}/><small><Bar w="70%"/></small></th></tr></thead>
+    <tbody><tr><th><Bar w="70%"/></th><td><Bar w="50%"/></td><td><Bar w="80%"/><small><Bar w="44%"/></small></td></tr><tr><th><Bar w="64%"/></th><td><Bar w="60%"/></td><td><Bar w="84%"/></td></tr></tbody></table>
+  <div className="promo-act"><span className="sk sk-box sk-up"/><Box w={130} h={46} r={10}/></div></section>;
+export const PromoteSkeleton=()=><Loading><div className="promo-run"><div className="sk-grow"><strong className="promo-status"><Bar w={110}/></strong><p><Bar w="min(300px,90%)"/></p><span className="promo-help"><Bar w={110}/></span></div><Bar w={110}/></div>
+  <div className="promo-card promo-wallet"><div className="promo-head"><div className="sk-grow"><h3><Bar w={150}/></h3><p><Bar w="min(260px,90%)"/></p></div><div className="promo-balance"><small><Bar w={100}/></small><b><Bar w={80}/></b></div></div>
+    <div className="promo-amounts">{list(4).map(i=><Box key={i} w="100%" h={69} r={12}/>)}</div><Box w={120} h={46} r={10}/><p><Bar w="min(520px,92%)"/></p></div>
   <h3><Bar w={180}/></h3>{list(2).map(i=><div className="ppc-line" key={i}><div className="sk-grow"><Bar w={140}/><p><Bar w={110}/></p></div><Bar w={52}/></div>)}</Loading>;
-const PromotePage=()=><section className="ppc"><div className="ppc-line" aria-hidden="true"><h2><Bar w={210}/></h2><Box w={134} h={42} r={10}/></div><PromoteSkeleton/></section>;
+export const DistributionSkeleton=()=><Loading><div className="promo-card"><div className="promo-head"><div className="sk-grow"><h3><Bar w="min(330px,92%)"/></h3><p><Bar w="min(430px,96%)"/></p></div><div className="promo-balance"><small><Bar w={110}/></small><b><Bar w={64}/></b></div></div><div className="promo-act"><span className="sk sk-box sk-up"/></div></div><Offer/></Loading>;
+const PromotePage=({section})=>{const two=section==="distribution";return <section className="ppc"><div className="ppc-line" aria-hidden="true"><h2><Bar w={210}/></h2></div>
+  <div className="promo-parts" aria-hidden="true">{[["Advertise","Bring users to your website"],["Distribution","Contact users yourself"]].map(([name,text],i)=><button key={name} tabIndex={-1} aria-pressed={two===!!i}><b>{name}</b><small>{text}</small></button>)}</div><p className="promo-about" aria-hidden="true">{two?"Contact users yourself":"Bring users to your website"}</p>{two?<DistributionSkeleton/>:<PromoteSkeleton/>}</section>};
 
 export const PricingSkeleton=()=><Loading><div className="pro-page"><div className="pro-top"><h1><Bar w="min(600px,86%)"/><span className="sk-phone"><Bar w="64%"/></span></h1><p><Bar w="min(320px,70%)"/></p></div>
   <div className="tiers">{[5,4].map((n,i)=><div className={"tier"+(i?" is-pro":"")} key={n}><h2><Bar w={50}/></h2><div className="tier-price"><Bar w={110}/></div><p><Bar w="66%"/></p>
@@ -67,7 +73,7 @@ export const PostsSkeleton=({tab})=><Loading>{tab==="reviews"?<div className="cm
   <div className="cm-compose"><span className="cm-avatar sk"/><Box w="100%" h={98}/></div>}<Posts/></Loading>;
 
 /** What a tab of the Discover pages looks like before its data is here. */
-export const PageSkeleton=({tab,chat})=><section className="personal">{tab==="messages"?<MessagesSkeleton chat={chat}/>:tab==="analytics"?<AnalyticsPage/>:tab==="promote"?<PromotePage/>:tab==="pricing"?<PricingSkeleton/>:<FeedSkeleton tab={tab}/>}</section>;
+export const PageSkeleton=({tab,chat})=><section className="personal">{tab==="messages"?<MessagesSkeleton chat={chat}/>:tab==="analytics"?<AnalyticsPage/>:tab==="promote"?<PromotePage section={new URLSearchParams(window.location.search).get("section")}/>:tab==="pricing"?<PricingSkeleton/>:<FeedSkeleton tab={tab}/>}</section>;
 /** Messages, menu and log out, while we check who is here. */
 export const MenuSkeleton=()=><span className="sk-menu" aria-hidden="true">{[92,100,90,92,40].map((w,i)=><Box key={i} w={w} h={36} r={10}/>)}</span>;
 
@@ -76,9 +82,9 @@ export const TableSkeleton=({cols=5,rows=6,headers})=><div className="oa-table">
   <tbody>{list(rows).map(r=><tr key={r}>{(headers||list(cols)).map((_,c)=><td key={c}><Bar w={c?names[(r+c)%6]:140}/></td>)}</tr>)}</tbody></table></div>;
 export const FormSkeleton=()=><Loading><div className="pm-grid">{list(4).map(i=><div key={i}><Bar w={90}/><Box w="100%" h={44} r={10}/></div>)}</div>{list(2).map(i=><div key={i}><Bar w={110}/><Box w="100%" h={104} r={10}/></div>)}</Loading>;
 export const CardsSkeleton=()=><Loading>{list(2).map(i=><div className="oa-card" key={i}><h2><Bar w={220}/></h2><p><Bar w="50%"/></p><p><Lines widths={["92%","76%","84%"]}/></p></div>)}</Loading>;
-export function AdminSkeleton({sidebar,title}){
+export function AdminPageSkeleton({title}){
   const page=new URLSearchParams(window.location.search).get("admin");
-  return <div className="oa">{sidebar||<aside aria-hidden="true"><span className="oa-logo"><img src="/logo-128.png" alt=""/>SoloSaaS</span><span className="sk-side">{list(11).map(i=><Bar key={i} w={names[i%6]}/>)}</span></aside>}
-  <main><header><h1>{title||<Bar w={130}/>}</h1><Box w={106} h={42} r={10}/></header>
-    {page==="submit-product"?<div className="oa-card oa-form"><FormSkeleton/></div>:<Loading>{["","overview","products","founder-links"].includes(page)&&<StatsSkeleton/>}<TableSkeleton/></Loading>}</main></div>;
+  return <main><header><h1>{title||<Bar w={130}/>}</h1><Box w={106} h={42} r={10}/></header>
+    {page==="submit-product"?<div className="oa-card oa-form"><FormSkeleton/></div>:<Loading>{["","overview","products","founder-links"].includes(page)&&<StatsSkeleton/>}<TableSkeleton/></Loading>}</main>;
 }
+export const AdminSkeleton=()=><div className="oa"><aside aria-hidden="true"><span className="oa-logo"><img src="/logo-128.png" alt=""/>SoloSaaS</span><span className="sk-side">{list(11).map(i=><Bar key={i} w={names[i%6]}/>)}</span></aside><AdminPageSkeleton/></div>;

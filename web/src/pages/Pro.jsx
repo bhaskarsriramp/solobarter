@@ -96,7 +96,7 @@ export function Pricing({product,request}){
       <div className="tier is-pro"><h2>Pro</h2><div className="tier-price">{priceOf(pro)} <small>a month</small></div><p>Reach new founders every month.</p>
         <Ticks items={[["Everything in Free"],...gains(pro)]}/>
         {!pro.pro?<ProButton pro={pro} busy={busy||late} upgrade={upgrade} want={()=>run(async()=>set(await request("POST",{},root+"/want")))}/>:
-          <><div className="tier-now">Your current plan</div>{!pro.cancelling&&<button className="tier-cancel" disabled={busy} onClick={()=>ask(true)}>Cancel Pro</button>}</>}</div>
+          <><button className="ds-btn" onClick={()=>navigate("?"+new URLSearchParams({discover:product.domain,tab:"promote"}))}>Use your {dollars(clicks)} of clicks</button><div className="tier-now is-below">Your current plan</div>{!pro.cancelling&&<button className="tier-cancel" disabled={busy} onClick={()=>ask(true)}>Cancel Pro</button>}</>}</div>
     </div>
     <div className="pro-faq"><h2>Questions</h2>
       {[["Do unused requests carry over?","No. You get "+pro.monthly+" new requests each month."],

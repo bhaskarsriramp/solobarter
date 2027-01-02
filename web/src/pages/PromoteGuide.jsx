@@ -26,14 +26,14 @@ export function PromoteGuide({product,data,onDismiss}){
     <div className="guide-bar"><span>How Promote works</span><button aria-label="Close guide" onClick={onDismiss}><X size={21}/></button></div>
     <div className="guide-body" ref={body} tabIndex={-1}>
       <section className="pg-row">
-        <div><h2 id="guide-title" className="pg-title">Be the first tool they see</h2><p>Promote puts {product.name} in the top spots of Tools for you, for founders who need {offer?<b>{offer}</b>:"what you offer"}.</p>{go}</div>
+        <div><h2 id="guide-title" className="pg-title">Be the first tool they see</h2><p>Promote puts {product.name} in the top spots of Tools for you, for users who need {offer?<b>{offer}</b>:"what you offer"}.</p>{go}</div>
         <figure><div className="pg-card"><strong className="pg-head">Tools for you</strong>
           <div className="pg-item is-me">{face}<div><b>{product.name}</b><small>{product.tagline||product.domain}</small>{offer&&<i>Matches: {offer}</i>}</div><span>Visit</span></div>
           {others.map(([n,t,m,c])=><div className="pg-item" key={n}><Letter l={n[0]} tone={c}/><div><b>{n}</b><small>{t}</small><i>Matches: {m}</i></div><span>Visit</span></div>)}
-        </div><figcaption>Example of what a founder sees</figcaption></figure>
+        </div><figcaption>Example of what a user sees</figcaption></figure>
       </section>
       <section className="pg-row is-flipped">
-        <div><em>1. Match</em><h2>Only shown to founders who need you</h2><p>We read both websites. If what you offer fits what they need, you can appear.</p></div>
+        <div><em>1. Match</em><h2>Only shown to users who need you</h2><p>We read both websites. If what you offer fits what they need, you can appear.</p></div>
         <div className="pg-match"><div>{face}<b>{product.name}</b><small>Offers</small><span>{offer||"Your service"}</span></div><div className="pg-link"><Check size={18}/></div><div><Letter l="B" tone="b"/><b>BillNest</b><small>Needs</small><span>{offer||"Your service"}</span></div></div>
       </section>
       <section className="pg-row">
@@ -43,7 +43,7 @@ export function PromoteGuide({product,data,onDismiss}){
           <p>12 free listings</p>{Array.from({length:12},(_,i)=><i key={i}/>)}</div>
       </section>
       <section className="pg-row is-flipped">
-        <div><em>3. Pay per click</em><h2>Pay only when they visit your website</h2><p>If the same founder clicks again that day, it’s free.</p></div>
+        <div><em>3. Pay per click</em><h2>Pay only when they visit your website</h2><p>If the same user clicks again that day, it’s free.</p></div>
         <ul className="pg-card pg-pay"><li><Eye size={21}/>They see your product<b>Free</b></li><li><FileText size={21}/>They open your details<b>Free</b></li><li><Bookmark size={21}/>They save it<b>Free</b></li><li><ArrowUpRight size={21}/>They click Visit<b>{usd(data.price)}</b></li></ul>
       </section>
       <section className="pg-row">
@@ -52,7 +52,7 @@ export function PromoteGuide({product,data,onDismiss}){
           <div className="pg-dots" aria-hidden="true">{Array.from({length:dots},(_,i)=><i key={i} className={i<used?"is-used":""}/>)}</div></div>
           {dots===clicks&&used>0&&<figcaption>Example: {used} clicks used, {usd(budget-used*data.price)} left</figcaption>}</figure>
       </section>
-      <section className="pg-end"><h2>Ready to show up first?</h2>{go}<p>Clicks depend on how many matching founders are on SoloSaaS.</p>
+      <section className="pg-end"><h2>Ready to show up first?</h2>{go}<p>Clicks depend on how many matching users are on SoloSaaS.</p>
         {!data.checkout?<p>Wallet top-ups are currently unavailable.</p>:data.mode==="test"&&<p>Test mode · No real charges</p>}</section>
     </div>
   </dialog>;

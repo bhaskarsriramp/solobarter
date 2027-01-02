@@ -7,7 +7,7 @@ import FounderInsights,{useInsights,place,spent} from "./FounderInsights";
 import Outreach from "./admin/Outreach";
 import React,{useEffect,useState} from "react";
 import {Activity,ArrowUpRight,Boxes,Check,Copy,Flag,LayoutDashboard,Link2,Mail,MessageSquare,Plus,RefreshCw,Search,Users,X} from "lucide-react";
-import {AdminSkeleton,Bar} from "./skeletons";
+import {AdminPageSkeleton,Bar} from "./skeletons";
 import "./adminDiscovery.css";
 
 const root="/api/discovery/admin";
@@ -86,7 +86,8 @@ export default function Admin({account,request,login,logout}){
   const sidebar=<aside><a className="oa-logo" href="/"><img src="/logo-128.png" alt=""/>SoloSaaS</a><small>Administration</small>
     <nav aria-label="Admin sections">{sections.map(([name,Icon])=><button key={name} aria-current={name===page?"page":undefined} onClick={()=>go(name)} disabled={busy}><Icon/>{name}</button>)}</nav>
     <div><small>{account.email}</small><button onClick={logout}>Log out</button></div></aside>;
-  if(!data)return error?<main className="oa-gate">{error}</main>:<AdminSkeleton sidebar={sidebar} title={page}/>;
+  // The same sidebar stays in place when the data arrives, so a click on it at that moment still counts.
+  if(!data)return error?<main className="oa-gate">{error}</main>:<div className="oa">{sidebar}<AdminPageSkeleton title={page}/></div>;
   const {products,founders,links,messages}=data;
   const seeded=products.filter(p=>p.seededAt);
   const linked=links.filter(i=>i.usedAt&&!i.deletedAt);
